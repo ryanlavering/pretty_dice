@@ -99,7 +99,7 @@ export function makeOddballs(hull, trapezohedron){
     {id:'d18',sides:18,label:'d18 trapezohedron',family:'trapezohedron',read:'up',verts:keep(()=>trapezohedron(9)),labels:range(1,18)},
     solid('d24','d24 deltoidal','catalan','Oh',[1,1,1+Math.SQRT2]),
     solid('d30','d30 rhombic','catalan','Ih',[0,0,1]),
-    solid('d120','d120 disdyakis','catalan','Ih',[1,2.1,3.7]),
+    solid('d120','d120 disdyakis','catalan','Ih',[0.2767,-0.0934,0.7192]),   // seed picked from a 260-seed scan: inradius/circumradius 0.85 (the old [1,2.1,3.7] gave 0.90), adjacent-face angle 6.7 to 29.6 degrees (old 4.1 to 36.9); see the design doc
   ];
   list.forEach(o=>{ if(!o.labels) o.labels=range(1,o.sides); });
   return list;
