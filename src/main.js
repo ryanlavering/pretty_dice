@@ -299,6 +299,7 @@ function buildDiceNow(keepRoll){
         opts={layout:'tips',tips:faces.map(f=>f.idx.map(v=>val.get(v)))};
       } else if(faces.length===6&&s.labels.length===6&&L.d6Style==='pips'&&!s.glyphs) opts={layout:'pips'};
       else if(SH.layout==='edges'&&!s.glyphs) opts={layout:'edges',edges:SH.edgeNumbers(faces)};   // long dice: numbers near the long edges, read the face that is down
+      if(faces.length>60) opts={...opts,shrink:.5};
       const atlas=makeAtlas(faces.length,s.glyphs?labs.map(l=>s.glyphs[l-1]):labs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize}:opts), geo=buildGeometry(faces,atlas,L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft});
       part={faces,labs,atlas,geo};
     }
