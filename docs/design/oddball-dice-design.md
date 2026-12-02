@@ -206,3 +206,30 @@ Cause: engine contact order, not the throw or the harness. d6 with the same harn
 | C [0.8247, 0.9717, -0.391] | 0.945 | 5.2 to 29.2 |
 
 All look round by screenshot; A has the most even angles (smallest spread, smallest adjacent angle 9 degrees so cockFlat = cos(9/4 deg) = 0.9992 is valid), C is rounder by 0.01 but has 5 degree neighbours. About 0.95 is the practical ceiling of this family on a random scan.
+
+### Phase 1 shapes (2026-12-02)
+**Registry** (`src/oddball.js`, `makeOddballs`): odd dice d3 d5 d7 default to a **truncated sphere** (`truncatedSphere`, `sphereDie`); `~long` variants keep the old pointed long dice; `d7~prism`; mapped `d2~d6 d3~d6 d5~d10 d7~d14` (labelled "(mapped)" in the picker); isohedra from the group sweep; the Catalans; even N 22-50 (trapezohedron(N/2) for N = 2 mod 4, bipyramid(N/2) for N = 0 mod 4; 18, 24, 30, 48 have named shapes). Groups T Th Td O Oh I Ih D2 D3 D2d D3d D4d close by matrix BFS (`GROUP_ORDER` is checked by the spec); `sweepIsohedra` walks special seeds (rotation axes, sums of axis pairs, two generic directions) and keeps results that pass `testIsohedron` (orbit size N, every orbit plane a facet, faces congruent and equidistant). `read` is derived from the orbit: a parallel opposite face for every face = read up, else read the face down (no centre of inversion). Faces are printed as usual, so on a read-down shape the number you read is on the underside: the result line is the reference.
+
+**Truncated sphere.** The unit sphere cut by the planes of an N-gonal prism: N side planes at e cos(pi/N) (the vertical edge between neighbours lies at radius e < 1, inside the sphere) and two caps at +-dc. Each plane contributes its circle as a K-gon (K = 24, started from a per-plane direction so faces related by a symmetry get identical polygons), clipped by the other planes; the hull of that cloud (`hullFast`, an incremental hull used above 90 vertices, because `hull()` is O(n^4)) gives the flat faces plus small sphere triangles where the sphere survives. Numbers on the N side planes, edge-numbered and read face-down like the long die; caps and sphere triangles are void (cap rests are re-rolled). Main: void faces share one blank atlas cell (numbered faces first), get sphere normals, no filigree, no rim rounding (else 150 tiny faces would be rounded). Parameters tuned for the void rate with `fairness.mjs d7 --dice 1`: e = 0.93 gave 7.4% void rests, 0.85 2.3%, 0.80 1.9%, **0.75 (chosen) 0.7%**; caps 0.9 (0.95 made no difference). d3 0.2%, d5 0.7%.
+
+**d7~prism.** Pentagonal prism, circumradius 1, tuned half-height **0.95** (height 1.9 circumradii). Caps carry 1 and 7 and print the OPPOSITE cap's value (read-down: the top cap shows the number of the face that is down), sides 2-6 with long-edge numbers. Tuning, cap fraction (target 2/7 = 28.6%): half-height 0.5 54.6%, 0.8 32.9%, 1.2 21.9%, 1.6 12.7%, then 0.95 at 3500 throws: 28.2%, chi2 3.7 (limit 22.5), each of the 7 faces 470-519 of 3500.
+
+**Not done.** `d7~3fold` and `d7~2fold`: the pyramidal packings have face orbits of different sizes (1+3+3 and 1+2+2+2), so they are not face-transitive and need tuned areas for fairness; there is no clean geometry test for them. `D4d` is in the group closure and the sweep but no D4d shape is registered. No chip icons.
+
+**Fairness** (`--dice 1`, seed 11, chi2 against the 0.999 limit; void = rests on a void face at first settle):
+
+| Shape | samples | chi2 (limit) | void |
+|---|---|---|---|
+| d3 sphere | 600 | 7.6 (13.8) | 0.2% |
+| d5 sphere | 1000 | 4.5 (18.5) | 0.7% |
+| d7 sphere | 700 | 8.5 (22.5) | 0.7% |
+| d7~prism | 3500 | 3.7 (22.5) | 0% |
+| d12~tetartoid | 1200 | 16.5 (31.4) | 0% |
+| d24~hexakis | 2400 | 10.9 (49.7) | 0% |
+| d24~dyakis | 2400 | 20.8 (49.7) | 0% |
+| d3~d6 (mapped) | 300 | 3.3 (13.8) | 0% |
+| d48 | 4800 | 41.8 (82.8) | 0% |
+| d60 deltoidal | 6000 | 59.7 (98.4) | 0% |
+| d60~pent (chiral) | 6000 | 58.2 (98.4) | 0% |
+
+**Boot.** The d60 atlas (8 x 8 cells of 512 px = 4096 px square) took minutes on software GL; cells are now half size from 50 faces up (as d120 was). The machine was at load 17 during the later timings, so seconds below are inflated.
