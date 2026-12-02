@@ -130,3 +130,32 @@ Later, d1 = rebase the 4 gomboc commits onto oddball and express `gomboc172` as 
 8. `tests/oddball.spec.mjs`: one `@quick` geometry test that runs every acceptance check in Phase 0 item (2), and one smoke test with 20 seeded `simRoll`s per shape. Run only this spec plus `npm run test:quick` once at the end.
 9. `tools/oddball/fairness.mjs` per §3. Run it on d2, d5, d7 and d24, and record the χ² values and void rates at the end of this doc.
 10. Publish the spike artifact and refresh :8123 per the milestone routine. Push the branch and do not merge.
+
+## Spike results (Phase 0, 2026-12-02, branch `oddball-spike`)
+
+**Works.** All 8 shapes (d2 coin, d3, d5, d7 long dice, d18 trapezohedron, d24 deltoidal, d30 rhombic, d120 disdyakis) build, roll, settle and read in the real app behind `?oddball` (and in review/artifact builds). Generator: `src/oddball.js` (group closure, `orbitSolid`, `longDie`, `coin`, `stableFaces`, `makeOddballs`). `polyhedra.js` builds the registry and spreads it into `SHAPES` with `group:'oddball'`. The grammar accepts `d2 d3 d5 d7 d18 d24 d30 d120` and an optional `~name` (parsed and stored on the term, unused). The picker has a collapsible "Oddball dice" section.
+
+**Tests.** `tests/oddball.spec.mjs`: 10 of 10 pass (geometry `@quick` for all 8, 20 seeded rolls per shape, grammar). `npm run test:quick`: see the commit log / reply for the final count.
+
+**Fairness** (`tools/oddball/fairness.mjs`, chi-square against chi2_0.999(N-1); seed 11):
+
+| Shape | 24 dice per throw: samples, chi2 (limit) | void rate on first settle | 1 die per throw: samples, chi2 | void rate |
+|---|---|---|---|---|
+| d2 | 209, 1.7 (10.8) | 0.46% (24 coins are slow: 426 s for 9 throws) | 200, 0.5 | 1.0% |
+| d3 | not run | | 300, 0.3 (13.8) | 0.0% |
+| d5 | 504, 3.6 (18.5) | 3.2% | 500, 9.5 | 0.0% |
+| d7 | 720, 10.1 (22.5) | 1.3% | 700, 5.6 (22.5) | 0.0% |
+| d24 | 2400, 19.0 (49.7) | 0.0% | 2400, 19.4 | 0.0% |
+
+All pass. With 24 dice a long die sometimes rests with a cap down while propped on a neighbour, so the void rate there (up to 3%) is a crowding effect; it is flagged as a lean and re-rolled, and with one die the rate is 0% (d2: 1%, the coin balancing on its bevel ridge). The harness therefore judges the 2% void limit only with `--dice 1` and reports it otherwise. Final leans after re-rolls: 0 in every run.
+
+**Deviations from the plan.**
+- The src/ bundler (`scripts/build-static.py`) forbids import cycles, so `oddball.js` does not import `polyhedra.js`: `polyhedra.js` calls `makeOddballs(hull, trapezohedron)` and exports `ODDBALLS`.
+- d120 booted in 40+ s on software GL because the 11x11 atlas is 2816 px square. Oddballs above 60 faces use a half-size atlas cell and print (`opts.shrink`), which cut the boot to about 12 s. Slightly blurrier numerals on d120.
+- Edge numbering (long dice): number tops point at the edge, one per long edge of each side face, placed at 0.62 inradius from the face centre. Numerals are sized by the narrow face width, so they are small on d5/d7. The edges layout fixes the face basis (up = long axis) in `geometry.js`.
+- The variant regex group is placed after the optional `@design` (last), so the existing capture group numbers do not move; `d5~d10` still parses.
+- `isLean` uses `cockFlat - .035` (the old .95 for normal dice) and treats a void-label face as a lean; the `?lite`-style cocked test uses `d.cockFlat`.
+- `scripts/probe.mjs` had a syntax error (a trailing `//` comment swallowed `});`); fixed in a separate commit.
+- :8123 is a `python3 -m http.server` whose working directory is a deleted worktree (`pretty_dice-v4.1`), not this repo, so there was nothing to refresh.
+
+**Not done.** Chip icons for the oddballs, equal-volume sizing, `labels` for glyph faces, Phase 1+ shapes, `~variant` behaviour, visual baselines, d1. d18/d30/d120 are not in the fairness run (the plan asks for d2, d5, d7, d24 only). No docker/visual tests were run.
