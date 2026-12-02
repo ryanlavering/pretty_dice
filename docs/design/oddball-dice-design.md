@@ -135,7 +135,7 @@ Later, d1 = rebase the 4 gomboc commits onto oddball and express `gomboc172` as 
 
 **Works.** All 8 shapes (d2 coin, d3, d5, d7 long dice, d18 trapezohedron, d24 deltoidal, d30 rhombic, d120 disdyakis) build, roll, settle and read in the real app behind `?oddball` (and in review/artifact builds). Generator: `src/oddball.js` (group closure, `orbitSolid`, `longDie`, `coin`, `stableFaces`, `makeOddballs`). `polyhedra.js` builds the registry and spreads it into `SHAPES` with `group:'oddball'`. The grammar accepts `d2 d3 d5 d7 d18 d24 d30 d120` and an optional `~name` (parsed and stored on the term, unused). The picker has a collapsible "Oddball dice" section.
 
-**Tests.** `tests/oddball.spec.mjs`: 10 of 10 pass (geometry `@quick` for all 8, 20 seeded rolls per shape, grammar). `npm run test:quick`: see the commit log / reply for the final count.
+**Tests.** `tests/oddball.spec.mjs`: 10 of 10 pass (geometry `@quick` for all 8, 20 seeded rolls per shape, grammar). `npm run test:quick`: 160 passed, 0 failed, 7 skipped (run after the last code change). Artifact (file:// build, CDN libraries) boots and rolls all 8 shapes with no console errors: https://claude.ai/artifact/GCE3ajPmWBds5Jc9KEUA31 (private).
 
 **Fairness** (`tools/oddball/fairness.mjs`, chi-square against chi2_0.999(N-1); seed 11):
 
@@ -154,8 +154,8 @@ All pass. With 24 dice a long die sometimes rests with a cap down while propped 
 - d120 booted in 40+ s on software GL because the 11x11 atlas is 2816 px square. Oddballs above 60 faces use a half-size atlas cell and print (`opts.shrink`), which cut the boot to about 12 s. Slightly blurrier numerals on d120.
 - Edge numbering (long dice): number tops point at the edge, one per long edge of each side face, placed at 0.62 inradius from the face centre. Numerals are sized by the narrow face width, so they are small on d5/d7. The edges layout fixes the face basis (up = long axis) in `geometry.js`.
 - The variant regex group is placed after the optional `@design` (last), so the existing capture group numbers do not move; `d5~d10` still parses.
-- `isLean` uses `cockFlat - .035` (the old .95 for normal dice) and treats a void-label face as a lean; the `?lite`-style cocked test uses `d.cockFlat`.
+- `isLean` uses `cockFlat - .035` (the old .95 for normal dice) and treats a void-label face as a lean.
 - `scripts/probe.mjs` had a syntax error (a trailing `//` comment swallowed `});`); fixed in a separate commit.
 - :8123 is a `python3 -m http.server` whose working directory is a deleted worktree (`pretty_dice-v4.1`), not this repo, so there was nothing to refresh.
 
-**Not done.** Chip icons for the oddballs, equal-volume sizing, `labels` for glyph faces, Phase 1+ shapes, `~variant` behaviour, visual baselines, d1. d18/d30/d120 are not in the fairness run (the plan asks for d2, d5, d7, d24 only). No docker/visual tests were run.
+**Not done.** Chip icons for the oddballs, equal-volume sizing, glyph faces on oddballs, Phase 1+ shapes, `~variant` behaviour, visual baselines, d1. d18/d30/d120 are not in the fairness run (the plan asks for d2, d5, d7, d24 only). No docker/visual tests were run.
