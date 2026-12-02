@@ -1,0 +1,132 @@
+# Oddball dice: design and spike plan
+
+Status: design, 2026-12-02. Owner ask: every fair odd polyhedron we can find, plus credible d1, d2, d3, d5, d7, d9, d11, d13 and, if possible, any N.
+
+## 1. What makes a die fair
+
+**The rule.** A uniform-density die is fair if a symmetry of the body carries any numbered face onto any other (the group is *face-transitive* on the numbered faces) and the throw is orientation-uniform. Pretty Dice already throws from a Haar-uniform random quaternion (`randQuat`, src/main.js:1463, Shoemake), and the physics does not care how the body is oriented. So P(face i) = P(g·face i) for every symmetry g, which makes the faces equally likely. Two refinements:
+- If only *proper rotations* are transitive, fairness is unconditional. If mirrors are needed (disdyakis d48/d120, triakis and pentakis d60, tetrakis d24: the rotation group splits the faces into two mirror-image orbits), fairness also needs a mirror-symmetric throw. Our tray and throw distribution are mirror-symmetric, and physical d120s rely on the same argument. Accept it, and check it with the harness.
+- Faces outside the orbit are allowed if they are **void** (never a result). A void rest counts as a lean and is re-rolled. By symmetry, rerolling preserves uniformity over the numbered faces.
+
+**(a) Isohedral solids (all faces in one orbit) are fair.**
+- Platonic d4 d6 d8 d12 d20.
+- Bipyramids (2n faces). These ARE face-transitive, because they are the duals of prisms. For odd n no face is opposite another face, so they are read face-down.
+- Trapezohedra (2n faces, duals of antiprisms). For odd n they have a centre of inversion, so they are read face-up (our d10 and d14). For even n they are read face-down.
+- Tetragonal and rhombic disphenoids (d4).
+- All 13 Catalan solids: triakis tetrahedron d12 (read down), rhombic d12 (exists as `rd12`), triakis octahedron and tetrakis hexahedron d24, deltoidal icositetrahedron d24, pentagonal icositetrahedron d24 (chiral, read down), rhombic triacontahedron d30, disdyakis dodecahedron d48, triakis icosahedron, pentakis dodecahedron, deltoidal hexecontahedron and pentagonal hexecontahedron d60 (the last chiral), disdyakis triacontahedron d120.
+- **Readable-top rule for any even N ≥ 6.** If N ≡ 2 (mod 4), use trapezohedron(N/2), whose n is odd. If N ≡ 0 (mod 4), use bipyramid(N/2), whose n is even. Both always have a face on top. This matches what PD already does (d10 = trap(5), d14 = trap(7), d16 = bipyr(8), src/polyhedra.js:6-25).
+
+**(b) Not fair.** Archimedean solids, prisms, antiprisms, and Johnson solids with all faces numbered. These are vertex-transitive at best: a truncated icosahedron "d32" has pentagons and hexagons that land at different rates. They stay out, or appear only in a labelled "unfair curiosities" corner (Phase 3, owner's call).
+
+**(c) Fair by symmetry plus void faces.** Use these for odd N and for N = 2.
+- **Long die (odd N ≥ 3).** A regular N-gon prism whose N side faces form one orbit under D_N. Each end is a pyramid cap made of void faces. Static rule: with apothem a, half-length L and cap height h, the foot of the perpendicular from the centre of mass falls off a cap face exactly when **h > a²/L**. Use h = max(1.5·a²/L, 0.35·r) and L = 1.6·r, where r is the circumradius of the cross-section. With these values only the side faces are statically stable, so P(rest on end) = 0, and a die that is caught on its tip topples. With flat ends instead, P(end) is dynamic and only falls steeply with length (it needs about 3 diameters to get below about 1%). Pointed ends are exact and cheaper.
+  - Odd N has an edge on top, not a face. Read the face that is **down**, and print each side face with two numbers, one near each long edge, like the d4 "tips" layout. Edge E_m lies between faces m and m+1. It is on top when face m − (N−1)/2 is down, so it carries that face's value.
+- **Coin (d2).** A 24-gon prism with t/D ≈ 0.1. The caps are 1 and 2 (read up) and the rim faces are void. Bevel the rim so the rim faces are statically unstable, and confirm it with the stable-face check (§2). If the bevel looks wrong, use a plain void rim instead: it can stand on edge, but rarely, and a rim rest is re-rolled.
+- **d1.** Only the mono-monostatic body from the parked spike (`gomboc172`, S = 1) is a credible d1. Anything else is a joke die. See §4.
+
+**(d) Mapped carriers (exact, but the shape does not look like the number).** Use a fair, readable M-face die with labels ((k−1) mod N)+1. The leftover M − N·⌊M/N⌋ faces are blank void faces that are re-rolled. This is exact by symmetry, with an expected M/(N⌊M/N⌋) throws per result. Examples: d10 for d5, d14 for d7, trap(9) d18 for d9, d22 for d11, d26 for d13. This gives **any N ≤ 120**, with the d120 as the last resort. Above 120, use compound dice like d% (out of scope).
+
+| N | Default construction | Grade |
+|---|---|---|
+| 1 | gomboc (parked spike branch only) | novelty-credible |
+| 2 | bevelled coin | credible |
+| 3, 5, 7, 9, 11, 13 | N-gon long die, pointed ends, edge numbering (variant: mapped d2N) | credible (real long dice exist); N = 3 rolls poorly but is fair |
+| 15–25 odd | long die, slimmer faces (variant: mapped d2N) | credible to about 25 |
+| 4, 6, 8, 12, 20 | Platonic (exists) + variants: disphenoid, rhombohedron, rd12, triakis tetrahedron, hex bipyramid | credible |
+| 10, 14, 16 | existing | credible |
+| other even 18–50 | readable-top trapezohedron or bipyramid | credible; faces get thin above about 40 |
+| 24, 30, 48, 60, 120 | Catalan (deltoidal d24, rhombic d30, disdyakis d48, deltoidal d60, disdyakis d120) | credible (all sold commercially) |
+| other N ≤ 120 | mapped carrier with void faces | exact, novelty look |
+
+## 2. Architecture: one generator module, using the shape pipeline we already have
+
+The pipeline is already generic, so a new shape only has to supply vertices:
+
+| Step | Where |
+|---|---|
+| Vertices | `SHAPES[id].verts()` (src/polyhedra.js:12) |
+| Scale to unit circumradius | main.js:285 |
+| Faces (coplanar faces merged) | `hull()` (polyhedra.js:29) |
+| Labels | `assignLabels` (polyhedra.js:49) |
+| Texture atlas | `makeAtlas` (src/atlas.js:12) |
+| Geometry | `buildGeometry` (src/geometry.js:44) |
+| Physics body | `CANNON.ConvexPolyhedron` from verts and faces (main.js:1570) |
+| Result | top-face read (`readResult`, main.js:1608), with a hard-coded `four` → bottom-face special case (also in `tiltInfo`, main.js:1618) |
+
+So build **one parametric module, `src/oddball.js`**, instead of hand-listing shapes:
+
+1. **`orbitSolid(group, seed)`.** The face normals are the orbit of a seed direction under a point group (T, Td, O, Oh, I, Ih, Dn, Dnh, Dnd). The group is generated by closing two or three generator matrices. The vertices are the polar dual: take `hull()` of the unit normals and map each face (n, d) to n/d. The seed picks the solid. With Oh: (1,0,0) gives a cube, (1,1,1) an octahedron, (1,1,0) rhombic d12, a generic seed d48. With the rotation group O, a generic seed gives the pentagonal d24, and so on. One function covers every Platonic, Catalan, bipyramid, trapezohedron and disphenoid, and fairness holds by construction. Memoize the result: d120 is about 34M dot products, roughly 0.2 s once.
+2. **`longDie(n)` and `coin()`.** Prism vertices plus cap apexes or a bevel ring, per §1c.
+3. **`stableFaces(verts, faces)`.** The foot-of-perpendicular test, generalized to polygons. It is ported from `bodyFrom` in the spike's `src/monobody.js`. It checks that every numbered face is stable and every void face is unstable.
+4. **The registry `ODDBALLS`.** Each entry is `{id, sides:N, label, family, verts, labels, read:'up'|'down', layout?:'edges', labelFaces?(faces)}`. A label of `null` marks a void face. It is spread into `SHAPES` with `group:'oddball'`. The `labels` array is full length, so the face-count warning at main.js:289 still works.
+
+Generic hooks in main.js (all small):
+- **Reading direction.** Replace `four` with `d.down = spec.read==='down'||faces.length===4`, the same as the spike's `isDown`.
+- **Void rests.** A best face with a `null` label means `leanDice[i]`, which goes through the existing lean and autoreroll path (`refreshLeans`, main.js:1765).
+- **Cocked threshold per shape.** `COCK_FLAT=.985` (main.js:1482) is about a 10° tilt, which misses edge rests on d60 and d120 (adjacent faces are about 12–20° apart). Set `d.cockFlat = max(.985, cos(θmin/4))`, where θmin is the smallest angle between adjacent numbered-face normals.
+- **Atlas.** Draw `null` labels blank. Add a layout `edges` (atlas.js:21-38 is where `tips` lives) that takes per-face `[{txt, ang}]`, where `ang` is the in-plane direction from the face centre to each long edge in buildGeometry's UV basis. The text baseline runs parallel to the edge and the text reads upright when that edge is on top.
+- **Grammar.**
+  - `SIDES` (main.js:103) and the error list (main.js:127) are built from the registry, so `d5`, `3d24` and `d120` parse.
+  - A variant is written `dN~name` (`d24~pent`, `d5~d10` for a mapped die). Add `~` to the reroll prescan split at main.js:116 (`/[{@~]/`). Without it, the `r` in `~trap` hits the "r needs a number" error. The term regex at main.js:118 gains `(?:~([a-z0-9]+))?` after the sides.
+  - Do not use `:`, which is reserved for chained rolls. Do not use letters right after `dN`, because `dl` and `dh` mean keep/drop.
+  - `FACE_SIDES` stays as it is: no glyph faces on oddballs yet.
+- **UI.** The picker loop (main.js:456) skips `group:'oddball'` and renders the oddballs in a collapsible "Oddball" section below the standard dice. Chips fall back to having no icon (the existing `if(DIE_CHIP[id])` guard at main.js:456) until Phase 3. Oddballs stay out of Standard 7, games and story sets.
+
+## 3. Phases
+
+| Phase | Scope | Files | Acceptance |
+|---|---|---|---|
+| **0 Spike** | Generator plus 8 shapes: **d2 coin, d3, d5, d7 long dice, d18 trap(9), d24 deltoidal, d30 rhombic, d120 disdyakis**. Covers coin, long die with edge numbering, the trapezohedron family, Oh and Ih orbits, and the largest N. Behind `?oddball` / review build. | new `src/oddball.js`; `polyhedra.js` (+~8 lines); `main.js` (~40 lines); `atlas.js` (+~25); new `tests/oddball.spec.mjs`; new `tools/oddball/fairness.mjs` | (1) Each shape builds with no hull warning. (2) Geometry test `@quick`: N numbered faces, labels exactly 1..N, numbered faces congruent (area and edge multiset within 1e-6) and equidistant from the centre of mass, `stableFaces` equals the numbered set for the long dice and the coin. (3) Smoke: 20 seeded `simRoll`s per shape settle with labels in 1..N. (4) Fairness harness passes on d2, d5, d7 and d24. (5) Owner looks at an artifact. |
+| **1 Families** | All 13 Catalans, disphenoid, rhombohedron, triakis tetrahedron; even N 18–50 by the readable-top rule; `~variant` grammar; Oddball gallery section. | oddball.js, main.js, tests | Parametrized `@quick` geometry test over the whole registry; harness spot-checks 5 new shapes. |
+| **2 Odd and any N** | Long dice to 25; mapped carriers with void faces (`d37` works); d1 once the owner un-parks it (§4). | oddball.js, main.js, tests | `dN` for every N from 2 to 120 builds and passes the geometry test; harness on d9, d11, d13 and one carrier (d7 on d14). |
+| **3 Polish** | Chip icons; number sizing on slim kites and d60/d120; optional equal-volume scaling; glyph faces on oddballs; precomputed verts if build time shows. | atlas, geometry, main, faces | Visual baselines in docker for 4 oddballs. |
+
+**Fairness test.** `tools/oddball/fairness.mjs` follows the spike's `tools/gomboc-die/rolls.mjs`. It boots `?notation=24dN&lite&seed=s`, so each throw gives 24 samples (MAXDICE = 24; collisions do not break symmetry), and loops `pd.simRoll({rerolls:6})`. It takes at least 100·N samples and passes when χ² < χ²₀.₉₉₉(N−1) (d5: 18.5, d7: 22.5, d24: 49.7) and the void-rest rate is below 2%. It is a tool, not part of `npm test`, because of its runtime. The Playwright spec holds only the `@quick` geometry tests and the smoke tests, in line with the per-feature test rule.
+
+## 4. Piggyback on d1: decided
+
+**Branch `oddball-spike` from `main`, not from `v42-gomboc-die`.** The d1 branch is parked and unmerged, and it is 77 commits behind main. It embeds a 192-candidate data set (`src/lowpoly-set.js`), and the owner said not to bake candidate shapes into PD. Its read and rest changes are special cases keyed on `decal`/`gomboc`.
+
+Hand-port the generic pieces:
+- `trisToFaces` (spike polyhedra.js)
+- the per-die `down` read flag (`isDown`)
+- the stable-face test from `monobody.bodyFrom`
+- the `buildDice` try/fallback wrapper, so a bad oddball cannot leave the tray empty
+- the headless roll-harness pattern
+
+Later, d1 = rebase the 4 gomboc commits onto oddball and express `gomboc172` as one registry entry `{tris, read:'down', labels}`. Its S-gated rest becomes the generic "rest only on numbered faces" rule. The candidate sets stay on the d1 branch.
+
+## 5. Owner questions (recommended defaults)
+
+1. **Default for odd N:** the long die is `dN`, and the mapped die is a variant (`d5~d10`). *Default: yes.*
+2. **d1 in the oddball set?** *Default: not in the spike; it comes in Phase 2 by rebasing the gomboc branch, if you un-park it.*
+3. **Variant syntax `dN~name`?** *Default: yes. `~` is unused, and `:` is kept for chained rolls.*
+4. **Where oddballs appear:** a picker "Oddball" section plus the grammar only, kept out of games, Standard 7 and story sets. *Default: yes.*
+5. **Size:** unit circumradius like today, so long dice look slim and a d120 looks the same size as a d20. *Default: keep it for the spike and revisit equal volume in Phase 3.*
+
+## Spike plan (ordered, for a Sonnet implementer)
+
+1. `git worktree add .claude/worktrees/oddball-spike -b oddball-spike main`. Work only there.
+2. Create `src/oddball.js`:
+   - `rotX/rotY/rotZ/axisRot` and `closeGroup(gens)`, which BFS-closes the matrices and dedupes them by rounding to 1e-6.
+   - Groups: `T`, `O`, `I` (generators: 3-fold about (1,1,1) plus 2-, 4- and 5-fold respectively, the 5-fold about (0,1,φ)), plus `withInversion(G)` for the full groups.
+   - `orbitSolid(G, seed)`, implemented as `hull(orbit)` → the vertices `f.n/f.d`.
+   - Seeds:
+     - deltoidal d24: Oh with seed (1, 1, 1+√2) normalized
+     - rhombic d30: Ih with seed on a 2-fold axis (0,0,1)
+     - disdyakis d120: Ih with a generic seed (1, 2.1, 3.7)
+   - `trapezohedron` and `dipyramid` are reused from polyhedra.js.
+3. Add to `oddball.js`:
+   - `longDie(n)` per §1c (L = 1.6r, h = max(1.5a²/L, 0.35r)), returning `{verts, read:'down', layout:'edges', labelFaces}`. `labelFaces` sorts the side faces by azimuth, labels them 1..n, and gives the caps `null`.
+   - `coin()`: 24-gon, t/D = 0.1, rim bevel 30°; caps 1 and 2, rim `null`.
+   - `stableFaces(verts, faces)`, a polygon version of the spike's `bodyFrom` test.
+4. Add the `ODDBALLS` registry with the 8 Phase 0 shapes, ids `d2 d3 d5 d7 d18 d24 d30 d120`. Spread it into `SHAPES` in polyhedra.js, gated on `window.__PD_REVIEW || /[?&]oddball/`, the same way the spike gates gomboc. A shape with `labelFaces` sets `labels` after `hull` (main.js:288: `labs = spec.labelFaces ? spec.labelFaces(faces) : assignLabels(...)`). Memoize `verts()`.
+5. In main.js:
+   - Build `SIDES` from the registry. Add `~` to the prescan at line 116 and an optional `~name` to the regex at line 118 (the variant is parsed and stored, unused in Phase 0). Derive the error text at line 127.
+   - Carry `read` and `cockFlat` into the dice entry. Replace `four` in `readResult`/`tiltInfo` with `d.down`. A `null` label sets a lean. Use `d.cockFlat` wherever `COCK_FLAT` is used.
+   - Wrap `buildDice` in the spike's try/fallback.
+6. atlas.js: draw `null` labels blank and add the `edges` layout. Long dice pass `edges[i] = [{txt, ang}, {txt, ang}]`, with each value worked out from the down face (§1c) and `ang` from the face's UV basis in geometry.js.
+7. Picker: an "Oddball" section for `group:'oddball'` entries (main.js:456).
+8. `tests/oddball.spec.mjs`: one `@quick` geometry test that runs every acceptance check in Phase 0 item (2), and one smoke test with 20 seeded `simRoll`s per shape. Run only this spec plus `npm run test:quick` once at the end.
+9. `tools/oddball/fairness.mjs` per §3. Run it on d2, d5, d7 and d24, and record the χ² values and void rates at the end of this doc.
+10. Publish the spike artifact and refresh :8123 per the milestone routine. Push the branch and do not merge.
