@@ -7,6 +7,7 @@ export const FONTS={ cinzel:{label:'Cinzel (classic)',css:'Cinzel,Georgia,serif'
   uncial:{label:'Uncial Antiqua (runic)',css:'"Uncial Antiqua",Georgia,serif',load:'400 100px "Uncial Antiqua"'}, inter:{label:'Inter (clean sans)',css:'Inter,Arial,sans-serif',load:'800 100px Inter'},
   georgia:{label:'Georgia (serif)',css:'Georgia,serif',load:null}, mono:{label:'Courier (mono)',css:'"Courier New",monospace',load:null} };
 export const PIPS={1:[[0,0]],2:[[-1,1],[1,-1]],3:[[-1,1],[0,0],[1,-1]],4:[[-1,1],[1,1],[-1,-1],[1,-1]],5:[[-1,1],[1,1],[0,0],[-1,-1],[1,-1]],6:[[-1,1],[1,1],[-1,0],[1,0],[-1,-1],[1,-1]]};
+export const EDGE_CAP=.8, EDGE_AT=.53;   // long dice (layout 'edges'): numeral cap height and its centre, as fractions of the face inradius (the numeral lies across the half-width, top toward its edge)
 export const LAYOUT_UNIT={tips:80, pips:140, edges:80};                 // atlas px that correspond to one face inradius (geometry scales to match)
 // opts.layout: 'edges' -> opts.edges[i] = [{txt,ang}...] numbers near the long edges of face i, tops pointing at the edge (ang degrees in the face's UV basis, 0 = +u); null labels draw blank; 'tips' -> opts.tips[i] = the 3 corner numbers of triangular face i; 'pips' -> labels are 1..6 drawn as dots
 export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2: percentile (tens) die prints 00, 10 ... 90
@@ -22,14 +23,18 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
   if(opts.layout){
     const mk=bgc=>{const c=document.createElement('canvas'); c.width=cols*cell; c.height=rows*cell; const g=c.getContext('2d'); g.fillStyle=bgc; g.fillRect(0,0,c.width,c.height); return [c,g];};
     const [bc,bg]=mk('#fff'), [mc,mg]=mk('#000'), weight=fontKey==='inter'?800:fontKey==='cinzel'?700:600, px=72, D=LAYOUT_UNIT.tips, info=[];
+    const edgeWeight=fontKey==='inter'?900:fontKey==='cinzel'?900:800; let edgePx=px;
+    if(opts.layout==='edges'){ bg.font=`${edgeWeight} 100px ${F.css}`; const m8=bg.measureText('8'); edgePx=100*(EDGE_CAP*D)/(m8.actualBoundingBoxAscent+m8.actualBoundingBoxDescent); }
     labels.forEach((lab,i)=>{
       const cx=(i%cols+.5)*cell, cy=(Math.floor(i/cols)+.5)*cell; info.push({halfDiag:1});
       for(const [g,fill,blur] of [[bg,'#000',soft],[mg,'#fff',0.6]]){
         g.fillStyle=fill; g.filter=blur?`blur(${blur}px)`:'none';
-        if(opts.layout==='edges'){ for(const {txt,ang} of (opts.edges&&opts.edges[i])||[]){
-          const th=ang*Math.PI/180, Dn=D*.62, t=String(txt); g.save(); g.translate(cx+Dn*Math.cos(th),cy-Dn*Math.sin(th)); g.rotate(-(th-Math.PI/2));
-          g.font=`${weight} ${px}px ${F.css}`; g.textAlign='center'; const m=g.measureText(t);
-          g.fillText(t,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2); g.restore(); } }
+        if(opts.layout==='edges'){ for(const {txt,ang} of (opts.edges&&opts.edges[i])||[]){   // chunky: heavy weight, cap height EDGE_CAP of the face inradius (D px), a stroke on top for weight, centred EDGE_AT of the way to the edge
+          const th=ang*Math.PI/180, Dn=D*EDGE_AT, t=String(txt); g.save(); g.translate(cx+Dn*Math.cos(th),cy-Dn*Math.sin(th)); g.rotate(-(th-Math.PI/2));
+          g.font=`${edgeWeight} ${edgePx}px ${F.css}`; g.textAlign='center'; const m=g.measureText(t);
+          g.lineJoin='round'; g.lineWidth=edgePx*.07; g.strokeStyle=fill;
+          const ox=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2, oy=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
+          g.fillText(t,ox,oy); g.strokeText(t,ox,oy); g.restore(); } }
         else if(opts.layout==='pips'){ for(const [px_,py_] of PIPS[lab]||[]){ g.beginPath(); g.arc(cx+px_*70,cy-py_*70,21,0,7); g.fill(); } }
         else for(let k=0;k<3;k++){                       // numbers sit in the corners, their tops pointing at the vertex
           const th=(90+120*k)*Math.PI/180, txt=String(opts.tips[i][k]);
