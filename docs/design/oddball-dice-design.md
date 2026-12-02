@@ -160,6 +160,25 @@ All pass. With 24 dice a long die sometimes rests with a cap down while propped 
 
 **Not done.** Chip icons for the oddballs, equal-volume sizing, glyph faces on oddballs, Phase 1+ shapes, `~variant` behaviour, visual baselines, d1. d18/d30/d120 are not in the fairness run (the plan asks for d2, d5, d7, d24 only). No docker/visual tests were run.
 
+### Owner review round 1 (2026-12-02)
+
+**d2 square edge.** `d2~square` is a registered variant (`variantOf:'d2'`), a plain 90 degree rim: 24-gon prism, 26 faces (2 caps + 24 rim walls). The default `d2` keeps the 30 degree bevel. `coin(opts)` in `src/oddball.js` takes one options object, `COIN_DEFAULTS = {bevelDeg:30, thicknessRatio:.1, segments:24, edgeRest:'void'}`; `bevelDeg:90` drops the mid-rim ring. The comment above `coin()` marks where a future edge-landing probability plugs in (it would map to `thicknessRatio` and add an `edgeRest:'allow'` mode; no UI built). Rim rests are voided and re-rolled as before. Grammar: `~name` is now checked (`d2~x` says "use ~square", `d120~x` says "has no ~variants"), the picker shows a "d2 coin, square edge" chip, and `fmtNotation` keeps the variant. The square rim walls are statically stable faces (a real prism can stand on its rim), so the geometry test checks stable = numbered + the 24 rim faces for this variant.
+
+Measured with `fairness.mjs d2~square --dice 1`, 600 throws per seed: rim rest rate on first settle (all leans) 1.0, 2.3, 1.0, 1.5, 0.5, 1.3% for seeds 11, 23, 5, 41, 77, 91 (mean 1.3%; the bevel coin: 1.2, 1.8, 1.2%, mean 1.4%); after re-rolls 0 leans left. Chi-square of the two faces (limit 10.8): 13.5 (seed 11, 345/255), 11.2 (seed 23, 341/259), 1.7, 0.2, 6.8, 2.2. **Finding: the square coin leans toward face 1.** Pooled 1958 of 3600 (54.4%), pooled chi2 27.7, while the bevel coin pooled 879 of 1800 (48.8%). Spawn orientation is uniform (randQuat), so the cause is in the settle physics of the sharp rim; not yet understood. The default stays the bevel coin. Open item before `~square` is called fair: find the cause (try a small rim chamfer of a few degrees, or more rim restitution damping) and rerun.
+
+**Long dice numerals.** Numerals are now sized by the face inradius: cap height 0.8 r (was about 0.65 r times the number-size setting), centred 0.53 r from the face centre, weight 900 (Inter/Cinzel) plus a round-joined stroke of 7% of the font size drawn in the same pass, so the digits are heavy. Constants `EDGE_CAP` and `EDGE_AT` in `src/atlas.js`. A cap of 0.9 r made the two numerals either side of an edge merge ("1 3"), so 0.8 r leaves a visible gap. Checked with `tools/oddball/shot.mjs` (`ZOOM=0.55 EL=1.35` looks down at the numerals); both edge numerals still read from the down face.
+
+**d120 seed.** Scan of 260 random seeds under Ih, scored by inradius/circumradius (lower = spikier), smallest and largest angle between adjacent faces, and face inradius/circumradius (sliver check). Candidates compared by screenshot:
+
+| Seed | inradius/circumradius | adjacent face angle | face inr/circ |
+|---|---|---|---|
+| [1, 2.1, 3.7] (old) | 0.898 | 4.1 to 36.9 deg | 0.273 |
+| A [0.0869, -0.9518, -0.5326] | 0.871 | 9.1 to 25.5 | 0.253 |
+| B [0.8918, -0.4321, -0.0477] | 0.843 | 5.5 to 32.0 | 0.248 |
+| **C [0.2767, -0.0934, 0.7192] (chosen)** | 0.851 | 6.7 to 29.6 | 0.249 |
+
+C shows the clearest icosahedral vertices, and unlike B it also has a larger smallest adjacent angle than the old seed (6.7 vs 4.1 degrees), so the cockFlat threshold (`cos(theta_min/4)`, now 0.9998) is valid and edge rests are not missed. No face is a sliver (inradius/circumradius 0.25 against 0.27 before). All 120 faces stay congruent and equidistant (spread 7e-16; geometry test passes). The half-size atlas boot fix is kept. d24 and d30 untouched.
+
 ## Phase 1 addendum: isohedra explorer (2026-12-02, from a follow-up search)
 
 The 13 Catalans, trapezohedra, bipyramids and disphenoids miss several fair shapes. All fair convex dice are crystal forms: the orbit of one seed direction under a point group (MathWorld counts 30 isohedra). Phase 1 therefore adds a **group sweep** instead of hand-listed shapes:
