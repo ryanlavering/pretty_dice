@@ -135,7 +135,7 @@ Later, d1 = rebase the 4 gomboc commits onto oddball and express `gomboc172` as 
 
 **Works.** All 8 shapes (d2 coin, d3, d5, d7 long dice, d18 trapezohedron, d24 deltoidal, d30 rhombic, d120 disdyakis) build, roll, settle and read in the real app behind `?oddball` (and in review/artifact builds). Generator: `src/oddball.js` (group closure, `orbitSolid`, `longDie`, `coin`, `stableFaces`, `makeOddballs`). `polyhedra.js` builds the registry and spreads it into `SHAPES` with `group:'oddball'`. The grammar accepts `d2 d3 d5 d7 d18 d24 d30 d120` and an optional `~name` (parsed and stored on the term, unused). The picker has a collapsible "Oddball dice" section.
 
-**Tests.** `tests/oddball.spec.mjs`: 10 of 10 pass (geometry `@quick` for all 8, 20 seeded rolls per shape, grammar). `npm run test:quick`: 160 passed, 0 failed, 7 skipped (run after the last code change). Artifact (file:// build, CDN libraries) boots and rolls all 8 shapes with no console errors: https://claude.ai/artifact/GCE3ajPmWBds5Jc9KEUA31 (private).
+**Tests.** `tests/oddball.spec.mjs`: 10 of 10 pass (geometry `@quick` for all 8, 20 seeded rolls per shape, grammar). `npm run test:quick`: 160 passed, 0 failed, 7 skipped (run after the last code change; rerun after owner review round 1: same, 160 passed). Artifact (file:// build, CDN libraries) boots and rolls all 8 shapes with no console errors: https://claude.ai/artifact/GCE3ajPmWBds5Jc9KEUA31 (private).
 
 **Fairness** (`tools/oddball/fairness.mjs`, chi-square against chi2_0.999(N-1); seed 11):
 
@@ -177,7 +177,7 @@ Measured with `fairness.mjs d2~square --dice 1`, 600 throws per seed: rim rest r
 | B [0.8918, -0.4321, -0.0477] | 0.843 | 5.5 to 32.0 | 0.248 |
 | **C [0.2767, -0.0934, 0.7192] (chosen)** | 0.851 | 6.7 to 29.6 | 0.249 |
 
-C shows the clearest icosahedral vertices, and unlike B it also has a larger smallest adjacent angle than the old seed (6.7 vs 4.1 degrees), so the cockFlat threshold (`cos(theta_min/4)`, now 0.9998) is valid and edge rests are not missed. No face is a sliver (inradius/circumradius 0.25 against 0.27 before). All 120 faces stay congruent and equidistant (spread 7e-16; geometry test passes). The half-size atlas boot fix is kept. d24 and d30 untouched.
+C shows the clearest icosahedral vertices, and unlike B it also has a larger smallest adjacent angle than the old seed (6.7 vs 4.1 degrees), so the cockFlat threshold (`cos(theta_min/4)`, now 0.9996) is valid and edge rests are not missed. No face is a sliver (inradius/circumradius 0.25 against 0.27 before). All 120 faces stay congruent and equidistant (spread 7e-16; geometry test passes). The half-size atlas boot fix is kept. d24 and d30 untouched.
 
 ## Phase 1 addendum: isohedra explorer (2026-12-02, from a follow-up search)
 
