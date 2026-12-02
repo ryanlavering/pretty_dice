@@ -1,6 +1,6 @@
 // Oddball dice (docs/design/oddball-dice-design.md): fair polyhedra from point-group orbits, long dice with pointed ends, the coin, and the ODDBALLS registry.
 import * as THREE from 'three';
-import { V, range } from './util.js';
+import { V, range, signs, PHI as PHI_ } from './util.js';
 
 /* ---------- point groups as closed sets of 3x3 matrices (row-major arrays of 9) ---------- */
 const mul=(a,b)=>{ const o=new Array(9); for(let r=0;r<3;r++)for(let c=0;c<3;c++) o[r*3+c]=a[r*3]*b[c]+a[r*3+1]*b[3+c]+a[r*3+2]*b[6+c]; return o; };
@@ -17,15 +17,23 @@ export function closeGroup(gens){
     frontier=next; }
   return [...all.values()];
 }
-const PHI=(1+Math.sqrt(5))/2, TWO_PI=Math.PI*2;
+const PHI=PHI_, TWO_PI=Math.PI*2;
 export const withInversion=G=>[...G,...G.map(m=>m.map(x=>-x))];
 const memo=(f)=>{ const c=new Map(); return k=>{ if(!c.has(k)) c.set(k,f(k)); return c.get(k); }; };
+const mirrorXY=[0,1,0,1,0,0,0,0,1], zFlip=[1,0,0,0,1,0,0,0,-1];
+const S=(n)=>mul(rotZ(TWO_PI/n),zFlip);   // rotoreflection by 2pi/n about z
 const GROUPS={
   T:()=>closeGroup([axisRot([1,1,1],TWO_PI/3),rotZ(Math.PI)]),
   O:()=>closeGroup([axisRot([1,1,1],TWO_PI/3),rotZ(Math.PI/2)]),
   I:()=>closeGroup([axisRot([1,1,1],TWO_PI/3),rotZ(Math.PI),axisRot([0,1,PHI],TWO_PI/5)]),
+  D2:()=>closeGroup([rotZ(Math.PI),rotX(Math.PI)]),
+  D3:()=>closeGroup([rotZ(TWO_PI/3),rotX(Math.PI)]),
+  Td:()=>closeGroup([axisRot([1,1,1],TWO_PI/3),rotZ(Math.PI),mirrorXY]),
+  D2d:()=>closeGroup([S(4),rotX(Math.PI)]),
+  D4d:()=>closeGroup([S(8),rotX(Math.PI)]),
 };
-export const group=memo(name=>name.endsWith('h')?withInversion(GROUPS[name[0]]()):GROUPS[name]());   // 'T' 'O' 'I' and the full groups 'Th' 'Oh' 'Ih'
+export const GROUP_ORDER={T:12,Th:24,Td:24,O:24,Oh:48,I:60,Ih:120,D2:4,D3:6,D2d:8,D3d:12,D4d:16};
+export const group=memo(name=>GROUPS[name]?GROUPS[name]():withInversion(GROUPS[name==='D3d'?'D3':name[0]]()));   // 'T' 'O' 'I' 'D2' 'D3' 'Td' 'D2d' 'D4d' and the centrosymmetric 'Th' 'Oh' 'Ih' 'D3d'
 
 /** Orbit of a unit seed direction under G (deduped). */
 export function orbit(G, seed){
@@ -56,16 +64,79 @@ export function longDie(n){
   return v;
 }
 const isSide=f=>Math.abs(f.n.z)<1e-6;
-const sideOrder=faces=>faces.map((f,i)=>i).filter(i=>isSide(faces[i])).sort((p,q)=>Math.atan2(faces[p].n.y,faces[p].n.x)-Math.atan2(faces[q].n.y,faces[q].n.x));
-/** Side faces 1..n by azimuth, caps null. */
-export function longLabels(faces){ const out=Array(faces.length).fill(null); sideOrder(faces).forEach((i,k)=>{ out[i]=k+1; }); return out; }
-/** Per face: the two numbers printed near its long edges. Edge E_m (between side faces m and m+1) is on top when face m-(n-1)/2 is down, so it shows that face's value.
+const sideOrder=(faces,pred=isSide)=>faces.map((f,i)=>i).filter(i=>pred(faces[i])).sort((p,q)=>Math.atan2(faces[p].n.y,faces[p].n.x)-Math.atan2(faces[q].n.y,faces[q].n.x));
+/** Side faces 1..n by azimuth (labels start at `base`), everything else null. */
+export function longLabels(faces,pred=isSide,base=1){ const out=Array(faces.length).fill(null); sideOrder(faces,pred).forEach((i,k)=>{ out[i]=k+base; }); return out; }
+/** Per face: the two numbers printed near its long edges. Edge E_m (between side faces m and m+1) is on top when face m-(n-1)/2 is down, so it shows that face's value (labels start at `base`).
  *  ang is the direction from the face centre to the edge in buildGeometry's UV basis for layout 'edges' (up = +z, right = z x n = increasing azimuth). */
-export function longEdges(faces){
-  const ord=sideOrder(faces), n=ord.length, out=Array(faces.length).fill(null), val=m=>((m-(n-1)/2)%n+n)%n+1;
+export function longEdges(faces,pred=isSide,base=1){
+  const ord=sideOrder(faces,pred), n=ord.length, out=Array(faces.length).fill(null), val=m=>((m-(n-1)/2)%n+n)%n+base;
   ord.forEach((i,k)=>{ out[i]=[{txt:val(k),ang:0},{txt:val((k-1+n)%n),ang:180}]; });
   return out;
 }
+
+/* ---------- fast hull for the big point clouds of truncated spheres (hull() in polyhedra.js is O(n^4)) ---------- */
+/** Incremental convex hull; returns faces in hull()'s format {n,d,idx,pts} (coplanar points merged, vertices ordered counter-clockwise seen from outside). */
+export function hullFast(P0){
+  const P=[]; for(const p of P0){ if(!P.some(q=>q.distanceToSquared(p)<1e-14)) P.push(p); }
+  const n=P.length, sub=(a,b)=>new THREE.Vector3().subVectors(a,b), EPS=1e-9;
+  let i1=-1,i2=-1,i3=-1;
+  for(let i=1;i<n&&i1<0;i++) if(P[i].distanceToSquared(P[0])>1e-6) i1=i;
+  for(let i=0;i<n&&i2<0;i++) if(i!==0&&i!==i1&&sub(P[i1],P[0]).cross(sub(P[i],P[0])).lengthSq()>1e-8) i2=i;
+  for(let i=0;i<n&&i3<0;i++) if(i!==0&&i!==i1&&i!==i2&&Math.abs(sub(P[i2],P[0]).cross(sub(P[i1],P[0])).dot(sub(P[i],P[0])))>1e-8) i3=i;
+  const cen=P[0].clone().add(P[i1]).add(P[i2]).add(P[i3]).multiplyScalar(.25); let faces=[];
+  const mk=(a,b,c)=>{ const nr=sub(P[b],P[a]).cross(sub(P[c],P[a])).normalize(); let f={a,b,c,n:nr,d:nr.dot(P[a])}; if(f.n.dot(cen)-f.d>0){ const m=nr.clone().negate(); f={a,b:c,c:b,n:m,d:m.dot(P[a])}; } return f; };
+  faces.push(mk(0,i1,i2),mk(0,i1,i3),mk(0,i2,i3),mk(i1,i2,i3));
+  for(let p=0;p<n;p++){ if(p===0||p===i1||p===i2||p===i3) continue;
+    const vis=[],keep=[]; for(const f of faces) (f.n.dot(P[p])-f.d>EPS?vis:keep).push(f);
+    if(!vis.length) continue;
+    const edge=new Set(); for(const f of vis) for(const [x,y] of [[f.a,f.b],[f.b,f.c],[f.c,f.a]]) edge.add(x+'_'+y);
+    for(const f of vis) for(const [x,y] of [[f.a,f.b],[f.b,f.c],[f.c,f.a]]) if(!edge.has(y+'_'+x)){ const nf=mk(x,y,p); keep.push(nf); }
+    faces=keep; }
+  const planes=[]; for(const f of faces){ if(!planes.some(q=>q.n.dot(f.n)>1-1e-10&&Math.abs(q.d-f.d)<1e-7)) planes.push({n:f.n.clone(),d:f.d}); }
+  return planes.map(({n:nr,d})=>{
+    const idx=[]; P.forEach((v,m)=>{ if(Math.abs(nr.dot(v)-d)<=1e-6) idx.push(m); });
+    const c=new THREE.Vector3(); idx.forEach(m=>c.add(P[m])); c.multiplyScalar(1/idx.length);
+    const e1=sub(P[idx[0]],c).normalize(), e2=new THREE.Vector3().crossVectors(nr,e1);
+    idx.sort((a,b)=>{ const pa=sub(P[a],c),pb=sub(P[b],c); return Math.atan2(pa.dot(e2),pa.dot(e1))-Math.atan2(pb.dot(e2),pb.dot(e1)); });
+    return {n:nr,d,idx,pts:idx.map(m=>P[m].clone())};
+  });
+}
+export const dedupe=pts=>{ const o=[]; for(const p of pts) if(!o.some(q=>q.distanceToSquared(p)<1e-14)) o.push(p); return o; };   // callers pass hullFast a deduped list so its vertex indices match
+
+/* ---------- truncated sphere: a unit sphere cut by planes ---------- */
+/** planes: [{n,d,u}] keep n.p <= d; u is a direction in the plane (the start of that face's circle polygon, so faces related by a symmetry get identical polygons). Each plane contributes its circle (K points) clipped by the other planes.
+ *  The result is the vertex cloud; hull() gives flat faces on the planes plus small sphere triangles where the sphere survives between them. */
+export function truncatedSphere(planes,K=32){
+  const pts=[];
+  planes.forEach((pl,i)=>{
+    const n=pl.n.clone().normalize(), u=pl.u.clone().addScaledVector(n,-n.dot(pl.u)).normalize(), w=new THREE.Vector3().crossVectors(n,u), rho=Math.sqrt(Math.max(0,1-pl.d*pl.d));
+    let poly=[]; for(let j=0;j<K;j++){ const t=TWO_PI*j/K; poly.push(n.clone().multiplyScalar(pl.d).addScaledVector(u,rho*Math.cos(t)).addScaledVector(w,rho*Math.sin(t))); }
+    planes.forEach((q,k)=>{ if(k===i||!poly.length) return; const qn=q.n.clone().normalize(), out=[];
+      for(let j=0;j<poly.length;j++){ const a=poly[j], b=poly[(j+1)%poly.length], da=qn.dot(a)-q.d, db=qn.dot(b)-q.d, ina=da<=1e-12, inb=db<=1e-12;
+        if(ina) out.push(a);
+        if(ina!==inb) out.push(a.clone().lerp(b,da/(da-db))); }
+      poly=out; });
+    pts.push(...poly); });
+  return pts;
+}
+/** N-gonal prism planes with side planes at e*cos(pi/N) (e < 1: the vertical edge where neighbours meet lies inside the sphere) and caps at +-dc. */
+export function sphereDiePlanes(n,e,dc){
+  const ds=e*Math.cos(Math.PI/n), planes=[];
+  for(let k=0;k<n;k++){ const t=TWO_PI*k/n; planes.push({n:V(Math.cos(t),Math.sin(t),0),d:ds,u:V(0,0,1)}); }
+  planes.push({n:V(0,0,1),d:dc,u:V(1,0,0)},{n:V(0,0,-1),d:dc,u:V(1,0,0)});
+  return {planes,ds};
+}
+export const SPHERE_DEFAULTS={ e:.93, dc:.8, K:24 };
+export function sphereDie(n,opts={}){ const {e,dc,K}={...SPHERE_DEFAULTS,...opts}; return truncatedSphere(sphereDiePlanes(n,e,dc).planes,K); }
+
+/* ---------- prism die (d7~prism): numbered caps and sides, read face-down ---------- */
+export function prismVerts(n,hh){ const v=[]; for(const z of [hh,-hh]) for(let k=0;k<n;k++){ const t=TWO_PI*k/n; v.push(V(Math.cos(t),Math.sin(t),z)); } return v; }
+/** Caps 1 (+z) and n+2 (-z), sides 2..n+1 by azimuth. */
+export function prismLabels(faces){ const out=longLabels(faces,f=>Math.abs(f.n.z)<1e-6,2), last=faces.length; faces.forEach((f,i)=>{ if(f.n.z>.99) out[i]=1; else if(f.n.z<-.99) out[i]=last; }); return out; }
+/** Read down: a cap prints the value of the OPPOSITE cap (that is the face down when this one is on top); sides print the edge numbers of a long die. */
+export function prismEdges(faces){ const out=longEdges(faces,f=>Math.abs(f.n.z)<1e-6,2), last=faces.length; faces.forEach((f,i)=>{ if(f.n.z>.99) out[i]=[{txt:last,ang:0,r:0}]; else if(f.n.z<-.99) out[i]=[{txt:1,ang:0,r:0}]; }); return out; }
+export const PRISM_HH=1.0;   // tuned half-height of the pentagonal prism (circumradius 1), see the design doc
 
 /* ---------- coin (d2): 24-gon disc, caps 1 and 2, rim faces void ---------- */
 /** Every coin parameter lives here (future UI: bevel angle slider, edge-landing probability).
@@ -86,21 +157,91 @@ export function coin(opts={}){
 }
 export const coinLabels=faces=>faces.map(f=>f.n.z>.99?1:f.n.z<-.99?2:null);
 
+
+/* ---------- isohedra explorer: every point group x special seeds, keep what is face-transitive ---------- */
+const polyArea=f=>{ let a=0; const p=f.pts; for(let k=1;k<p.length-1;k++) a+=new THREE.Vector3().subVectors(p[k],p[0]).cross(new THREE.Vector3().subVectors(p[k+1],p[0])).length()/2; return a; };
+/** Does the orbit of `seed` under G give a solid whose faces are all congruent and equidistant (N = orbit size, every orbit plane a facet)? Returns {N,sides,area,faces} or null. */
+export function testIsohedron(hull,G,seed){
+  const orb=orbit(G,seed), N=orb.length; if(N<4) return null;
+  let faces; try{ faces=hull(orb); }catch(e){ return null; }
+  if(faces.length<4) return null;
+  const verts=faces.map(f=>f.n.clone().multiplyScalar(1/f.d)), solid=hull(verts);
+  if(solid.length!==N) return null;
+  const A=polyArea(solid[0]), m=solid[0].pts.length;
+  if(!solid.every(f=>Math.abs(f.d-solid[0].d)<1e-6&&f.pts.length===m&&Math.abs(polyArea(f)-A)<1e-6*Math.max(1,A))) return null;
+  return {N,sides:m,area:A};
+}
+/** Special seeds of a group: its rotation axes, sums of axis pairs (mirror-plane and edge-midpoint directions) and a generic direction. */
+export function specialSeeds(G){
+  const ax=[];
+  for(const m of G){ const tr=m[0]+m[4]+m[8], det=m[0]*(m[4]*m[8]-m[5]*m[7])-m[1]*(m[3]*m[8]-m[5]*m[6])+m[2]*(m[3]*m[7]-m[4]*m[6]); let a=[m[7]-m[5],m[2]-m[6],m[3]-m[1]]; const l=Math.hypot(...a);
+    if(det>0&&tr<2.999){ if(l<1e-6){ const c=[0,1,2].map(i=>[m[i]+(i===0),m[3+i]+(i===1),m[6+i]+(i===2)]).map(r=>r); a=[m[0]+1,m[3],m[6]]; if(Math.hypot(...a)<1e-6) a=[m[1],m[4]+1,m[7]]; if(Math.hypot(...a)<1e-6) a=[m[2],m[5],m[8]+1]; } const n=Math.hypot(...a); if(n>1e-6) ax.push(a.map(x=>x/n)); } }
+  const uniq=[]; for(const a of ax) for(const sg of [1,-1]){ const b=a.map(x=>x*sg); if(!uniq.some(c=>Math.hypot(c[0]-b[0],c[1]-b[1],c[2]-b[2])<1e-5)) uniq.push(b); }
+  const out=[...uniq]; for(let i=0;i<uniq.length;i++)for(let j=i+1;j<uniq.length;j++){ const s2=uniq[i].map((x,k)=>x+uniq[j][k]); if(Math.hypot(...s2)>1e-3) out.push(s2); }
+  out.push([.37,.52,.77],[.81,.23,.44]); return out;
+}
+/** Sweep: for each group name, the distinct (N, face sides) isohedra found over the special seeds. */
+export function sweepIsohedra(hull,groups=['T','Th','Td','D2d','D3d','D4d']){
+  const res=[]; for(const g of groups){ const G=group(g), seen=new Set();
+    for(const sd of specialSeeds(G)){ const r=testIsohedron(hull,G,sd); if(!r) continue; const k=r.N+'/'+r.sides+'/'+r.area.toFixed(4); if(seen.has(k)) continue; seen.add(k); res.push({group:g,seed:sd.map(x=>+x.toFixed(4)),...r}); } }
+  return res;
+}
+
 /* ---------- registry ---------- */
-/** The Phase 0 registry. hull and trapezohedron come from polyhedra.js (passed in: the src/ bundler allows no import cycles). */
-export function makeOddballs(hull, trapezohedron){
+/** hull, trapezohedron and dipyramid come from polyhedra.js (passed in: the src/ bundler allows no import cycles).
+ *  Entry fields: id, sides (N), label, family (picker group), read 'up'|'down', verts(), labels (full length, or a getter), labelFaces, edgeNumbers, mult (mapped: every value appears mult times),
+ *  variantOf/variant (grammar dN~variant), curved (sphere zone triangles are stable but void), unequal (numbered faces not congruent), smooth (void faces get sphere normals). */
+export function makeOddballs(hull, trapezohedron, dipyramid){
   const keep=f=>{ let c; return ()=>(c||(c=f())).map(v=>v.clone()); };   // main scales vertices in place: hand out copies
-  const solid=(id,label,family,G,seed,read='up')=>({id,sides:+id.slice(1),label,family,read,verts:keep(()=>orbitSolid(hull,group(G),seed)),labels:null});
-  const long=n=>({id:'d'+n,sides:n,label:'d'+n,family:'long',read:'down',layout:'edges',verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:longEdges});
+  const faceCount=f=>{ let c; return ()=>c??(c=f()); };
+  const variant=(id,o)=>{ const [base,v]=id.split('~'); return Object.defineProperties({id,sides:+base.slice(1),variantOf:base,variant:v},Object.getOwnPropertyDescriptors(o)); };
+  // read direction from the orbit itself: every plane has a parallel opposite -> a face is on top, read up; otherwise read the face down
+  const solid=(id,label,family,G,seed)=>{ let rd; const o={sides:+id.split('~')[0].slice(1),label,family,pgroup:G,seed,verts:keep(()=>orbitSolid(hull,group(G),seed)),labels:null,
+      get read(){ if(!rd){ const orb=orbit(group(G),seed); rd=orb.every(a=>orb.some(b=>a.dot(b)<-.999999))?'up':'down'; } return rd; }};
+    return id.includes('~')?variant(id,o):Object.defineProperties({id},Object.getOwnPropertyDescriptors(o)); };
+  // long dice: a prism with pointed (void) ends, numbers near the long edges
+  const long=n=>variant('d'+n+'~long',{label:'d'+n+' long',family:'long',read:'down',layout:'edges',verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:longEdges});
+  // default odd N: a sphere cut by the planes of an N-gonal prism; numbers on the N side planes, caps and the sphere between are void
+  const sphere=n=>{ const {ds}=sphereDiePlanes(n,SPHERE_DEFAULTS.e,SPHERE_DEFAULTS.dc), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
+    return {id:'d'+n,sides:n,label:'d'+n+' sphere',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:f=>longEdges(f,pred)}; };
+  const mapped=(id,verts,labels,mult)=>variant(id,{label:id.split('~')[0]+' on '+id.split('~')[1]+' (mapped)',family:'mapped',read:'up',verts:keep(verts),labels,mult});
+  const prism=variant('d7~prism',{label:'d7 pentagonal prism',family:'odd',read:'down',layout:'edges',unequal:true,verts:keep(()=>prismVerts(5,PRISM_HH)),labels:range(1,7),labelFaces:prismLabels,edgeNumbers:prismEdges});
   const list=[
-    {id:'d2',sides:2,label:'d2 coin',family:'coin',read:'up',verts:keep(()=>coin()),labels:range(1,50),labelFaces:coinLabels},
-    {id:'d2~square',variantOf:'d2',variant:'square',sides:2,label:'d2 coin, square edge',family:'coin',read:'up',verts:keep(()=>coin({bevelDeg:90})),labels:range(1,26),labelFaces:coinLabels},
-    long(3), long(5), long(7),
-    {id:'d18',sides:18,label:'d18 trapezohedron',family:'trapezohedron',read:'up',verts:keep(()=>trapezohedron(9)),labels:range(1,18)},
+    {id:'d2',sides:2,label:'d2 coin',family:'odd',read:'up',verts:keep(()=>coin()),labels:range(1,50),labelFaces:coinLabels},
+    {id:'d2~square',variantOf:'d2',variant:'square',sides:2,label:'d2 coin, square edge',family:'odd',read:'up',verts:keep(()=>coin({bevelDeg:90})),labels:range(1,26),labelFaces:coinLabels},
+    mapped('d2~d6',()=>signs(1,1,1),[1,1,1,2,2,2],3),
+    sphere(3), long(3), mapped('d3~d6',()=>signs(1,1,1),[1,2,3,3,2,1],2),
+    sphere(5), long(5), mapped('d5~d10',()=>trapezohedron(5),[1,2,3,4,5,1,2,3,4,5],2),
+    sphere(7), long(7), prism, mapped('d7~d14',()=>trapezohedron(7),[1,2,3,4,5,6,7,1,2,3,4,5,6,7],2),
+    {id:'d18',sides:18,label:'d18 trapezohedron',family:'even',read:'up',verts:keep(()=>trapezohedron(9)),labels:range(1,18)},
     solid('d24','d24 deltoidal','catalan','Oh',[1,1,1+Math.SQRT2]),
     solid('d30','d30 rhombic','catalan','Ih',[0,0,1]),
-    solid('d120','d120 disdyakis','catalan','Ih',[0.2767,-0.0934,0.7192]),   // seed picked from a 260-seed scan: inradius/circumradius 0.85 (the old [1,2.1,3.7] gave 0.90), adjacent-face angle 6.7 to 29.6 degrees (old 4.1 to 36.9); see the design doc
+    solid('d120','d120 disdyakis','catalan','Ih',[0.1574,-0.9976,-0.8023]),   // owner round 2: MORE spherical (split points pushed out): inradius/circumradius 0.936 (old [1,2.1,3.7] 0.898), adjacent-face angles 9.0 to 23.4 degrees, from a 120-seed scan; see the design doc
+    // isohedra from the group sweep (Phase 1 item 2)
+    solid('d4~disphenoid','d4 tetragonal disphenoid','isohedra','D2d',[1,1,.6]),
+    solid('d4~rhombic','d4 rhombic disphenoid','isohedra','D2',[.4,.6,1]),
+    solid('d6~trapezohedron','d6 trigonal trapezohedron','isohedra','D3',[.9,.3,.8]),
+    solid('d6~rhombohedron','d6 rhombohedron','isohedra','D3d',[0,.5,1]),
+    solid('d8~scalenohedron','d8 tetragonal scalenohedron','isohedra','D2d',[.5,.8,.6]),
+    solid('d12~scalenohedron','d12 ditrigonal scalenohedron','isohedra','D3d',[.3,.5,.8]),
+    solid('d12~tetartoid','d12 tetartoid (chiral)','isohedra','T',[1,.35,.8]),
+    solid('d12~deltoidal','d12 deltoidal dodecahedron','isohedra','Td',[1,1,.4]),
+    solid('d12~triakis','d12 triakis tetrahedron','catalan','Td',[1,1,3]),
+    solid('d24~hexakis','d24 hexakis tetrahedron','isohedra','Td',[1,.5,.2]),
+    solid('d24~dyakis','d24 dyakis dodecahedron','isohedra','Th',[1,.5,.2]),
+    // Catalan solids not in the standard set
+    solid('d24~triakis','d24 triakis octahedron','catalan','Oh',[1,1,Math.SQRT2-1]),
+    solid('d24~tetrakis','d24 tetrakis hexahedron','catalan','Oh',[0,1,2]),
+    solid('d24~pent','d24 pentagonal icositetrahedron (chiral)','catalan','O',[1,1/1.8393,1.8393]),
+    solid('d48','d48 disdyakis dodecahedron','catalan','Oh',[1,1+Math.SQRT2,1+2*Math.SQRT2]),
+    solid('d60','d60 deltoidal hexecontahedron','catalan','Ih',[1,1,PHI**3]),
+    solid('d60~triakis','d60 triakis icosahedron','catalan','Ih',[0,1/PHI,2+PHI]),
+    solid('d60~pentakis','d60 pentakis dodecahedron','catalan','Ih',[0,1,3*PHI]),
+    solid('d60~pent','d60 pentagonal hexecontahedron (chiral)','catalan','I',[.2,.55,1]),
   ];
-  list.forEach(o=>{ if(!o.labels) o.labels=range(1,o.sides); });
+  // even N 18-50 by the readable-top rule, skipping the N that already have a better named shape (18, 24, 30, 48)
+  for(let N=22;N<=50;N+=2){ if([24,30,48].includes(N)) continue; const h=N/2;
+    list.push({id:'d'+N,sides:N,label:'d'+N+(N%4===2?' trapezohedron':' bipyramid'),family:'even',read:'up',verts:keep(N%4===2?()=>trapezohedron(h):()=>dipyramid(h,1)),labels:range(1,N)}); }
+  list.forEach(o=>{ const dsc=Object.getOwnPropertyDescriptor(o,'labels'); if(!dsc||(!dsc.get&&!dsc.value)) o.labels=range(1,o.sides); });
   return list;
 }

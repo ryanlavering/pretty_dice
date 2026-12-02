@@ -68,17 +68,17 @@ export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
     C.multiplyScalar(1/A);
     let far=P[0]; P.forEach(p=>{if(p.distanceTo(C)>far.distanceTo(C)+1e-6) far=p;});
     const equi=P.every(p=>Math.abs(p.distanceTo(C)-far.distanceTo(C))<1e-4*far.distanceTo(C)+1e-6);
-    const up=atlas.layout==='edges'?new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize():new THREE.Vector3().subVectors(far,C).normalize();   // 'edges' (long dice): up is the die's long axis
+    const up=atlas.layout==='edges'?(Math.abs(n.z)>.999?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize()):new THREE.Vector3().subVectors(far,C).normalize();   // 'edges' (long dice): up is the die's long axis
     if(m===4&&equi&&atlas.layout!=='edges'){ up.copy(new THREE.Vector3().subVectors(P[1],P[0]).cross(n).normalize()); }   // squares: edge-aligned, like real d6 pips
     if(atlas.layout!=='tips'&&atlas.layout!=='edges') up.applyAxisAngle(n,THREE.MathUtils.degToRad(numRot));   // corner numbers must keep pointing at their vertices
     const right=new THREE.Vector3().crossVectors(up,n);
     let r=1e9; for(let k=0;k<m;k++){const a=P[k],b=P[(k+1)%m],o=new THREE.Vector3().subVectors(b,a).cross(n).normalize();
       r=Math.min(r,-new THREE.Vector3().subVectors(C,a).dot(o));}
-    const col=i%atlas.cols, row=Math.floor(i/atlas.cols), cu=(col+.5)/atlas.cols, cv=1-(row+.5)/atlas.rows;
+    const ic=opts.cellCap!=null?Math.min(i,opts.cellCap):i, col=ic%atlas.cols, row=Math.floor(ic/atlas.cols), cu=(col+.5)/atlas.cols, cv=1-(row+.5)/atlas.rows;
     const opx=atlas.layout?(numSize/.65)*r/LAYOUT_UNIT[atlas.layout]:numSize*r/maxHD;                      // object units per atlas pixel: text box fits numSize * inradius
     curCell=[col/atlas.cols,1-(row+1)/atlas.rows,(col+1)/atlas.cols,1-row/atlas.rows];
-    const put=(p,nn=n,rcv=0)=>{const d=new THREE.Vector3().subVectors(p,C); curRC=rcv; push(p,nn,cu+d.dot(right)/opx/(atlas.cols*atlas.cell), cv+d.dot(up)/opx/(atlas.rows*atlas.cell));};
-    if(opts.filigree&&opts.filigree!=='none'&&atlas.layout!=='tips'){
+    const put=(p,nn=n,rcv=0)=>{const d=new THREE.Vector3().subVectors(p,C); curRC=rcv; if(f.smooth) nn=p.clone().normalize(); push(p,nn,cu+d.dot(right)/opx/(atlas.cols*atlas.cell), cv+d.dot(up)/opx/(atlas.rows*atlas.cell));};
+    if(opts.filigree&&opts.filigree!=='none'&&atlas.layout!=='tips'&&!f.smooth){
       const poly=P.map(p=>{const d=new THREE.Vector3().subVectors(p,C); return [d.dot(right)/opx, d.dot(up)/opx];});
       drawFiligree(atlas,col,row,poly,r/opx,(panelF+.03)*r/opx,opts.filigree,opts.soft||3); }
     if(panelF>0){                                      // recessed panel: sloped rim wall + lowered floor

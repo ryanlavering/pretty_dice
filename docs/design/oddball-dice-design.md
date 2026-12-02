@@ -193,3 +193,16 @@ The 13 Catalans, trapezohedra, bipyramids and disphenoids miss several fair shap
 
 ### d2~square bias: cause found and fixed
 Cause: engine contact order, not the throw or the harness. d6 with the same harness is fair (chi2 0.1, 6.3, 3.4 for seeds 11, 23, 5; df 5 limit 20.7), and the plain bevel coin was 48.8%. The coin builder listed the vertices as (top, bottom) pairs; cannon-es resolves contacts in vertex order, and on a thin coin that favours the cap whose vertices come first. Swapping the pair order flipped the bias (face 1 at 46.1% of 4800 throws, face 2 favoured), which proves it follows the vertex order. Fix: alternate the pair order on every other rim vertex (`coin()` in `src/oddball.js`). After the fix, d2~square: 1766 of 3600 on face 1 (49.1%, pooled chi2 1.3, six seeds, each below 2.0), bevel d2: 888 of 1800 (49.3%). Rim rest rate unchanged. Other shapes with two dominant opposite caps (d7 prism, long dice) use the same alternation where the builder lists caps in pairs.
+
+### Owner round 2: numerals and d120 (2026-12-02)
+**Numerals cut off on long dice.** The heavy numerals reached to 0.93 of the face inradius, which is inside the rounded rim, so the edge rounding ate them. Now (`src/atlas.js`) cap height is 0.58 and the centre 0.49 of the inradius, so the outer end sits at 0.78 and every glyph keeps about 0.22 inradius (11% of the face width) from the edge, stroke included. The two numerals of a face are staggered 0.4 inradius along the long axis, one each way, so numerals either side of an edge never face each other. Cap numerals (prism) are centred. Checked with `tools/oddball/shot.mjs` close (ZOOM=0.55 EL=1.35) and at the default camera for d3, d5, d7, d7~long, d7~prism.
+
+**d120 more spherical, not spikier** (I misread the earlier note). The old seed [0.2767, -0.0934, 0.7192] had inradius/circumradius 0.851. Scan of 120 random Ih seeds, ranked by inradius/circumradius (old seed [1,2.1,3.7] = 0.898):
+
+| Seed | inradius/circumradius | adjacent face angle |
+|---|---|---|
+| **A [0.1574, -0.9976, -0.8023] (chosen)** | 0.936 | 9.0 to 23.4 deg |
+| B [-0.0794, -0.207, 0.919] | 0.938 | 9.0 to 25.3 |
+| C [0.8247, 0.9717, -0.391] | 0.945 | 5.2 to 29.2 |
+
+All look round by screenshot; A has the most even angles (smallest spread, smallest adjacent angle 9 degrees so cockFlat = cos(9/4 deg) = 0.9992 is valid), C is rounder by 0.01 but has 5 degree neighbours. About 0.95 is the practical ceiling of this family on a random scan.

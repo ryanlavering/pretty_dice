@@ -7,7 +7,7 @@ export const FONTS={ cinzel:{label:'Cinzel (classic)',css:'Cinzel,Georgia,serif'
   uncial:{label:'Uncial Antiqua (runic)',css:'"Uncial Antiqua",Georgia,serif',load:'400 100px "Uncial Antiqua"'}, inter:{label:'Inter (clean sans)',css:'Inter,Arial,sans-serif',load:'800 100px Inter'},
   georgia:{label:'Georgia (serif)',css:'Georgia,serif',load:null}, mono:{label:'Courier (mono)',css:'"Courier New",monospace',load:null} };
 export const PIPS={1:[[0,0]],2:[[-1,1],[1,-1]],3:[[-1,1],[0,0],[1,-1]],4:[[-1,1],[1,1],[-1,-1],[1,-1]],5:[[-1,1],[1,1],[0,0],[-1,-1],[1,-1]],6:[[-1,1],[1,1],[-1,0],[1,0],[-1,-1],[1,-1]]};
-export const EDGE_CAP=.8, EDGE_AT=.53;   // long dice (layout 'edges'): numeral cap height and its centre, as fractions of the face inradius (the numeral lies across the half-width, top toward its edge)
+export const EDGE_CAP=.58, EDGE_AT=.49, EDGE_STAGGER=.4;   // long dice (layout 'edges'): numeral cap height and its centre, as fractions of the face inradius (the numeral lies across the half-width, top toward its edge)
 export const LAYOUT_UNIT={tips:80, pips:140, edges:80};                 // atlas px that correspond to one face inradius (geometry scales to match)
 // opts.layout: 'edges' -> opts.edges[i] = [{txt,ang}...] numbers near the long edges of face i, tops pointing at the edge (ang degrees in the face's UV basis, 0 = +u); null labels draw blank; 'tips' -> opts.tips[i] = the 3 corner numbers of triangular face i; 'pips' -> labels are 1..6 drawn as dots
 export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2: percentile (tens) die prints 00, 10 ... 90
@@ -29,8 +29,8 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
       const cx=(i%cols+.5)*cell, cy=(Math.floor(i/cols)+.5)*cell; info.push({halfDiag:1});
       for(const [g,fill,blur] of [[bg,'#000',soft],[mg,'#fff',0.6]]){
         g.fillStyle=fill; g.filter=blur?`blur(${blur}px)`:'none';
-        if(opts.layout==='edges'){ for(const {txt,ang} of (opts.edges&&opts.edges[i])||[]){   // chunky: heavy weight, cap height EDGE_CAP of the face inradius (D px), a stroke on top for weight, centred EDGE_AT of the way to the edge
-          const th=ang*Math.PI/180, Dn=D*EDGE_AT, t=String(txt); g.save(); g.translate(cx+Dn*Math.cos(th),cy-Dn*Math.sin(th)); g.rotate(-(th-Math.PI/2));
+        if(opts.layout==='edges'){ for(const o of (opts.edges&&opts.edges[i])||[]){ const {txt,ang}=o;   // chunky: heavy weight, cap height EDGE_CAP of the face inradius (D px), a stroke on top for weight, centred EDGE_AT of the way to the edge so its outer end stays about 0.22 inradius inside the face edge (room for the stroke and the rounded rim); the two numerals of a face are staggered EDGE_STAGGER inradii along the long axis, one each way; o.r overrides EDGE_AT (0 = centred, no stagger)
+          const th=ang*Math.PI/180, centred=o.r===0, Dn=D*(centred?0:EDGE_AT), st=centred?0:D*EDGE_STAGGER*(Math.cos(th)>0?1:-1), t=String(txt); g.save(); g.translate(cx+Dn*Math.cos(th),cy-Dn*Math.sin(th)-st); g.rotate(-(th-Math.PI/2));
           g.font=`${edgeWeight} ${edgePx}px ${F.css}`; g.textAlign='center'; const m=g.measureText(t);
           g.lineJoin='round'; g.lineWidth=edgePx*.07; g.strokeStyle=fill;
           const ox=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2, oy=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;

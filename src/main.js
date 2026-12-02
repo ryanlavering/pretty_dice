@@ -292,7 +292,8 @@ function buildDiceNow(keepRoll){
     const key=[s.name,s.labels.join(','),L.font,L.numSoft,L.d4Style,L.d6Style,L.radius,L.numSize,L.numRot,L.panel,L.panelDepth,L.filigree,s.glyphs?s.glyphs.map(g=>g.id).join(','):''].join('|');
     let part=nextParts.get(key)||partCache.get(key);
     if(!part){
-      const SH=SHAPES[s.id]||{}, faces=hull(s.verts), labs=SH.labelFaces?SH.labelFaces(faces):assignLabels(faces,s.labels);
+      const SH=SHAPES[s.id]||{}; let faces=hull(s.verts), labs=SH.labelFaces?SH.labelFaces(faces):assignLabels(faces,s.labels), cellCap=null;
+      if(SH.smooth&&!s.glyphs){ const ord=faces.map((_,i)=>i).sort((a,b)=>(labs[a]==null)-(labs[b]==null)||a-b); faces=ord.map(i=>faces[i]); labs=ord.map(i=>labs[i]); cellCap=labs.filter(l=>l!=null).length; faces.forEach((f,i)=>{ if(labs[i]==null) f.smooth=true; }); }   // truncated sphere: numbered faces first, every void face shares one blank atlas cell and gets sphere normals
       if(faces.length!==s.labels.length) console.warn(`${s.name}: hull has ${faces.length} faces, expected ${s.labels.length}`);
       let opts={};
       if(s.labels.length===4&&faces.length===4&&L.d4Style==='tips'&&!s.glyphs){          // vertex value = label of the face opposite it
@@ -301,7 +302,7 @@ function buildDiceNow(keepRoll){
       } else if(faces.length===6&&s.labels.length===6&&L.d6Style==='pips'&&!s.glyphs) opts={layout:'pips'};
       else if(SH.layout==='edges'&&!s.glyphs) opts={layout:'edges',edges:SH.edgeNumbers(faces)};   // long dice: numbers near the long edges, read the face that is down
       if(faces.length>60) opts={...opts,shrink:.5};
-      const atlas=makeAtlas(faces.length,s.glyphs?labs.map(l=>s.glyphs[l-1]):labs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize}:opts), geo=buildGeometry(faces,atlas,L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft});
+      const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize}:opts), geo=buildGeometry(faces,atlas,SH.smooth?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap});
       part={faces,labs,atlas,geo};
     }
     nextParts.set(key,part);

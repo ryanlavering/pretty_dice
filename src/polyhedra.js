@@ -1,7 +1,7 @@
 // Polyhedra: vertex sets, convex hull with merged coplanar faces, the SHAPES table and opposite-face label assignment (4.1 factoring step S2).
 import * as THREE from 'three';
 import { PHI, V, range, signs } from './util.js';
-import { makeOddballs } from './oddball.js';
+import { makeOddballs, hullFast } from './oddball.js';
 
 /* ---------- polyhedra: vertex sets -> hull -> merged coplanar faces ---------- */
 export const trapezohedron = n => {           // d10 (n=5), d14 (n=7)
@@ -10,8 +10,8 @@ export const trapezohedron = n => {           // d10 (n=5), d14 (n=7)
   return v;
 };
 export const dipyramid = (n,h) => { const v=[V(0,h,0),V(0,-h,0)]; for(let k=0;k<n;k++){const a=2*Math.PI*k/n; v.push(V(Math.cos(a),0,Math.sin(a)));} return v; };
-export const ODDBALLS = makeOddballs(hull, trapezohedron);   // oddball dice (src/oddball.js); hull is hoisted
-const ODDBALL_SHAPES = Object.fromEntries(ODDBALLS.map(o=>[o.id,{...o,group:'oddball'}]));
+export const ODDBALLS = makeOddballs(hull, trapezohedron, dipyramid);   // oddball dice (src/oddball.js); hull is hoisted
+const ODDBALL_SHAPES = Object.fromEntries(ODDBALLS.map(o=>[o.id,Object.defineProperties({},{...Object.getOwnPropertyDescriptors(o),group:{value:'oddball',enumerable:true,writable:true,configurable:true}})]));   // copy with the getters intact (sphere dice size their label list lazily, isohedra pick their read direction lazily)
 export const SHAPES = {
   d4:  {label:'d4',  verts:()=>[V(1,1,1),V(1,-1,-1),V(-1,1,-1),V(-1,-1,1)], labels:range(1,4)},
   d6:  {label:'d6',  verts:()=>signs(1,1,1), labels:range(1,6)},
@@ -31,6 +31,7 @@ export const SHAPES = {
 };
 
 export function hull(verts){
+  if(verts.length>90) return hullFast(verts);   // oddball truncated spheres: the O(n^4) loop below is for the small standard solids
   const eps=1e-4, n=verts.length, out=[], seen=new Set();
   for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)for(let k=j+1;k<n;k++){
     const nr=new THREE.Vector3().subVectors(verts[j],verts[i]).cross(new THREE.Vector3().subVectors(verts[k],verts[i]));
