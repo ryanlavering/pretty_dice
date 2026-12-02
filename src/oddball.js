@@ -67,10 +67,21 @@ export function longEdges(faces){
   return out;
 }
 
-/* ---------- coin (d2): 24-gon, t/D = 0.1, 30 degree rim bevel; caps 1 and 2, rim faces void ---------- */
-export function coin(){
-  const R=1, half=.1, R0=R-half/Math.tan(Math.PI/6), v=[], N=24;
-  for(let k=0;k<N;k++){ const t=TWO_PI*k/N; v.push(V(R0*Math.cos(t),R0*Math.sin(t),half),V(R0*Math.cos(t),R0*Math.sin(t),-half),V(R*Math.cos(t),R*Math.sin(t),0)); }
+/* ---------- coin (d2): 24-gon disc, caps 1 and 2, rim faces void ---------- */
+/** Every coin parameter lives here (future UI: bevel angle slider, edge-landing probability).
+ *  bevelDeg      rim bevel angle from the cap plane: 30 = bevelled rim (default), 90 = plain cylinder edge (d2~square)
+ *  thicknessRatio  thickness / diameter (0.1 = 0.2 thick on a 2.0 disc)
+ *  segments      rim polygon sides
+ *  edgeRest      what a rim rest means: 'void' = the rim faces carry no label, so a coin that settles on its rim is a lean and is re-rolled (today's behaviour).
+ *                Plug-in point for the edge-landing probability: the rate of rim rests is set by thicknessRatio and bevelDeg through the physics (measured with
+ *                tools/oddball/fairness.mjs --dice 1); a UI option for "chance of landing on the edge" would map its value to thicknessRatio (and so to this
+ *                function's `half`) and add an 'allow' mode here that labels the rim faces (e.g. an edge result) instead of voiding them. Not built yet. */
+export const COIN_DEFAULTS={ bevelDeg:30, thicknessRatio:.1, segments:24, edgeRest:'void' };
+export function coin(opts={}){
+  const {bevelDeg,thicknessRatio,segments:N}={...COIN_DEFAULTS,...opts}, R=1, half=thicknessRatio*R, v=[];
+  const inset=bevelDeg>=90?0:half/Math.tan(bevelDeg*Math.PI/180);   // cap rim radius R0 = R - inset; 90 degrees: the cap meets the rim wall at the full radius
+  const R0=R-inset;
+  for(let k=0;k<N;k++){ const t=TWO_PI*k/N, c=Math.cos(t), s=Math.sin(t); v.push(V(R0*c,R0*s,half),V(R0*c,R0*s,-half)); if(inset>0) v.push(V(R*c,R*s,0)); }
   return v;
 }
 export const coinLabels=faces=>faces.map(f=>f.n.z>.99?1:f.n.z<-.99?2:null);
@@ -82,7 +93,8 @@ export function makeOddballs(hull, trapezohedron){
   const solid=(id,label,family,G,seed,read='up')=>({id,sides:+id.slice(1),label,family,read,verts:keep(()=>orbitSolid(hull,group(G),seed)),labels:null});
   const long=n=>({id:'d'+n,sides:n,label:'d'+n,family:'long',read:'down',layout:'edges',verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:longEdges});
   const list=[
-    {id:'d2',sides:2,label:'d2 coin',family:'coin',read:'up',verts:keep(coin),labels:range(1,50),labelFaces:coinLabels},
+    {id:'d2',sides:2,label:'d2 coin',family:'coin',read:'up',verts:keep(()=>coin()),labels:range(1,50),labelFaces:coinLabels},
+    {id:'d2~square',variantOf:'d2',variant:'square',sides:2,label:'d2 coin, square edge',family:'coin',read:'up',verts:keep(()=>coin({bevelDeg:90})),labels:range(1,26),labelFaces:coinLabels},
     long(3), long(5), long(7),
     {id:'d18',sides:18,label:'d18 trapezohedron',family:'trapezohedron',read:'up',verts:keep(()=>trapezohedron(9)),labels:range(1,18)},
     solid('d24','d24 deltoidal','catalan','Oh',[1,1,1+Math.SQRT2]),

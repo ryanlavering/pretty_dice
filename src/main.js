@@ -101,7 +101,7 @@ let dice=[], baseZ=5.4, customZoom=13, needHalfW=0, customHalfW=0;   // needHalf
 const TENS=range(0,9).map(n=>n*10);
 const SET7=[['d4',-2.27,1.25],['d6',0,1.25],['d8',2.27,1.25],['d10',-3.4,-1.25],['dpct',-1.13,-1.25],['d12',1.13,-1.25],['d20',3.4,-1.25]];   // 3 on top; bottom row d10, d%, d12, d20
 const SIDES={4:'d4',6:'d6',8:'d8',10:'d10',12:'d12',14:'d14',16:'d16',20:'d20'}, MAXDICE=24;
-for(const [id,sh] of Object.entries(SHAPES)) if(sh.group==='oddball') SIDES[sh.sides]=id;   // oddball dice (?oddball / review builds): d2 d3 d5 ...
+for(const [id,sh] of Object.entries(SHAPES)) if(sh.group==='oddball'&&!sh.variantOf) SIDES[sh.sides]=id;   // oddball dice (?oddball / review builds): d2 d3 d5 ...
 const SIDE_LIST=()=>'d4 d6 d8 d10 d%/d100 d12 d14 d16 d20'+Object.keys(SIDES).filter(k=>SHAPES[SIDES[k]].group==='oddball').map(k=>' d'+k).join('');
 /* A design in notation is written @id with its dashes as underscores (d20@amethyst_2), because a dash in the text means minus. */
 const designRef=id=>id.replace(/-/g,'_');
@@ -127,6 +127,7 @@ function parseNotation(str,strict=false){
       if(m[6]!==undefined){ if(sides===100) return {error:"Custom faces don't work on d% (two dice); use d10"}; if(!FACE_SIDES.includes(sides)) return {error:`Custom faces are not supported on d${sides} yet (use d6, d8, d12 or d20)`};
         const fb=parseFaceBlock(m[6]); if(fb.error) return fb; faces=fb.faces; }
       if(!(sides in SIDES)&&sides!==100) return {error:`d${m[2]} not supported (use ${SIDE_LIST()})`};
+      if(m[8]&&!SHAPES[SIDES[sides]+'~'+m[8]]){ const vs=Object.values(SHAPES).filter(x=>x.variantOf===SIDES[sides]).map(x=>'~'+x.variant); return {error:vs.length?`d${sides}~${m[8]} is not a variant (use ${vs.join(' ')})`:`d${sides} has no ~variants`}; }   /* ~variant: a registered oddball variant (src/oddball.js) */
       if(reroll){ if(sides===100) return {error:"Reroll (r) doesn't work on d% (two dice); use d10"}; if(faces) return {error:"Reroll (r) doesn't work with custom faces"};
         const hit=range(1,sides).filter(v=>rerollHit(reroll,v)).length, txt=rerollTxt({reroll}); if(hit===sides) return {error:`${txt} would reroll every face of a d${sides}`}; if(!hit) return {error:`${txt} never matches a face of a d${sides}`}; }
       if(count<1) return {error:'Dice count must be at least 1'}; n+=count*(sides===100?2:1); terms.push({count,sides,...(design?{design}:{}),...(reroll?{reroll}:{}),...(keep?{keep}:{}),...(faces?{faces}:{}),...(m[8]?{variant:m[8]}:{})}); }   /* oddball variant ~name: parsed and kept, unused in Phase 0 */
@@ -146,7 +147,7 @@ function applyReroll(vals,t,draw){ const orig=[]; if(!t.reroll) return {vals,ori
 const dieTxt=(v,o)=>o!==undefined?`${o}→${v}`:v;
 /* the values of one term in a simulated roll (quick roll / group): rerolls come from the same stream, after the first throw of the term */
 function drawTerm(t,rnd){ const raw=[]; for(let i=0;i<t.count;i++) raw.push(1+Math.floor(rnd()*t.sides)); return applyReroll(raw,t,()=>1+Math.floor(rnd()*t.sides)); }
-const fmtNotation=(terms,mod,group)=>(group>1?group+'x ':'')+terms.map(t=>`${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${keepTxt(t)}${t.faces?fmtFaces(t.faces):''}${t.design?'@'+designRef(t.design):''}`).join('+')+(mod?(mod>0?'+':'')+mod:'');
+const fmtNotation=(terms,mod,group)=>(group>1?group+'x ':'')+terms.map(t=>`${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${keepTxt(t)}${t.faces?fmtFaces(t.faces):''}${t.design?'@'+designRef(t.design):''}${t.variant?'~'+t.variant:''}`).join('+')+(mod?(mod>0?'+':'')+mod:'');
 /* keep-highest / keep-lowest (PD-142.2): the dice that count and the ones set aside; ties keep the earlier die */
 function keepSum(vals,keep){ const idx=vals.map((_,i)=>i); if(keep&&keep.n<vals.length) idx.sort((a,b)=>keep.mode==='h'?vals[b]-vals[a]||a-b:vals[a]-vals[b]||a-b);
   const kept=new Set(keep&&keep.n<vals.length?idx.slice(0,keep.n):idx); return {sum:vals.reduce((a,v,i)=>a+(kept.has(i)?v:0),0),kept}; }
@@ -161,7 +162,7 @@ function specsFor(shape){
     const dealt=dealTerms(p.terms);   // PD-167: glyph faces from the set's face blocks (a group's copies share them)
     for(let cp=0;cp<(p.group||1);cp++) p.terms.forEach((t,ti)=>{ for(let c=0;c<t.count;c++){
       if(t.sides===100){ list.push({id:'d10',labels:TENS,name:'d%',term:ti,copy:cp,part:'tens',design:t.design}, {id:'d10',labels:null,name:'d10',term:ti,copy:cp,part:'ones',design:t.design}); }
-      else list.push({id:SIDES[t.sides],labels:null,name:SIDES[t.sides],term:ti,copy:cp,design:t.design,setGlyphs:dealt[ti]?dealt[ti][c]:null}); } });
+      else { const vid=t.variant&&SHAPES[SIDES[t.sides]+'~'+t.variant]?SIDES[t.sides]+'~'+t.variant:SIDES[t.sides]; list.push({id:vid,labels:null,name:vid,term:ti,copy:cp,design:t.design,setGlyphs:dealt[ti]?dealt[ti][c]:null}); } } });
     const L=gridLayout(list.length); customZoom=L.zoom; customHalfW=L.halfW;
     return list.map((d,i)=>({id:d.id,verts:SHAPES[d.id].verts(),labels:d.labels||SHAPES[d.id].labels,x:L.pos(i)[0],y:L.pos(i)[1],name:d.name,term:d.term,copy:d.copy,part:d.part,design:d.design,glyphs:d.setGlyphs||(storyDeal&&storyDeal.glyphs[i]&&storyDeal.glyphs[i].length===SHAPES[d.id].labels.length?storyDeal.glyphs[i]:null)}));
   }
@@ -992,7 +993,7 @@ function currentDice(){
   if(state.shape==='custom'){ const p=parseNotation(state.notation); if(!p.error) return {terms:structuredClone(p.terms),mod:p.mod,...(p.group>1?{group:p.group}:{}),name:fmtNotation(p.terms.map(({design,...r})=>r),p.mod,p.group)}; }
   if(state.shape==='set7') return {terms:SET7.map(([id])=>({count:1,sides:id==='dpct'?100:+id.slice(1)})),mod:0,name:'Standard 7'};
   const sh=SHAPES[state.shape]; if(sh&&sh.pair) return {terms:[{count:1,sides:100}],mod:0,name:'d%'};
-  const m=/^d(\d+)$/.exec(state.shape); if(m&&(+m[1] in SIDES)) return {terms:[{count:1,sides:+m[1]}],mod:0,name:state.shape};
+  const m=/^d(\d+)(?:~([a-z0-9]+))?$/.exec(state.shape); if(m&&(+m[1] in SIDES)) return {terms:[{count:1,sides:+m[1],...(m[2]?{variant:m[2]}:{})}],mod:0,name:state.shape};
   return {terms:[{count:1,sides:20}],mod:0,name:'d20'}; }
 const setOps={
   find(id){ return bag.sets.find(x=>x.id===id); },

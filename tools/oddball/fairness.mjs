@@ -19,7 +19,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 let allOk = true;
 try {
   for (const id of shapes) {
-    const N = +id.slice(1), throws = Math.ceil(minPer * N / perThrow), page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+    const N = parseInt(id.slice(1), 10), throws = Math.ceil(minPer * N / perThrow), page = await browser.newPage({ viewport: { width: 900, height: 700 } });
     page.on('pageerror', e => console.error(`[pageerror] ${e.message}`));
     await page.goto(`${base}/index.html?libs=local&oddball&lite&seed=${seed0}&shape=custom&notation=${perThrow}${id}`);
     await page.waitForFunction(() => window.__ready && window.__pd, null, { timeout: 60_000 });
