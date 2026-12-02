@@ -101,6 +101,8 @@ let dice=[], baseZ=5.4, customZoom=13, needHalfW=0, customHalfW=0;   // needHalf
 const TENS=range(0,9).map(n=>n*10);
 const SET7=[['d4',-2.27,1.25],['d6',0,1.25],['d8',2.27,1.25],['d10',-3.4,-1.25],['dpct',-1.13,-1.25],['d12',1.13,-1.25],['d20',3.4,-1.25]];   // 3 on top; bottom row d10, d%, d12, d20
 const SIDES={4:'d4',6:'d6',8:'d8',10:'d10',12:'d12',14:'d14',16:'d16',20:'d20'}, MAXDICE=24;
+for(const [id,sh] of Object.entries(SHAPES)) if(sh.group==='oddball') SIDES[sh.sides]=id;   // oddball dice (?oddball / review builds): d2 d3 d5 ...
+const SIDE_LIST=()=>'d4 d6 d8 d10 d%/d100 d12 d14 d16 d20'+Object.keys(SIDES).filter(k=>SHAPES[SIDES[k]].group==='oddball').map(k=>' d'+k).join('');
 /* A design in notation is written @id with its dashes as underscores (d20@amethyst_2), because a dash in the text means minus. */
 const designRef=id=>id.replace(/-/g,'_');
 const designByRef=r=>bag&&bag.designs.find(d=>designRef(d.id)===r);
@@ -113,9 +115,9 @@ function parseNotation(str,strict=false){
   if(!toks.length) return {error:'Enter some dice, e.g. 4d6+2d10+3'};
   for(let t of toks){
     let m, reroll=null;
-    { const hi=t.search(/[{@]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), rm=head.match(/r(<=|>=|<|>)?(\d*)(?!\d)/);   /* PD-142.42.1: r1 r<N r<=N r>N r>=N, once per die, before keep/drop; may sit before or after kh/kl/adv */
+    { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), rm=head.match(/r(<=|>=|<|>)?(\d*)(?!\d)/);   /* PD-142.42.1: r1 r<N r<=N r>N r>=N, once per die, before keep/drop; may sit before or after kh/kl/adv */
       if(rm&&/^\d*d(\d+|%)/.test(head)){ if(rm[2]==='') return {error:'r needs a number, e.g. d20r1 or 4d6r<=2'}; reroll={op:rm[1]||'=',v:+rm[2]}; t=head.replace(rm[0],'')+tail; } }
-    if((m=t.match(/^(\d*)d(\d+|%)(?:(kh|kl|dh|dl)(\d*)|(adv|dis))?(?:\{([^{}]*)\})?(?:@([a-z0-9_]+))?$/))){ let count=m[1]===''?1:+m[1]; const sides=m[2]==='%'?100:+m[2]; let design=null, keep=null;
+    if((m=t.match(/^(\d*)d(\d+|%)(?:(kh|kl|dh|dl)(\d*)|(adv|dis))?(?:\{([^{}]*)\})?(?:@([a-z0-9_]+))?(?:~([a-z0-9]+))?$/))){ let count=m[1]===''?1:+m[1]; const sides=m[2]==='%'?100:+m[2]; let design=null, keep=null;
       if(m[5]){ if(count>1||sides!==20) return {error:`"${m[5]}" goes on a single d20, e.g. d20${m[5]}`}; count=2; keep={mode:m[5]==='adv'?'h':'l',n:1}; }   /* PD-142.2: d20adv = 2d20kh1, d20dis = 2d20kl1 */
       else if(m[3]){ const q=m[4]===''?1:+m[4], dropping=m[3][0]==='d', n=dropping?count-q:q;
         if(q<1||n<1||n>count) return {error:dropping?`Can't drop ${q} of ${count} dice`:`Can't keep ${q} of ${count} dice`};
@@ -124,10 +126,10 @@ function parseNotation(str,strict=false){
       let faces=null;   /* PD-167: a face block {pack#n!flags} puts glyphs from a pack on the faces (docs/design/custom-set-grammar.md) */
       if(m[6]!==undefined){ if(sides===100) return {error:"Custom faces don't work on d% (two dice); use d10"}; if(!FACE_SIDES.includes(sides)) return {error:`Custom faces are not supported on d${sides} yet (use d6, d8, d12 or d20)`};
         const fb=parseFaceBlock(m[6]); if(fb.error) return fb; faces=fb.faces; }
-      if(!(sides in SIDES)&&sides!==100) return {error:`d${m[2]} not supported (use d4 d6 d8 d10 d%/d100 d12 d14 d16 d20)`};
+      if(!(sides in SIDES)&&sides!==100) return {error:`d${m[2]} not supported (use ${SIDE_LIST()})`};
       if(reroll){ if(sides===100) return {error:"Reroll (r) doesn't work on d% (two dice); use d10"}; if(faces) return {error:"Reroll (r) doesn't work with custom faces"};
         const hit=range(1,sides).filter(v=>rerollHit(reroll,v)).length, txt=rerollTxt({reroll}); if(hit===sides) return {error:`${txt} would reroll every face of a d${sides}`}; if(!hit) return {error:`${txt} never matches a face of a d${sides}`}; }
-      if(count<1) return {error:'Dice count must be at least 1'}; n+=count*(sides===100?2:1); terms.push({count,sides,...(design?{design}:{}),...(reroll?{reroll}:{}),...(keep?{keep}:{}),...(faces?{faces}:{})}); }
+      if(count<1) return {error:'Dice count must be at least 1'}; n+=count*(sides===100?2:1); terms.push({count,sides,...(design?{design}:{}),...(reroll?{reroll}:{}),...(keep?{keep}:{}),...(faces?{faces}:{}),...(m[8]?{variant:m[8]}:{})}); }   /* oddball variant ~name: parsed and kept, unused in Phase 0 */
     else if(/^-?\d+$/.test(t)) mod+=+t;
     else return {error:`Can't read "${t}"`};
   }
@@ -161,9 +163,9 @@ function specsFor(shape){
       if(t.sides===100){ list.push({id:'d10',labels:TENS,name:'d%',term:ti,copy:cp,part:'tens',design:t.design}, {id:'d10',labels:null,name:'d10',term:ti,copy:cp,part:'ones',design:t.design}); }
       else list.push({id:SIDES[t.sides],labels:null,name:SIDES[t.sides],term:ti,copy:cp,design:t.design,setGlyphs:dealt[ti]?dealt[ti][c]:null}); } });
     const L=gridLayout(list.length); customZoom=L.zoom; customHalfW=L.halfW;
-    return list.map((d,i)=>({verts:SHAPES[d.id].verts(),labels:d.labels||SHAPES[d.id].labels,x:L.pos(i)[0],y:L.pos(i)[1],name:d.name,term:d.term,copy:d.copy,part:d.part,design:d.design,glyphs:d.setGlyphs||(storyDeal&&storyDeal.glyphs[i]&&storyDeal.glyphs[i].length===SHAPES[d.id].labels.length?storyDeal.glyphs[i]:null)}));
+    return list.map((d,i)=>({id:d.id,verts:SHAPES[d.id].verts(),labels:d.labels||SHAPES[d.id].labels,x:L.pos(i)[0],y:L.pos(i)[1],name:d.name,term:d.term,copy:d.copy,part:d.part,design:d.design,glyphs:d.setGlyphs||(storyDeal&&storyDeal.glyphs[i]&&storyDeal.glyphs[i].length===SHAPES[d.id].labels.length?storyDeal.glyphs[i]:null)}));
   }
-  const mk=(id,x,y,labels,name)=>({verts:SHAPES[id].verts(),labels:labels||SHAPES[id].labels,x,y,name:name||id});
+  const mk=(id,x,y,labels,name)=>({id,verts:SHAPES[id].verts(),labels:labels||SHAPES[id].labels,x,y,name:name||id});
   if(shape==='set7') return SET7.map(([id,x,y])=>id==='dpct'?mk('d10',x,y,TENS,'d%'):mk(id,x,y));
   if(SHAPES[shape].pair) return [mk('d10',-1.2,0,TENS,'d%'), mk('d10',1.2,0,null,'d10')];
   return [mk(shape,0,0)];
@@ -271,7 +273,11 @@ function lookFor(id){ if(!id||!bag||id===liveId()) return null; let f=foreign.ge
   const F=FONTS[look.font]; if(F&&F.load&&!document.fonts.check(F.load)&&!fontAsked.has(look.font)){ fontAsked.add(look.font); ensureFont(look.font).then(()=>{ fontAsked.delete(look.font); for(const [k,pt] of partCache) if(k.includes('|'+look.font+'|')){ pt.geo.dispose(); pt.atlas.bump.dispose(); pt.atlas.mask.dispose(); partCache.delete(k); } scheduleRebuild(); }); }   // numbers drawn in the fallback font are not reused
   return look; }
 let lastBuildMulti=false;
-function buildDice(keepRoll){
+function buildDice(keepRoll){        // a die that cannot be built (a bad oddball shape) must not leave the tray empty: fall back to a plain d20
+  try{ buildDiceNow(keepRoll); }
+  catch(e){ console.error('buildDice failed, falling back to d20:',e); state.shape='d20'; state.notation='d20'; buildDiceNow(false); }
+}
+function buildDiceNow(keepRoll){
   buildTok++;
   const keepQ=(!rolling&&isMulti()&&lastBuildMulti&&dice.length)?dice.map(d=>({name:d.name,design:d.design||null,q:d.mesh.quaternion.clone()})):null; const wasMulti=lastBuildMulti; lastBuildMulti=isMulti();   // PD-142.38.35/.38: a rebuild keeps the spin pose of a multi-die showcase; dice that persist (same type, in order) keep theirs, so Adv <-> Dis or a modifier change does not jump (a single die spins on the rig, which is never reset)
   if(keepRoll&&rolling&&rollKey!==state.shape+'|'+state.notation) keepRoll=false;   // the dice in the roll no longer match the design (shape/set changed)
@@ -285,20 +291,21 @@ function buildDice(keepRoll){
     const key=[s.name,s.labels.join(','),L.font,L.numSoft,L.d4Style,L.d6Style,L.radius,L.numSize,L.numRot,L.panel,L.panelDepth,L.filigree,s.glyphs?s.glyphs.map(g=>g.id).join(','):''].join('|');
     let part=nextParts.get(key)||partCache.get(key);
     if(!part){
-      const faces=hull(s.verts), labs=assignLabels(faces,s.labels);
+      const SH=SHAPES[s.id]||{}, faces=hull(s.verts), labs=SH.labelFaces?SH.labelFaces(faces):assignLabels(faces,s.labels);
       if(faces.length!==s.labels.length) console.warn(`${s.name}: hull has ${faces.length} faces, expected ${s.labels.length}`);
       let opts={};
       if(s.labels.length===4&&faces.length===4&&L.d4Style==='tips'&&!s.glyphs){          // vertex value = label of the face opposite it
         const val=new Map(); faces.forEach((f,i)=>{ for(let v=0;v<s.verts.length;v++) if(!f.idx.includes(v)) val.set(v,labs[i]); });
         opts={layout:'tips',tips:faces.map(f=>f.idx.map(v=>val.get(v)))};
       } else if(faces.length===6&&s.labels.length===6&&L.d6Style==='pips'&&!s.glyphs) opts={layout:'pips'};
+      else if(SH.layout==='edges'&&!s.glyphs) opts={layout:'edges',edges:SH.edgeNumbers(faces)};   // long dice: numbers near the long edges, read the face that is down
       const atlas=makeAtlas(faces.length,s.glyphs?labs.map(l=>s.glyphs[l-1]):labs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize}:opts), geo=buildGeometry(faces,atlas,L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft});
       part={faces,labs,atlas,geo};
     }
     nextParts.set(key,part);
     const {faces,labs,atlas,geo}=part, mat=makeMaterial(atlas,own?foreign.get(s.design).uni:U);
     const mesh=new THREE.Mesh(geo,mat); mesh.position.set(s.x,s.y||0,0); mesh.castShadow=true; rig.add(mesh);
-    const entry={mesh,geo,mat,atlas,verts:s.verts,faces,labs,x:s.x,y:s.y||0,name:s.name,term:s.term,copy:s.copy,part:s.part,design:s.design,glyphs:s.glyphs||null,look:own,inradius:Math.min(...faces.map(f=>f.d))};
+    const entry={mesh,geo,mat,atlas,verts:s.verts,faces,labs,x:s.x,y:s.y||0,name:s.name,term:s.term,copy:s.copy,part:s.part,design:s.design,glyphs:s.glyphs||null,look:own,inradius:Math.min(...faces.map(f=>f.d)),down:(SHAPES[s.id]||{}).read==='down'||faces.length===4,cockFlat:cockFlatFor(faces,labs)};
     if(L.substrate==='epoxy'){ const inc=makeInclusion(L); if(inc){ mesh.add(inc); entry.inc=inc; } }
     dice.push(entry);
   });
@@ -453,6 +460,7 @@ function tapOrAdd(b,{single,add,canAdd=()=>true,snap=null,restore=null,slow=true
   b.addEventListener('pointerdown',e=>{ fired=false; clearTimeout(lp); if(e.pointerType==='mouse'||!canAdd()) return; lp=setTimeout(()=>{ fired=true; add(); },480); });
   for(const ev of ['pointerup','pointercancel','pointerleave']) b.addEventListener(ev,()=>clearTimeout(lp));
   b.addEventListener('contextmenu',e=>{ if(canAdd()) e.preventDefault(); }); return ()=>{ clearTimeout(t); t=0; }; }   // returns a cancel for a pending single
+const oddRow=[];   // oddball dice (?oddball / review builds) get their own collapsible section below the standard shapes
 for(const [id,s] of Object.entries(SHAPES)){ const b=document.createElement('button'); b.dataset.id=id; if(id==='rd12'||id==='set7') b.style.gridColumn='span 2'; if(DIE_CHIP[id]||id==='d100') b.append(chipEl(id,liveChipJ(),{flat:true})); b.append(s.label);
   const sides=/^d\d+$/.test(id)?+id.slice(1):0;
   /* PD-142.38.34/.40: the same semantics in Play and Design. Tap = ONE die of that shape, that shape selected, Custom collapsed (after a short wait for a double-click). Double-click / long press = ADD one die to the formula and select Custom with the full formula showing. Never rolls. */
@@ -467,7 +475,8 @@ for(const [id,s] of Object.entries(SHAPES)){ const b=document.createElement('but
       forceCustom=null; dockLoad(sides,false); return; }
     checkpoint(); state.shape=id; rebuildKeepMode(); };
   tapOrAdd(b,{single,add,canAdd:()=>!!sides});
-  $('shapes').append(b); }
+  if(s.group==='oddball') oddRow.push(b); else $('shapes').append(b); }
+if(oddRow.length){ const det=document.createElement('details'); det.id='oddballs'; det.style.gridColumn='1 / -1'; const sm=document.createElement('summary'); sm.textContent='Oddball dice'; const gr=document.createElement('div'); gr.style.cssText='display:grid;grid-template-columns:inherit;gap:inherit;margin-top:6px'; gr.append(...oddRow); det.append(sm,gr); $('shapes').append(det); }
 document.addEventListener('input',e=>{ if(e.target&&e.target.id==='rollbox'&&typeof formulaSync==='function') formulaSync(); });
 
 var holdRoom=false;   // PD-142.38.55: a rebuild that restarts the roll straight away must not pass through the Design room (the pane flickers into the Design layout and its scroll is lost)
@@ -1480,12 +1489,13 @@ const throwK=()=>Math.max(.5,Math.min(8,Math.sqrt(-gravityY()/GRAV_OLD)));   // 
 /* PD-195 / PD-201: a die resting on the mat creeps (solver residual ~ g*dt) and every ~0.35 s hops until the 3.5 s damping, which also keeps resetting the 1 s sleep timer. Above the default gravity that starts at once, so there a die sleeps after 0.1 s of being slow for the whole roll. At the default gravity the flight and tumble stay exactly as they were (seeded outcomes), and the quiet-down applies only once the roll has settled (the result is read): sleep after 0.1 s, and 20 solver iterations while every die is slow. docs/design/dice-twitch-diagnosis.md */
 const sleepTimeFor=()=>(state.gravity>GRAV_DEF*1.001||calmNow)?.1:1;   // PD-201: at the default gravity the same applies once every die is slow (calmNow, set by tuneSolver), not for the flight and tumble: seeded outcomes stay as they were
 let calmNow=false; const COCK_FLAT=.985, COCK_LIFT=.1;
+function cockFlatFor(faces,labs){ let mn=Math.PI; const f=faces.filter((_,i)=>labs[i]!=null); for(let i=0;i<f.length;i++)for(let j=i+1;j<f.length;j++){ const a=Math.acos(Math.max(-1,Math.min(1,f[i].n.dot(f[j].n)))); if(a>1e-3&&a<mn) mn=a; } return Math.max(COCK_FLAT,Math.cos(mn/4)); }   // oddball dice: faces closer than ~10 degrees need a stricter cocked test (d60, d120)
 function tuneSolver(){ if(!world) return; const hi=state.gravity>GRAV_DEF*1.001; calmNow=state.gravity>=GRAV_DEF*.999; if(calmNow) for(const b of bodies){ if(b.velocity.lengthSquared()+b.angularVelocity.lengthSquared()>=1){ calmNow=false; break; } } world.solver.iterations=(calmNow&&hi)?20:10;
   bodies.forEach((b,i)=>{ let t=sleepTimeFor();
-    if(calmNow&&!placing&&dice[i]){ const ti=tiltInfo(i), cocked=ti.flat<COCK_FLAT||ti.lift>COCK_LIFT;
+    if(calmNow&&!placing&&dice[i]){ const ti=tiltInfo(i), cocked=ti.flat<(dice[i].cockFlat||COCK_FLAT)||ti.lift>COCK_LIFT;
       if(b.free&&b.early&&!cocked){ b.free=false; b.angularDamping=.5; b.linearDamping=.25; }   // the toppled die lies flat now: ordinary damping, it may sleep
       else if(cocked&&(!b.free||b.early)&&(b.early||0)<4&&!settled&&b.sleepState===1&&world.time-b.timeLastSleepy>.12&&!bodies.some((o,j)=>j!==i&&b.position.distanceTo(o.position)<2.2*(dice[i].r+dice[j].r))){   // cocked on an edge at rest and not propped on a die: tip it now the way gravity would (the finishRoll topple, early) instead of letting it rock until the 3.5 s damping or freezing it asleep
-        const ax=new THREE.Vector3().crossVectors(ti.n,new THREE.Vector3(0,ti.four?-1:1,0)), ang=Math.asin(Math.min(1,ax.length()));
+        const ax=new THREE.Vector3().crossVectors(ti.n,new THREE.Vector3(0,ti.down?-1:1,0)), ang=Math.asin(Math.min(1,ax.length()));
         if(ax.lengthSq()>1e-8){ b.early=(b.early||0)+1; b.slowT=0; b.free=true; b.angularDamping=.05; b.linearDamping=.02; b.wakeUp(); ax.normalize().multiplyScalar(2.5+ang*5+1.5*(b.early-1)); b.angularVelocity.set(ax.x,ax.y,ax.z); } }
       if(!hi&&(cocked||b.free)) t=1; else if(!hi) t=.1; }
     if(b.sleepTimeLimit!==t) b.sleepTimeLimit=t; }); }   // 20 iterations only while every die is slow and above the default gravity (10 is enough at default; the 2x arc in gravity.spec depends on 10 in flight). At the default gravity (PD-201): a flat die sleeps after 0.1 s once all are slow (a creep-driven hop would reset the 1 s timer); a cocked one is toppled early and keeps 1 s meanwhile so it is never frozen on an edge
@@ -1500,7 +1510,7 @@ let game=null, gameAwaiting=false, gameMsg='', gendAsk=false;   // the running g
 let held=new Set(), holdRings=[], heldPose={}, restoring=null, restoreTries=0;   // heldPose[i]: the face of record (label, orientation, rest height) a bumped held die is put back to       // PD-142.1: dice the player has locked; a roll throws only the others
 function dropHoldRings(){ for(const m of holdRings){ m.parent&&m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); } holdRings=[]; }
 function clearHolds(){ held.clear(); heldPose={}; restoring=null; dropHoldRings(); updateHoldUI(); }
-function faceLabel(i,q){ const d=dice[i], four=d.faces.length===4; let best=0, bv=four?1e9:-1e9; d.faces.forEach((f,k)=>{ const y=f.n.clone().applyQuaternion(q).y; if(four?y<bv:y>bv){bv=y;best=k;} }); return d.labs[best]; }
+function faceLabel(i,q){ const d=dice[i], four=d.down; let best=0, bv=four?1e9:-1e9; d.faces.forEach((f,k)=>{ const y=f.n.clone().applyQuaternion(q).y; if(four?y<bv:y>bv){bv=y;best=k;} }); return d.labs[best]; }
 function recordHolds(){ for(const k of Object.keys(heldPose)) if(!held.has(+k)) delete heldPose[k];   // face of record is taken when a die is first held
   if(!settled||restoring) return; for(const i of held){ if(heldPose[i]||!bodies[i]) continue; const b=bodies[i], q=new THREE.Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w); heldPose[i]={q,y:b.position.y,label:faceLabel(i,q)}; } }
 function syncHoldRings(){ dropHoldRings(); recordHolds(); if(!rolling) return;
@@ -1609,17 +1619,17 @@ function readResult(){
   let total=0, parts=[];
   dice.forEach((d,i)=>{
     const q=new THREE.Quaternion(bodies[i].quaternion.x,bodies[i].quaternion.y,bodies[i].quaternion.z,bodies[i].quaternion.w);
-    const four=d.faces.length===4; let best=0, bv=four?1e9:-1e9;
+    const four=d.down; let best=0, bv=four?1e9:-1e9;
     d.faces.forEach((f,k)=>{const y=f.n.clone().applyQuaternion(q).y; if(four?y<bv:y>bv){bv=y;best=k;}});
     parts.push({label:d.labs[best], flat:Math.abs(bv)});
   });
   return parts;
 }
 function tiltInfo(i){                                   // how far die i is from lying flat, and which way to tip it
-  const d=dice[i], b=bodies[i], q=new THREE.Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w), four=d.faces.length===4;
-  let best=null, bf=null, bv=four?1e9:-1e9; d.faces.forEach(f=>{ const n=f.n.clone().applyQuaternion(q); if(four?n.y<bv:n.y>bv){bv=n.y;best=n;bf=f;} });
+  const d=dice[i], b=bodies[i], q=new THREE.Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w), four=d.down;
+  let best=null, bf=null, bk=0, bv=four?1e9:-1e9; d.faces.forEach((f,k)=>{ const n=f.n.clone().applyQuaternion(q); if(four?n.y<bv:n.y>bv){bv=n.y;best=n;bf=f;bk=k;} });
   const v0=d.verts[bf.idx[0]], h=Math.abs(bf.n.x*v0.x+bf.n.y*v0.y+bf.n.z*v0.z); d.r=d.r||Math.max(...d.verts.map(v=>Math.hypot(v.x,v.y,v.z)));
-  return {flat:Math.abs(bv), n:best, four, lift:(b.position.y-TABLE_Y-h)/d.r};   // lift: how far the die's centre sits above where it would if lying on the mat (> ~.1 = propped on another die)
+  return {flat:Math.abs(bv), n:best, down:four, void:d.labs[bk]==null, lift:(b.position.y-TABLE_Y-h)/d.r};   // lift: how far the die's centre sits above where it would if lying on the mat (> ~.1 = propped on another die)
 }
 function assistSettle(dt){          // tracks how long each die has been nearly still (restCheck uses it). Dice are never nudged; leaning ones are flagged and re-rolled on request
   bodies.forEach(b=>{ const slow=b.velocity.lengthSquared()<.25&&b.angularVelocity.lengthSquared()<1.2; b.slowT=slow?(b.slowT||0)+dt:0; });
@@ -1668,7 +1678,7 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
   const alone=leanDice.map((l,i)=>l&&!held.has(i)&&!bodies.some((o,j)=>j!==i&&bodies[i].position.distanceTo(o.position)<(dice[i].r+dice[j].r)));   // leaning yet no other die within reach: it is not propped on anything
   if(alone.some(Boolean)&&freeTries>=2&&freeTries<5){ freeTries++; rollT=Math.min(rollT,4); dropIn(alone.map((a,i)=>a?i:-1).filter(i=>i>=0)); leanDice=[]; return; }   // topple attempts did not free it: it drops in again from above
   if(alone.some(Boolean)&&freeTries<2){ freeTries++; rollT=Math.min(rollT,4); bodies.forEach((b,i)=>{ if(!alone[i]) return; b.free=true; b.angularDamping=.05; b.linearDamping=.02; b.wakeUp(); b.slowT=-1.2;
-    const t=tiltInfo(i), ax=new THREE.Vector3().crossVectors(t.n,new THREE.Vector3(0,t.four?-1:1,0)), ang=Math.asin(Math.min(1,ax.length()));   // tip it the way gravity would: the die sits balanced on an edge/corner the solver will not release
+    const t=tiltInfo(i), ax=new THREE.Vector3().crossVectors(t.n,new THREE.Vector3(0,t.down?-1:1,0)), ang=Math.asin(Math.min(1,ax.length()));   // tip it the way gravity would: the die sits balanced on an edge/corner the solver will not release
     if(ax.lengthSq()>1e-8){ ax.normalize().multiplyScalar(2.5+ang*5); b.angularVelocity.set(ax.x,ax.y,ax.z); } else b.angularVelocity.set((rng()-.5)*3,0,(rng()-.5)*3); }); leanDice=[]; return; }   // let gravity finish the job (a die that fell asleep balanced on an edge)
   settled=true; showLeans(); recFaces=parts.map(p=>p.label);
   const fmt=(d,p)=> d.name==='d10'&&p.label===0 ? 10 : d.name==='d%' ? String(p.label).padStart(2,'0') : p.label;
@@ -1746,7 +1756,7 @@ const critLight=new THREE.PointLight(0xffc24a,0,16,1.5); scene.add(critLight);
 const BASE_EXPOSURE=renderer.toneMappingExposure, BASE_KEY=key.intensity;
 const fx={t:0,crit:[],fumble:[],dim:0,lead:0,hold:false};   // dim: nat 1 room dimming; lead: nat 20 light dip (+) / flash (-)
 let leanT=0, droppedDice=new Set(), leanDice=[], leanRings=[], rollHalf={x:1.9,z:3};
-function isLean(i){ const t=tiltInfo(i), b=bodies[i]; return t.lift>.1||t.flat<.95||b.position.y>TABLE_Y+1.45; }   // propped on another die, cocked, or stacked
+function isLean(i){ const t=tiltInfo(i), b=bodies[i]; return t.lift>.1||t.flat<(dice[i].cockFlat||COCK_FLAT)-.035||t.void||b.position.y>TABLE_Y+1.45; }   // propped on another die, cocked, or stacked
 function showLeans(){ dropRings(); dice.forEach((d,i)=>{ if(!leanDice[i]) return; const r=(d.r||1)*1.2, m=new THREE.Mesh(new THREE.RingGeometry(r*.84,r,64),new THREE.MeshBasicMaterial({color:RING_COLORS.cocked,transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));   // flat on the mat, under every die; wider than the die so it shows around it
   m.renderOrder=10;   // the mat is a transparent mesh too: without this, camera-dependent sorting drew the mat over the ring
   m.rotation.x=-Math.PI/2; m.userData={i,y:TABLE_Y+.03}; m.position.set(bodies[i].position.x,m.userData.y,bodies[i].position.z); rig.add(m); leanRings.push(m); }); updateLeanUI(); }

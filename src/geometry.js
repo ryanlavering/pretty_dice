@@ -68,9 +68,9 @@ export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
     C.multiplyScalar(1/A);
     let far=P[0]; P.forEach(p=>{if(p.distanceTo(C)>far.distanceTo(C)+1e-6) far=p;});
     const equi=P.every(p=>Math.abs(p.distanceTo(C)-far.distanceTo(C))<1e-4*far.distanceTo(C)+1e-6);
-    const up=new THREE.Vector3().subVectors(far,C).normalize();
-    if(m===4&&equi){ up.copy(new THREE.Vector3().subVectors(P[1],P[0]).cross(n).normalize()); }   // squares: edge-aligned, like real d6 pips
-    if(atlas.layout!=='tips') up.applyAxisAngle(n,THREE.MathUtils.degToRad(numRot));   // corner numbers must keep pointing at their vertices
+    const up=atlas.layout==='edges'?new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize():new THREE.Vector3().subVectors(far,C).normalize();   // 'edges' (long dice): up is the die's long axis
+    if(m===4&&equi&&atlas.layout!=='edges'){ up.copy(new THREE.Vector3().subVectors(P[1],P[0]).cross(n).normalize()); }   // squares: edge-aligned, like real d6 pips
+    if(atlas.layout!=='tips'&&atlas.layout!=='edges') up.applyAxisAngle(n,THREE.MathUtils.degToRad(numRot));   // corner numbers must keep pointing at their vertices
     const right=new THREE.Vector3().crossVectors(up,n);
     let r=1e9; for(let k=0;k<m;k++){const a=P[k],b=P[(k+1)%m],o=new THREE.Vector3().subVectors(b,a).cross(n).normalize();
       r=Math.min(r,-new THREE.Vector3().subVectors(C,a).dot(o));}

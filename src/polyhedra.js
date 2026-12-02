@@ -1,6 +1,7 @@
 // Polyhedra: vertex sets, convex hull with merged coplanar faces, the SHAPES table and opposite-face label assignment (4.1 factoring step S2).
 import * as THREE from 'three';
 import { PHI, V, range, signs } from './util.js';
+import { ODDBALL_SHAPES } from './oddball.js';
 
 /* ---------- polyhedra: vertex sets -> hull -> merged coplanar faces ---------- */
 export const trapezohedron = n => {           // d10 (n=5), d14 (n=7)
@@ -24,6 +25,7 @@ export const SHAPES = {
   set7:{label:'Standard 7', set:true},
   custom:{label:'Custom', set:true},
   rd12:{label:'rhombic d12', verts:()=>{const o=signs(1,1,1); for(const s of [2,-2]) o.push(V(s,0,0),V(0,s,0),V(0,0,s)); return o;}, labels:range(1,12)},
+  ...(typeof window!=='undefined'&&(window.__PD_REVIEW||/[?&]oddball/.test(location.search))?ODDBALL_SHAPES:{}),   // oddball dice (docs/design/oddball-dice-design.md): review builds and ?oddball only
 };
 
 export function hull(verts){
