@@ -127,7 +127,7 @@ export function sphereDiePlanes(n,e,dc){
   planes.push({n:V(0,0,1),d:dc,u:V(1,0,0)},{n:V(0,0,-1),d:dc,u:V(1,0,0)});
   return {planes,ds};
 }
-export const SPHERE_DEFAULTS={ e:.93, dc:.8, K:24 };
+export const SPHERE_DEFAULTS={ e:0.75, dc:0.9, K:24 };
 export function sphereDie(n,opts={}){ const {e,dc,K}={...SPHERE_DEFAULTS,...opts}; return truncatedSphere(sphereDiePlanes(n,e,dc).planes,K); }
 
 /* ---------- prism die (d7~prism): numbered caps and sides, read face-down ---------- */
@@ -136,7 +136,7 @@ export function prismVerts(n,hh){ const v=[]; for(const z of [hh,-hh]) for(let k
 export function prismLabels(faces){ const out=longLabels(faces,f=>Math.abs(f.n.z)<1e-6,2), last=faces.length; faces.forEach((f,i)=>{ if(f.n.z>.99) out[i]=1; else if(f.n.z<-.99) out[i]=last; }); return out; }
 /** Read down: a cap prints the value of the OPPOSITE cap (that is the face down when this one is on top); sides print the edge numbers of a long die. */
 export function prismEdges(faces){ const out=longEdges(faces,f=>Math.abs(f.n.z)<1e-6,2), last=faces.length; faces.forEach((f,i)=>{ if(f.n.z>.99) out[i]=[{txt:last,ang:0,r:0}]; else if(f.n.z<-.99) out[i]=[{txt:1,ang:0,r:0}]; }); return out; }
-export const PRISM_HH=1.0;   // tuned half-height of the pentagonal prism (circumradius 1), see the design doc
+export const PRISM_HH=0.95;   // tuned half-height of the pentagonal prism (circumradius 1), see the design doc
 
 /* ---------- coin (d2): 24-gon disc, caps 1 and 2, rim faces void ---------- */
 /** Every coin parameter lives here (future UI: bevel angle slider, edge-landing probability).

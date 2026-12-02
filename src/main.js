@@ -479,7 +479,10 @@ for(const [id,s] of Object.entries(SHAPES)){ const b=document.createElement('but
     checkpoint(); state.shape=id; rebuildKeepMode(); };
   tapOrAdd(b,{single,add,canAdd:()=>!!sides});
   if(s.group==='oddball') oddRow.push(b); else $('shapes').append(b); }
-if(oddRow.length){ const det=document.createElement('details'); det.id='oddballs'; det.style.gridColumn='1 / -1'; const sm=document.createElement('summary'); sm.textContent='Oddball dice'; const gr=document.createElement('div'); gr.style.cssText='display:grid;grid-template-columns:inherit;gap:inherit;margin-top:6px'; gr.append(...oddRow); det.append(sm,gr); $('shapes').append(det); }
+if(oddRow.length){ const det=document.createElement('details'); det.id='oddballs'; det.style.gridColumn='1 / -1'; const sm=document.createElement('summary'); sm.textContent='Oddball dice'; const gr=document.createElement('div'); gr.style.cssText='display:grid;grid-template-columns:inherit;gap:inherit;margin-top:6px';
+  const FAM=[['odd','Odd dice: d2 d3 d5 d7 (coin, sphere, prism)'],['long','Long dice'],['mapped','Mapped (a bigger die with repeated numbers)'],['isohedra','Platonic variants and other face-transitive solids'],['catalan','Catalan solids'],['even','Even N, 18 to 50']];
+  for(const [fam,title] of FAM){ const bs=oddRow.filter(b=>SHAPES[b.dataset.id].family===fam); if(!bs.length) continue; const h=document.createElement('div'); h.className='oddgroup'; h.textContent=title; h.style.cssText='grid-column:1 / -1;font-size:12px;opacity:.7;margin-top:4px'; gr.append(h,...bs); }
+  det.append(sm,gr); $('shapes').append(det); }
 document.addEventListener('input',e=>{ if(e.target&&e.target.id==='rollbox'&&typeof formulaSync==='function') formulaSync(); });
 
 var holdRoom=false;   // PD-142.38.55: a rebuild that restarts the roll straight away must not pass through the Design room (the pane flickers into the Design layout and its scroll is lost)

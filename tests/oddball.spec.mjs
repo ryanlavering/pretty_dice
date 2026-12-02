@@ -1,9 +1,11 @@
 // Oddball dice, Phase 0 spike (docs/design/oddball-dice-design.md): geometry acceptance checks and a seeded roll smoke test per shape.
 import { test, expect } from './helpers/app.mjs';
 
+// Phase 0 shapes keep their 20-roll smoke test; Phase 1 adds one smoke test (8 rolls) per new family.
 const SHAPES = ['d2', 'd2~square', 'd3', 'd5', 'd7', 'd18', 'd24', 'd30', 'd120'];
+const FAMILY_SMOKE = ['d3~long', 'd5~long', 'd7~long', 'd7~prism', 'd3~d6', 'd2~d6', 'd5~d10', 'd7~d14', 'd12~tetartoid', 'd12~deltoidal', 'd24~hexakis', 'd24~dyakis', 'd24~pent', 'd48', 'd60', 'd60~pent', 'd4~rhombic', 'd6~rhombohedron', 'd6~trapezohedron', 'd8~scalenohedron', 'd12~scalenohedron', 'd22', 'd28'];
 
-test('@quick oddball geometry: N numbered congruent faces, labels 1..N, stable faces = numbered faces', async ({ app }) => {
+test('@quick oddball geometry over the whole registry: N numbered faces, labels 1..N (or the mapped multiplicity), congruent and equidistant numbered faces, stable faces = numbered set', async ({ app }) => {
   await app.open({ query: 'oddball' });
   const res = await app.run(async () => {
     const O = await import('/src/oddball.js'), P = await import('/src/polyhedra.js'), out = {};
@@ -18,25 +20,44 @@ test('@quick oddball geometry: N numbered congruent faces, labels 1..N, stable f
       const num = labs.map((l, i) => l == null ? -1 : i).filter(i => i >= 0), sigs = num.map(i => sig(faces[i]));
       const dA = Math.max(...sigs.map(s => Math.abs(s.a - sigs[0].a))), dE = Math.max(...sigs.map(s => Math.max(...s.e.map((x, k) => Math.abs(x - sigs[0].e[k])))), 0);
       const dD = Math.max(...num.map(i => Math.abs(faces[i].d - faces[num[0]].d))), sameEdges = sigs.every(s => s.e.length === sigs[0].e.length);
-      out[o.id] = { faces: faces.length, expected: o.labels.length, labels: labs.filter(l => l != null).sort((a, b) => a - b), numbered: num.length, dA, dE, dD, sameEdges,
-        stable: JSON.stringify(O.stableFaces(v, faces)) === JSON.stringify(num), stableAll: O.stableFaces(v, faces).length === faces.length };
+      const st = O.stableFaces(v, faces);
+      out[o.id] = { faces: faces.length, expected: o.labels.length, labels: labs.filter(l => l != null).sort((a, b) => a - b), numbered: num.length, dA, dE, dD, sameEdges, mult: o.mult || 1, N: o.sides, curved: !!o.curved, unequal: !!o.unequal,
+        stable: JSON.stringify(st) === JSON.stringify(num), numberedStable: num.every(i => st.includes(i)), stableAll: st.length === faces.length, read: o.read };
     }
     return out;
   });
-  for (const id of SHAPES) {
-    const r = res[id], N = parseInt(id.slice(1), 10);
-    expect(r, id).toBeTruthy();
+  const ids = Object.keys(res);
+  for (const id of [...SHAPES, ...FAMILY_SMOKE]) expect(ids, `${id} is registered`).toContain(id);
+  for (const id of ids) {
+    const r = res[id], N = r.N;
     expect(r.faces, `${id}: hull face count (no hull warning)`).toBe(r.expected);
-    expect(r.numbered, `${id}: numbered faces`).toBe(N);
-    expect(r.labels, `${id}: labels exactly 1..N`).toEqual(Array.from({ length: N }, (_, i) => i + 1));
-    expect(r.sameEdges, `${id}: same edge counts`).toBe(true);
-    expect(r.dA, `${id}: numbered face areas equal`).toBeLessThan(1e-6);
-    expect(r.dE, `${id}: numbered face edge lengths equal`).toBeLessThan(1e-6);
-    expect(r.dD, `${id}: numbered faces equidistant from the centre`).toBeLessThan(1e-6);
-    if (id === 'd2~square') {   // a plain 90 degree rim: the rim faces are flat walls, so they are statically stable (rim rests) but void: stable = numbered + rim, rolls on the rim are re-rolled
-      expect(r.stableAll, `${id}: numbered faces plus the 24 rim faces are stable`).toBe(true);
-    } else expect(r.stable, `${id}: statically stable faces = numbered faces`).toBe(true);
+    expect(r.numbered, `${id}: numbered faces`).toBe(N * r.mult);
+    expect(r.labels, `${id}: labels exactly 1..N${r.mult > 1 ? ' x' + r.mult : ''}`).toEqual(Array.from({ length: N * r.mult }, (_, i) => (i % N) + 1).sort((a, b) => a - b));
+    if (!r.unequal) {
+      expect(r.sameEdges, `${id}: same edge counts`).toBe(true);
+      expect(r.dA, `${id}: numbered face areas equal`).toBeLessThan(1e-6);
+      expect(r.dE, `${id}: numbered face edge lengths equal`).toBeLessThan(1e-6);
+      expect(r.dD, `${id}: numbered faces equidistant from the centre`).toBeLessThan(1e-6);
+    }
+    if (id === 'd2~square') expect(r.stableAll, `${id}: numbered faces plus the 24 rim faces are stable`).toBe(true);   // a plain 90 degree rim: rim rests are stable but void and re-rolled
+    else if (r.curved) expect(r.numberedStable, `${id}: every numbered face is stable (sphere zone triangles are stable but void)`).toBe(true);
+    else expect(r.stable, `${id}: statically stable faces = numbered faces`).toBe(true);
   }
+});
+
+test('@quick oddball isohedra explorer: group orders, sweep finds the Phase 1 shapes, registered seeds pass the face-transitivity test', async ({ app }) => {
+  await app.open({ query: 'oddball' });
+  const r = await app.run(async () => {
+    const O = await import('/src/oddball.js'), P = await import('/src/polyhedra.js');
+    const orders = Object.fromEntries(Object.keys(O.GROUP_ORDER).map(g => [g, O.group(g).length]));
+    const sweep = O.sweepIsohedra(P.hull, ['T', 'Th', 'Td', 'D2d', 'D3d', 'D4d']).map(x => `${x.group}:${x.N}`);
+    const reg = {}; for (const o of P.ODDBALLS) if (o.pgroup) reg[o.id] = !!O.testIsohedron(P.hull, O.group(o.pgroup), o.seed);
+    return { orders, sweep, reg };
+  });
+  expect(r.orders).toEqual({ T: 12, Th: 24, Td: 24, O: 24, Oh: 48, I: 60, Ih: 120, D2: 4, D3: 6, D2d: 8, D3d: 12, D4d: 16 });
+  for (const k of ['Td:12', 'Td:24', 'T:12', 'Th:24', 'D2d:8', 'D3d:12']) expect(r.sweep, `sweep finds ${k}`).toContain(k);
+  expect(Object.keys(r.reg).length).toBeGreaterThan(20);
+  for (const [id, ok] of Object.entries(r.reg)) expect(ok, `${id}: seed gives a face-transitive solid`).toBe(true);
 });
 
 for (const id of SHAPES) {
@@ -52,6 +73,18 @@ for (const id of SHAPES) {
     });
   });
 }
+for (const id of FAMILY_SMOKE) {
+  test(`oddball ${id}: 8 seeded rolls settle with a label in 1..N`, async ({ app }) => {
+    const N = parseInt(id.slice(1), 10);
+    await app.open({ query: `oddball&shape=${encodeURIComponent(id)}`, seed: 7 });
+    const rolls = await app.run(pd => { const out = []; for (let k = 0; k < 8; k++) { const r = pd.simRoll({ rerolls: 6 }); out.push({ settled: r.settled, leans: r.leans, label: r.dice[0] && r.dice[0].label }); } return out; });
+    rolls.forEach((r, k) => {
+      expect(r.settled, `${id} roll ${k}: settled`).toBe(true);
+      expect(r.leans, `${id} roll ${k}: no lean left`).toBe(0);
+      expect(Number.isInteger(r.label) && r.label >= 1 && r.label <= N, `${id} roll ${k}: label ${r.label} in 1..${N}`).toBe(true);
+    });
+  });
+}
 
 test('oddball grammar: d5 and d120 parse in a formula, ~variant is kept and checked, unknown sides list the oddballs', async ({ app }) => {
   await app.open({ query: 'oddball' });
@@ -60,4 +93,7 @@ test('oddball grammar: d5 and d120 parse in a formula, ~variant is kept and chec
   expect(r.bad).toContain('d120');
   expect(r.badVar).toContain('~square');
   expect(r.noVar).toContain('no ~variants');
+  const v = await app.run(pd => ({ ok: pd.parseNotation('d7~long+2d3~d6+d5~d10+d12~tetartoid').terms.map(t => [t.count, t.sides, t.variant]), bad: pd.parseNotation('d7~nope').error }));
+  expect(v.ok).toEqual([[1, 7, 'long'], [2, 3, 'd6'], [1, 5, 'd10'], [1, 12, 'tetartoid']]);
+  expect(v.bad).toMatch(/~long/);
 });
