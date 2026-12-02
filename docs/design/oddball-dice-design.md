@@ -159,3 +159,13 @@ All pass. With 24 dice a long die sometimes rests with a cap down while propped 
 - :8123 is a `python3 -m http.server` whose working directory is a deleted worktree (`pretty_dice-v4.1`), not this repo, so there was nothing to refresh.
 
 **Not done.** Chip icons for the oddballs, equal-volume sizing, glyph faces on oddballs, Phase 1+ shapes, `~variant` behaviour, visual baselines, d1. d18/d30/d120 are not in the fairness run (the plan asks for d2, d5, d7, d24 only). No docker/visual tests were run.
+
+## Phase 1 addendum: isohedra explorer (2026-12-02, from a follow-up search)
+
+The 13 Catalans, trapezohedra, bipyramids and disphenoids miss several fair shapes. All fair convex dice are crystal forms: the orbit of one seed direction under a point group (MathWorld counts 30 isohedra). Phase 1 therefore adds a **group sweep** instead of hand-listed shapes:
+
+- Add groups T, Th, Td, D2d, D3d, D4d (plus the existing T/O/I/Dn families).
+- For each group, take seeds at the special positions (face-centre, edge-midpoint, vertex axes) and one generic seed. Keep results that pass the geometry test (congruent faces, equidistant, distinct N).
+- Expected new shapes: tetartoid d12 (chiral, 12 pentagons), hexakis tetrahedron d24, dyakis dodecahedron (diploid) d24, deltoidal dodecahedron d12, tetragonal and ditrigonal scalenohedra (d8, d12), trigonal trapezohedron d6, hexakis icosahedron d120 family (two parameters, so many distinct d120s).
+- Still excluded: Kepler-Poinsot stars (cannot rest on a face, physics is convex hull), Archimedean solids (unfair), Zocchihedron d100 (unfair by design).
+- Read-up/down: shapes without a centre of inversion are read face-down (as for the odd bipyramids).
