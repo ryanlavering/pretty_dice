@@ -1,13 +1,14 @@
 // Oddball dice (docs/design/oddball-dice-design.md): fair polyhedra from point-group orbits, long dice with pointed ends, the coin, and the ODDBALLS registry.
 import * as THREE from 'three';
 import { V, range } from './util.js';
-import { hull, trapezohedron } from './polyhedra.js';
 
 /* ---------- point groups as closed sets of 3x3 matrices (row-major arrays of 9) ---------- */
 const mul=(a,b)=>{ const o=new Array(9); for(let r=0;r<3;r++)for(let c=0;c<3;c++) o[r*3+c]=a[r*3]*b[c]+a[r*3+1]*b[3+c]+a[r*3+2]*b[6+c]; return o; };
 export const axisRot=(ax,ang)=>{ const [x,y,z]=new THREE.Vector3(...ax).normalize().toArray(), c=Math.cos(ang), s=Math.sin(ang), t=1-c;
   return [t*x*x+c,t*x*y-s*z,t*x*z+s*y, t*x*y+s*z,t*y*y+c,t*y*z-s*x, t*x*z-s*y,t*y*z+s*x,t*z*z+c]; };
-export const rotX=a=>axisRot([1,0,0],a), rotY=a=>axisRot([0,1,0],a), rotZ=a=>axisRot([0,0,1],a);
+export const rotX=a=>axisRot([1,0,0],a);
+export const rotY=a=>axisRot([0,1,0],a);
+export const rotZ=a=>axisRot([0,0,1],a);
 const mkey=m=>m.map(x=>Math.round(x*1e6)+0).join(',');
 export function closeGroup(gens){
   const I=[1,0,0,0,1,0,0,0,1], all=new Map([[mkey(I),I]]); let frontier=[I];
@@ -33,7 +34,7 @@ export function orbit(G, seed){
   return [...out.values()];
 }
 /** The solid whose face normals are the orbit of seed under G: vertices are the polar dual of hull(orbit), n/d per hull face. */
-export const orbitSolid=(G,seed)=>hull(orbit(G,seed)).map(f=>f.n.clone().multiplyScalar(1/f.d));
+export const orbitSolid=(hull,G,seed)=>hull(orbit(G,seed)).map(f=>f.n.clone().multiplyScalar(1/f.d));
 
 /* ---------- static stability ---------- */
 /** Indices of faces a body can rest on: the foot of the perpendicular from the centre of mass falls inside the polygon. */
@@ -75,16 +76,19 @@ export function coin(){
 export const coinLabels=faces=>faces.map(f=>f.n.z>.99?1:f.n.z<-.99?2:null);
 
 /* ---------- registry ---------- */
-const keep=f=>{ let c; return ()=>(c||(c=f())).map(v=>v.clone()); };   // main scales vertices in place: hand out copies
-const solid=(id,label,family,G,seed,read='up')=>({id,sides:+id.slice(1),label,family,read,verts:keep(()=>orbitSolid(group(G),seed)),labels:null});
-const long=n=>({id:'d'+n,sides:n,label:'d'+n,family:'long',read:'down',layout:'edges',verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:longEdges});
-export const ODDBALLS=[
-  {id:'d2',sides:2,label:'d2 coin',family:'coin',read:'up',verts:keep(coin),labels:range(1,50),labelFaces:coinLabels},
-  long(3), long(5), long(7),
-  {id:'d18',sides:18,label:'d18 trapezohedron',family:'trapezohedron',read:'up',verts:keep(()=>trapezohedron(9)),labels:range(1,18)},
-  solid('d24','d24 deltoidal','catalan','Oh',[1,1,1+Math.SQRT2]),
-  solid('d30','d30 rhombic','catalan','Ih',[0,0,1]),
-  solid('d120','d120 disdyakis','catalan','Ih',[1,2.1,3.7]),
-];
-ODDBALLS.forEach(o=>{ if(!o.labels) o.labels=range(1,o.sides); });
-export const ODDBALL_SHAPES=Object.fromEntries(ODDBALLS.map(o=>[o.id,{...o,group:'oddball'}]));
+/** The Phase 0 registry. hull and trapezohedron come from polyhedra.js (passed in: the src/ bundler allows no import cycles). */
+export function makeOddballs(hull, trapezohedron){
+  const keep=f=>{ let c; return ()=>(c||(c=f())).map(v=>v.clone()); };   // main scales vertices in place: hand out copies
+  const solid=(id,label,family,G,seed,read='up')=>({id,sides:+id.slice(1),label,family,read,verts:keep(()=>orbitSolid(hull,group(G),seed)),labels:null});
+  const long=n=>({id:'d'+n,sides:n,label:'d'+n,family:'long',read:'down',layout:'edges',verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:longEdges});
+  const list=[
+    {id:'d2',sides:2,label:'d2 coin',family:'coin',read:'up',verts:keep(coin),labels:range(1,50),labelFaces:coinLabels},
+    long(3), long(5), long(7),
+    {id:'d18',sides:18,label:'d18 trapezohedron',family:'trapezohedron',read:'up',verts:keep(()=>trapezohedron(9)),labels:range(1,18)},
+    solid('d24','d24 deltoidal','catalan','Oh',[1,1,1+Math.SQRT2]),
+    solid('d30','d30 rhombic','catalan','Ih',[0,0,1]),
+    solid('d120','d120 disdyakis','catalan','Ih',[1,2.1,3.7]),
+  ];
+  list.forEach(o=>{ if(!o.labels) o.labels=range(1,o.sides); });
+  return list;
+}

@@ -12,7 +12,7 @@ test('@quick oddball geometry: N numbered congruent faces, labels 1..N, stable f
       for (let k = 0; k < p.length; k++) { const q = p[(k + 1) % p.length]; e.push(p[k].distanceTo(q)); if (k > 0 && k < p.length - 1) a += new p[0].constructor().subVectors(p[k], p[0]).cross(new p[0].constructor().subVectors(p[k + 1], p[0])).length() / 2; }
       return { a, e: e.sort((x, y) => x - y) };
     };
-    for (const o of O.ODDBALLS) {
+    for (const o of P.ODDBALLS) {
       const v = o.verts(), R = Math.max(...v.map(x => x.length())); v.forEach(x => x.multiplyScalar(1 / R));
       const faces = P.hull(v), labs = o.labelFaces ? o.labelFaces(faces) : P.assignLabels(faces, o.labels);
       const num = labs.map((l, i) => l == null ? -1 : i).filter(i => i >= 0), sigs = num.map(i => sig(faces[i]));
