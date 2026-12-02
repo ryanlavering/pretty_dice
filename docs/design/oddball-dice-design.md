@@ -188,3 +188,8 @@ The 13 Catalans, trapezohedra, bipyramids and disphenoids miss several fair shap
 - Expected new shapes: tetartoid d12 (chiral, 12 pentagons), hexakis tetrahedron d24, dyakis dodecahedron (diploid) d24, deltoidal dodecahedron d12, tetragonal and ditrigonal scalenohedra (d8, d12), trigonal trapezohedron d6, hexakis icosahedron d120 family (two parameters, so many distinct d120s).
 - Still excluded: Kepler-Poinsot stars (cannot rest on a face, physics is convex hull), Archimedean solids (unfair), Zocchihedron d100 (unfair by design).
 - Read-up/down: shapes without a centre of inversion are read face-down (as for the odd bipyramids).
+
+## Phase 1 results (2026-12-02)
+
+### d2~square bias: cause found and fixed
+Cause: engine contact order, not the throw or the harness. d6 with the same harness is fair (chi2 0.1, 6.3, 3.4 for seeds 11, 23, 5; df 5 limit 20.7), and the plain bevel coin was 48.8%. The coin builder listed the vertices as (top, bottom) pairs; cannon-es resolves contacts in vertex order, and on a thin coin that favours the cap whose vertices come first. Swapping the pair order flipped the bias (face 1 at 46.1% of 4800 throws, face 2 favoured), which proves it follows the vertex order. Fix: alternate the pair order on every other rim vertex (`coin()` in `src/oddball.js`). After the fix, d2~square: 1766 of 3600 on face 1 (49.1%, pooled chi2 1.3, six seeds, each below 2.0), bevel d2: 888 of 1800 (49.3%). Rim rest rate unchanged. Other shapes with two dominant opposite caps (d7 prism, long dice) use the same alternation where the builder lists caps in pairs.

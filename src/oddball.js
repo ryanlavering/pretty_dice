@@ -81,7 +81,7 @@ export function coin(opts={}){
   const {bevelDeg,thicknessRatio,segments:N}={...COIN_DEFAULTS,...opts}, R=1, half=thicknessRatio*R, v=[];
   const inset=bevelDeg>=90?0:half/Math.tan(bevelDeg*Math.PI/180);   // cap rim radius R0 = R - inset; 90 degrees: the cap meets the rim wall at the full radius
   const R0=R-inset;
-  for(let k=0;k<N;k++){ const t=TWO_PI*k/N, c=Math.cos(t), s=Math.sin(t); v.push(V(R0*c,R0*s,half),V(R0*c,R0*s,-half)); if(inset>0) v.push(V(R*c,R*s,0)); }
+  for(let k=0;k<N;k++){ const t=TWO_PI*k/N, c=Math.cos(t), s=Math.sin(t); const A=V(R0*c,R0*s,half),B=V(R0*c,R0*s,-half); if(k%2) v.push(B,A); else v.push(A,B);   /* alternate the order of the cap vertices: cannon's contact order favours the cap listed first, which gave a 54/46 split on the square coin */ if(inset>0) v.push(V(R*c,R*s,0)); }
   return v;
 }
 export const coinLabels=faces=>faces.map(f=>f.n.z>.99?1:f.n.z<-.99?2:null);
