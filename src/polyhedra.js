@@ -1,7 +1,7 @@
 // Polyhedra: vertex sets, convex hull with merged coplanar faces, the SHAPES table and opposite-face label assignment (4.1 factoring step S2).
 import * as THREE from 'three';
 import { PHI, V, range, signs } from './util.js';
-import { makeOddballs, hullFast } from './oddball.js';
+import { makeOddballs, hullFast, parseRoundId, roundSeed, ROUND_MIN, hasRound } from './oddball.js';
 
 /* ---------- polyhedra: vertex sets -> hull -> merged coplanar faces ---------- */
 export const trapezohedron = n => {           // d10 (n=5), d14 (n=7)
@@ -31,7 +31,10 @@ export const SHAPES = {
 };
 Object.defineProperty(SHAPES,'rd12',{value:SHAPES['d12~rhombic'],enumerable:false});   // old id: saved looks, bags and ?shape=rd12 keep loading
 export const SHAPE_ALIASES={rd12:'d12~rhombic'};
-export const canonShape=id=>SHAPE_ALIASES[id]||id;   // one declarator per export: scripts/build-static.py only bundles the first name of a multi-declarator export
+/** Register a rounded die on demand (docs/design/oddball-dice-design.md, "Owner pass 5a"): 'd48~round=40', 'd24~triakis=74'. Returns the id when it is a valid roundness id (100 canonicalises to the plain die), else null. */
+export function registerRound(id){ const r=parseRoundId(id); if(!r||!hasRound(r.base)||r.pct<ROUND_MIN[r.base]||r.pct>99) return null; if(SHAPES[id]) return id;
+  const b=SHAPES[r.base]; if(!b) return null; const o=ODDBALLS.roundSolid(id,r.base,roundSeed(b.seed,r.base,r.pct)); SHAPES[id]=Object.defineProperties({},{...Object.getOwnPropertyDescriptors(o),group:{value:'oddball',enumerable:true,writable:true,configurable:true}}); return id; }
+export const canonShape=id=>{ if(typeof id==='string'&&id.includes('=')) registerRound(id); return SHAPE_ALIASES[id]||id; };   // one declarator per export: scripts/build-static.py only bundles the first name of a multi-declarator export
 
 export function hull(verts){
   if(verts.length>90) return hullFast(verts);   // oddball truncated spheres: the O(n^4) loop below is for the small standard solids

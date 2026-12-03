@@ -8,8 +8,8 @@ import * as GAMES from 'pd-games';   // pure rules engine (docs/design/games-eng
 import { PHI, mulberry32, pick, range } from './util.js';
 import { SymGSSolver, permuteCollider, rollOrderRng } from './contact-order.js';
 import { ENGINE_VERSION, WALLS_DEFAULT, APRON_DEFAULT, WALLH_DEFAULT } from './engine-version.js';
-import { SHAPES, assignLabels, hull, canonShape } from './polyhedra.js';
-import { resolveVariant, variantList, supportedSides, describeShape, faceHint, mappedTag } from './oddball.js';
+import { SHAPES, assignLabels, hull, canonShape, registerRound } from './polyhedra.js';
+import { resolveVariant, variantList, supportedSides, describeShape, faceHint, mappedTag, parseRoundId, roundId, hasRound, ROUND_MIN } from './oddball.js';
 import { FONTS, makeAtlas } from './atlas.js';
 import { buildGeometry } from './geometry.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
@@ -121,10 +121,10 @@ function parseNotation(str,strict=false){
   for(let t of toks){
     let m, reroll=null, vname=null;
     if(/^\d*rd12(?!\d)/.test(t)){ t=t.replace(/^(\d*)rd12/,'$1d12'); vname='rhombic'; }   /* rd12 = d12~rhombic (old name, keeps working) */
-    { const vm=t.match(/^(\d*d(?:\d+|%))~([a-z0-9]+?)(?=@|\{|$)/); if(vm){ if(vname) return {error:'Give one ~variant per die (rd12 already means d12~rhombic)'}; vname=vm[2]; t=vm[1]+t.slice(vm[0].length); } }   /* ~variant straight after dN: d7~long, d7~long@bone */
+    { const vm=t.match(/^(\d*d(?:\d+|%))~([a-z0-9]+?(?:=[a-z0-9.]*)?)(?=@|\{|$)/); if(vm){ if(vname) return {error:'Give one ~variant per die (rd12 already means d12~rhombic)'}; vname=vm[2]; t=vm[1]+t.slice(vm[0].length); } }   /* ~variant straight after dN: d7~long, d7~long@bone */
     { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), rm=head.match(/r(<=|>=|<|>)?(\d*)(?!\d)/);   /* PD-142.42.1: r1 r<N r<=N r>N r>=N, once per die, before keep/drop; may sit before or after kh/kl/adv */
       if(rm&&/^\d*d(\d+|%)/.test(head)){ if(rm[2]==='') return {error:'r needs a number, e.g. d20r1 or 4d6r<=2'}; reroll={op:rm[1]||'=',v:+rm[2]}; t=head.replace(rm[0],'')+tail; } }
-    if((m=t.match(/^(\d*)d(\d+|%)(?:(kh|kl|dh|dl)(\d*)|(adv|dis))?(?:\{([^{}]*)\})?(?:@([a-z0-9_]+))?(?:~([a-z0-9]+))?$/))){ if(m[8]){ if(vname) return {error:'Give one ~variant per die'}; vname=m[8]; } let count=m[1]===''?1:+m[1]; const sides=m[2]==='%'?100:+m[2]; let design=null, keep=null;
+    if((m=t.match(/^(\d*)d(\d+|%)(?:(kh|kl|dh|dl)(\d*)|(adv|dis))?(?:\{([^{}]*)\})?(?:@([a-z0-9_]+))?(?:~([a-z0-9]+(?:=[a-z0-9.]*)?))?$/))){ if(m[8]){ if(vname) return {error:'Give one ~variant per die'}; vname=m[8]; } let count=m[1]===''?1:+m[1]; const sides=m[2]==='%'?100:+m[2]; let design=null, keep=null;
       if(m[5]){ if(count>1||sides!==20) return {error:`"${m[5]}" goes on a single d20, e.g. d20${m[5]}`}; count=2; keep={mode:m[5]==='adv'?'h':'l',n:1}; }   /* PD-142.2: d20adv = 2d20kh1, d20dis = 2d20kl1 */
       else if(m[3]){ const q=m[4]===''?1:+m[4], dropping=m[3][0]==='d', n=dropping?count-q:q;
         if(q<1||n<1||n>count) return {error:dropping?`Can't drop ${q} of ${count} dice`:`Can't keep ${q} of ${count} dice`};
@@ -134,7 +134,7 @@ function parseNotation(str,strict=false){
       if(m[6]!==undefined){ if(sides===100) return {error:"Custom faces don't work on d% (two dice); use d10"}; if(!FACE_SIDES.includes(sides)) return {error:`Custom faces are not supported on d${sides} yet (use d6, d8, d12 or d20)`};
         const fb=parseFaceBlock(m[6]); if(fb.error) return fb; faces=fb.faces; }
       if(!(sides in SIDES)&&sides!==100) return {error:sides===1?'d1 is parked (a one-sided die is not available yet); use d2 to d120':sides<1||sides>120?`d${m[2]} is out of range: any N from 2 to 120 works`:`d${m[2]} not supported${nearSides(sides)?' (nearest: '+nearSides(sides)+')':''} (use ${SIDE_LIST()})`};
-      let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant; }   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
+      let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant; if(rv.round) registerRound('d'+sides+'~'+variant); }   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
       if(variant&&faces) return {error:`Custom faces don't work on d${sides}~${variant} (oddball dice carry numbers only)`};
       if(reroll){ if(sides===100) return {error:"Reroll (r) doesn't work on d% (two dice); use d10"}; if(faces) return {error:"Reroll (r) doesn't work with custom faces"};
         const hit=range(1,sides).filter(v=>rerollHit(reroll,v)).length, txt=rerollTxt({reroll}); if(hit===sides) return {error:`${txt} would reroll every face of a d${sides}`}; if(!hit) return {error:`${txt} never matches a face of a d${sides}`}; }
@@ -480,14 +480,14 @@ function tapOrAdd(b,{single,add,canAdd=()=>true,snap=null,restore=null,slow=true
   b.addEventListener('contextmenu',e=>{ if(canAdd()) e.preventDefault(); }); return ()=>{ clearTimeout(t); t=0; }; }   // returns a cancel for a pending single
 /* Which dice are "More dice": every oddball shape plus the d14 and d16 chips that used to sit in the standard row. The standard row keeps the standard shapes only. */
 const isOddId=id=>id==='d14'||id==='d16'||(SHAPES[id]&&SHAPES[id].group==='oddball');
-const dieOfId=id=>{ const m=/^d(\d+)(?:~([a-z0-9]+))?$/.exec(id); return m?{sides:+m[1],variant:m[2]||null}:{sides:0,variant:null}; };
+const dieOfId=id=>{ const m=/^d(\d+)(?:~([a-z0-9=]+))?$/.exec(id); return m?{sides:+m[1],variant:m[2]||null}:{sides:0,variant:null}; };
 /* PD-142.38.34/.40: the same semantics in Play and Design. Tap = ONE die of that shape, that shape selected, Custom collapsed (after a short wait for a double-click). Double-click / long press = ADD one die to the formula and select Custom with the full formula showing. Never rolls. Standard chips and More dice entries share this path (undo, persistence). */
 function chooseMoreDie(id,addOne){ const {sides,variant}=dieOfId(id);
   if(isOddId(id)) state.oddPick=id;   // remembered in the settings (prettydice.v1)
   if(addOne){ if(!sides) return;
     if(playRoom()){ dockLoad(sides,true,variant); forceCustom=$('rollbox').value; shapeSelSync(); return; }
     checkpoint();
-    const base=state.shape==='custom'?state.notation:(/^d\d+(~[a-z0-9]+)?$/.test(state.shape)?'1'+state.shape:state.notation), pp=parseNotation(base,true), terms=pp.error?[]:pp.terms.map(t=>({...t}));
+    const base=state.shape==='custom'?state.notation:(/^d\d+(~[a-z0-9=]+)?$/.test(state.shape)?'1'+state.shape:state.notation), pp=parseNotation(base,true), terms=pp.error?[]:pp.terms.map(t=>({...t}));
     const t=terms.find(t=>t.sides===sides&&(t.variant||null)===variant&&!t.keep&&!t.reroll&&!t.design&&!t.faces); if(t) t.count++; else terms.push({count:1,sides,...(variant?{variant}:{})});
     state.notation=fmtNotation(terms,pp.error?0:pp.mod,pp.error?1:pp.group); state.shape='custom'; rebuildKeepMode(); return; }
   if(playRoom()){
@@ -521,12 +521,20 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
     const nv=variantList(SHAPES,n).length-1; b.textContent='d'+n; if(nv>0){ const sm=document.createElement('small'); sm.textContent='+'+nv; b.append(sm); } b.setAttribute('aria-label',`d${n}${nv>0?`, ${nv} variant${nv>1?'s':''}`:', no variants'}`);
     lcol.append(b); nopts.push(b); }
   cols.append(lcol,rcol);
-  panel.append(nrow,msg,cols,desc);
+  /* Roundness (owner pass 5a): one advanced slider, only for the dice that have a range (ROUND_MIN); hidden, not disabled, for the rest. 100 = the default look; the shape is rebuilt on release (change), not while dragging. */
+  const rrow=document.createElement('div'); rrow.id='mdround'; rrow.hidden=true; rrow.className='mdround';
+  const rlab=document.createElement('label'); rlab.htmlFor='mdroundr'; rlab.textContent='Roundness'; const rin=document.createElement('input'); rin.type='range'; rin.id='mdroundr'; rin.step=1; rin.setAttribute('aria-describedby','mdroundv'); const rval=document.createElement('span'); rval.id='mdroundv'; rval.className='mdroundv';
+  const rends=document.createElement('small'); rends.className='mdroundends'; rends.textContent='pointier  to  rounder'; rrow.append(rlab,rin,rval,rends);
+  const syncRound=()=>{ const c=curId(), r=c&&parseRoundId(c), base=r?r.base:c; if(!base||!hasRound(base)||panel.hidden){ rrow.hidden=true; return; }
+    rrow.hidden=false; rin.min=ROUND_MIN[base]; rin.max=100; if(document.activeElement!==rin){ rin.value=r?r.pct:100; } rval.textContent=rin.value; rin.dataset.base=base; rin.setAttribute('aria-valuetext',`${rin.value} of 100, lowest ${ROUND_MIN[base]}`); };
+  rin.addEventListener('input',()=>{ rval.textContent=rin.value; });
+  rin.addEventListener('change',()=>{ const base=rin.dataset.base, pct=+rin.value, id=roundId(base,pct); if(pct<100&&!registerRound(id)) return; chooseMoreDie(id,false); syncRound(); });
+  panel.append(nrow,msg,cols,rrow,desc);
   let entries=[], shownN=0;
-  const curId=()=>selShape();
+  const curId=()=>selShape(), curBase=()=>{ const c=curId(), r=c&&parseRoundId(c); return r?r.base:c; };   // a rounded die (d48~round=40) highlights its base entry
   const curDesc=()=>{ const c=curId(); return c&&isOddId(c)&&SHAPES[c]?descOf(c):DEFAULT_DESC; };
   const focusOpt=(b,list)=>{ list.forEach(x=>x.tabIndex=x===b?0:-1); b.focus(); };
-  const markSel=()=>{ const c=curId(); entries.forEach(b=>{ b.classList.toggle('on',b.dataset.id===c); b.setAttribute('aria-selected',String(b.dataset.id===c)); }); };
+  const markSel=()=>{ const c=curBase(); entries.forEach(b=>{ b.classList.toggle('on',b.dataset.id===c); b.setAttribute('aria-selected',String(b.dataset.id===c)); }); };
   /* the right column: the variants of N (default first, marked) */
   const showN=(n,scroll)=>{ shownN=n; nopts.forEach(b=>{ const on=+b.dataset.n===n; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); b.tabIndex=on?0:-1; if(on&&scroll) b.scrollIntoView({block:'nearest'}); });
     const vs=n===100?[]:variantList(SHAPES,n); rcol.replaceChildren(); entries=[]; rcol.setAttribute('aria-label',`Variants of d${n}`);
@@ -536,10 +544,10 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
       const nm=document.createElement('span'); nm.className='mdn'; nm.textContent=id; const tag=(v.variant?'':' default')+mp+ex; if(tag){ const t=document.createElement('em'); t.textContent=tag; nm.append(t); }
       const f=document.createElement('small'); f.textContent=hn; b.append(chipN,nm,f); rcol.append(b); entries.push(b);
       b.addEventListener('mouseenter',()=>{ desc.textContent=descOf(id); }); b.addEventListener('focus',()=>{ desc.textContent=descOf(id); }); b.addEventListener('mouseleave',()=>{ desc.textContent=curDesc(); }); }
-    const c=curId(); const cur=entries.find(b=>b.dataset.id===c)||entries[0]; entries.forEach(x=>x.tabIndex=x===cur?0:-1); markSel(); };
+    const c=curBase(); const cur=entries.find(b=>b.dataset.id===c)||entries[0]; entries.forEach(x=>x.tabIndex=x===cur?0:-1); markSel(); };
   const chooseN=n=>{ showN(n,false); if(dieOfId(curId()).sides!==n) chooseMoreDie('d'+n,false); };   // a click picks the default die of N unless the current die already has N sides (then it only shows the variants)
   nopts.forEach(b=>{ b.addEventListener('click',()=>chooseN(+b.dataset.n)); });
-  const setOpen=(on,focus=true)=>{ panel.hidden=!on; btn.setAttribute('aria-expanded',String(on)); wrap.classList.toggle('open',on); if(on){ const cs=dieOfId(curId()).sides||dieOfId(state.oddPick||'').sides, n=allN.includes(cs)?cs:(shownN||allN[0]); showN(n,true); desc.textContent=curDesc(); if(focus) nin.focus(); } else if(focus) btn.focus(); };
+  const setOpen=(on,focus=true)=>{ panel.hidden=!on; btn.setAttribute('aria-expanded',String(on)); wrap.classList.toggle('open',on); if(on){ const cs=dieOfId(curId()).sides||dieOfId(state.oddPick||'').sides, n=allN.includes(cs)?cs:(shownN||allN[0]); showN(n,true); desc.textContent=curDesc(); syncRound(); if(focus) nin.focus(); } else if(focus) btn.focus(); };
   btn.onclick=()=>setOpen(panel.hidden);
   panel.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.preventDefault(); setOpen(false); return; }
     const a=document.activeElement, li=nopts.indexOf(a), ri=entries.indexOf(a);
@@ -562,7 +570,7 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
   wrap.append(btn,panel); $('shapes').append(wrap);
   let lastCur=null;
   window.__moreDice={setOpen,syncN,refresh:()=>{ const c=curId(), cur=isOddId(c)&&SHAPES[c]?{dataset:{id:c}}:(state.oddPick&&state.shape===state.oddPick&&SHAPES[state.oddPick]?{dataset:{id:state.oddPick}}:null); btn.classList.toggle('on',!!cur); btn.replaceChildren(document.createTextNode('More dice'),...(cur?[Object.assign(document.createElement('small'),{textContent:' '+cur.dataset.id+(mappedTag(SHAPES,cur.dataset.id))})]:state.oddPick&&SHAPES[state.oddPick]?[Object.assign(document.createElement('small'),{textContent:' (last: '+state.oddPick+')'})]:[]),Object.assign(document.createElement('span'),{className:'mdcaret',textContent:panel.hidden?'▾':'▴'})); btn.setAttribute('aria-label','More dice'+(cur?', selected '+cur.dataset.id+mappedTag(SHAPES,cur.dataset.id):''));
-    if(!panel.hidden){ const cs=dieOfId(c).sides; if(c!==lastCur&&cs&&allN.includes(cs)&&cs!==shownN&&!panel.contains(document.activeElement)) showN(cs,true); else markSel(); if(!entries.some(b=>b===document.activeElement)&&!nopts.some(b=>b===document.activeElement)&&!entries.some(b=>b.matches(':hover'))) desc.textContent=curDesc(); } lastCur=c; }};
+    if(!panel.hidden){ const cs=dieOfId(c).sides; if(c!==lastCur&&cs&&allN.includes(cs)&&cs!==shownN&&!panel.contains(document.activeElement)) showN(cs,true); else markSel(); if(!entries.some(b=>b===document.activeElement)&&!nopts.some(b=>b===document.activeElement)&&!entries.some(b=>b.matches(':hover'))) desc.textContent=curDesc(); } lastCur=c; syncRound(); }};
   btn.addEventListener('click',()=>setTimeout(()=>window.__moreDice.refresh(),0)); }
 document.addEventListener('input',e=>{ if(e.target&&e.target.id==='rollbox'&&typeof formulaSync==='function') formulaSync(); });
 
@@ -1078,7 +1086,7 @@ function currentDice(){
   if(state.shape==='custom'){ const p=parseNotation(state.notation); if(!p.error) return {terms:structuredClone(p.terms),mod:p.mod,...(p.group>1?{group:p.group}:{}),name:fmtNotation(p.terms.map(({design,...r})=>r),p.mod,p.group)}; }
   if(state.shape==='set7') return {terms:SET7.map(([id])=>({count:1,sides:id==='dpct'?100:+id.slice(1)})),mod:0,name:'Standard 7'};
   const sh=SHAPES[state.shape]; if(sh&&sh.pair) return {terms:[{count:1,sides:100}],mod:0,name:'d%'};
-  const m=/^d(\d+)(?:~([a-z0-9]+))?$/.exec(state.shape); if(m&&(+m[1] in SIDES)) return {terms:[{count:1,sides:+m[1],...(m[2]?{variant:m[2]}:{})}],mod:0,name:state.shape};
+  const m=/^d(\d+)(?:~([a-z0-9=]+))?$/.exec(state.shape); if(m&&(+m[1] in SIDES)) return {terms:[{count:1,sides:+m[1],...(m[2]?{variant:m[2]}:{})}],mod:0,name:state.shape};
   return {terms:[{count:1,sides:20}],mod:0,name:'d20'}; }
 const setOps={
   find(id){ return bag.sets.find(x=>x.id===id); },
@@ -1867,7 +1875,7 @@ var designRoom=true;
 function goDesign(){ syncGameLook(true); designRoom=true; if(rolling||game) exitRoll(true); syncMode(); }
 function goPlay(){ designRoom=false; if(!rolling) startRoll(false,true); syncMode(); if(game&&!game.setup) renderGame(); }   // PD-180: a render made in the Design room (no roll view) put the story dice into the flat tiles; Play re-syncs so the 3D arrangement comes back   // placed unrolled; only the dock's Roll throws
 /* PD-142.38.47: the dock formula box (Play) and the Custom set (Design: state.shape/notation) are one formula. On a room switch the side that was just edited wins: Design -> Play loads the box from the design's formula when that changed; Play -> Design writes the box into the design (a plain dN selects that shape, anything else is Custom). Shapes that are not a dN or Custom (rd12, Standard 7) are left alone. */
-const stateFormula=()=>state.shape==='custom'?state.notation:/^d\d+(~[a-z0-9]+)?$/.test(state.shape)?'1'+state.shape:null;
+const stateFormula=()=>state.shape==='custom'?state.notation:/^d\d+(~[a-z0-9=]+)?$/.test(state.shape)?'1'+state.shape:null;
 const normF=v=>{ const p=parseNotation(v,true); return p.error?null:fmtNotation(p.terms,p.mod,p.group); };
 let lastDes=null, dockSeen=null, boxSeen=null;   // boxSeen: the dock box as of the last hop; only a box edited since then wins over the design (PD-142.38.53: code that sets state.notation itself, then rebuilds, must not be overwritten by stale box text)
    // dockSeen: the design formula as of the last Play <-> Design hop
@@ -2121,7 +2129,7 @@ if(window.__lag){ const L=window.__lag;
 await __bs('Loading fonts',.55);
 await ensureFont(state.font);
 if(state.inclusion!=='none'&&!MODELS[state.inclusion]) state.inclusion='none';
-{ const q=new URLSearchParams(location.search); if(q.get('notation')&&!parseNotation(q.get('notation')).error) state.notation=q.get('notation'); if(q.get('orbit')){ const [a,b]=q.get('orbit').split(',').map(Number); orbit.az=a||0; orbit.el=b||0; } if(SHAPES[q.get('shape')]) state.shape=canonShape(q.get('shape')); if(q.get('radius')) state.radius=+q.get('radius'); if(q.get('clarity')) state.clarity=+q.get('clarity'); if(MODELS[q.get('incl')]) state.inclusion=q.get('incl'); if(STONES[q.get("stone")]) state.stone=q.get("stone"); if(q.get("polish")) state.polish=+q.get("polish"); if(q.get('panel')) state.panel=+q.get('panel'); if(q.get('patina')) state.patina=+q.get('patina'); if(q.get('raised')) state.numRaised=true; if(q.get('nopaint')) state.numPaint=false; if(['scroll','beads','deco'].includes(q.get('fili'))) state.filigree=q.get('fili'); if(q.get('d4style')) state.d4Style=q.get('d4style')==='center'?'center':'tips'; if(q.get('d6style')) state.d6Style=q.get('d6style')==='pips'?'pips':'numbers';
+{ const q=new URLSearchParams(location.search); if(q.get('notation')&&!parseNotation(q.get('notation')).error) state.notation=q.get('notation'); if(q.get('orbit')){ const [a,b]=q.get('orbit').split(',').map(Number); orbit.az=a||0; orbit.el=b||0; } if(SHAPES[canonShape(q.get('shape')||'')]) state.shape=canonShape(q.get('shape')); if(q.get('radius')) state.radius=+q.get('radius'); if(q.get('clarity')) state.clarity=+q.get('clarity'); if(MODELS[q.get('incl')]) state.inclusion=q.get('incl'); if(STONES[q.get("stone")]) state.stone=q.get("stone"); if(q.get("polish")) state.polish=+q.get("polish"); if(q.get('panel')) state.panel=+q.get('panel'); if(q.get('patina')) state.patina=+q.get('patina'); if(q.get('raised')) state.numRaised=true; if(q.get('nopaint')) state.numPaint=false; if(['scroll','beads','deco'].includes(q.get('fili'))) state.filigree=q.get('fili'); if(q.get('d4style')) state.d4Style=q.get('d4style')==='center'?'center':'tips'; if(q.get('d6style')) state.d6Style=q.get('d6style')==='pips'?'pips':'numbers';
   if(SUBSTRATES[q.get('sub')]){ setSubstrate(q.get('sub')); repaint(); } if(q.get('fresh')){ if(SUBSTRATES[q.get('sub')]) state.randsub=false; randomize(true); } }
 if(!localStorage.getItem(STORE)&&!new URLSearchParams(location.search).get('sub')) randomize(true);
 await __bs('Building the dice',.68);
@@ -2629,7 +2637,7 @@ document.addEventListener('pd-open-games',()=>{ if(game){ game.setup=true; } if(
 { const want=new URLSearchParams(location.search).get('game')||window.__PD_AUTOGAME; if(want&&keptGames().some(g=>g.id===want)){ gprefs.gameId=want; document.dispatchEvent(new CustomEvent('pd-open-games')); } }   // ?game=story opens the Games setup on that game (the shared artifact sets __PD_AUTOGAME)
 window.__pd={poseDown(i,fi){ const d=dice[i], b=bodies[i], q=new THREE.Quaternion().setFromUnitVectors(d.faces[fi].n.clone().normalize(),new THREE.Vector3(0,-1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); b.position.x=0; b.position.z=0; },   // test/screenshot hook: rest die i on face fi (outward normal down)
   resetUiState, setGravity, gravityY, get worldGravityY(){ return world?world.gravity.y:null; }, gravFromPos, gravToPos, GRAV:{LO:GRAV_LO,HI:GRAV_HI,DEF:GRAV_DEF,REAL:GRAV_REAL,OLD:GRAV_OLD,U_PER_M:GRAV_U_PER_M},get faceFixes(){return faceFixes;}, faceCheck, nudgeDie(i){ const d=dice[i], b=bodies[i], cur=readResult()[i].label; const f=d.faces.find((f,k)=>d.labs[k]!==cur); const q=new THREE.Quaternion().setFromUnitVectors(f.n.clone().normalize(),new THREE.Vector3(0,d.faces.length===4?-1:1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); },   // test hook: turn a settled die onto another face
-  engineVersion:ENGINE_VERSION, corruptFace(i,v){ recFaces[i]=v; }, get recFaces(){return recFaces;},get gprefs(){return gprefs;},renderGame,ROLL_DROP,flickVel,startRoll,COIN_FLIP,coinFlipSpin,isCoin,flickLiftK,flickDepthFrac,flickLaunchVy,flickSpinScale,get rollHalf(){return rollHalf;},RING_COLORS,state,dockRoll,uScale:U.uScale,holdTop,get topBlend(){return topBlend;},get camera(){return camera;},key,BASE_KEY,SHAPES,SUBSTRATES,STONES,FONTS,views,orbit,canvas:cv,rig,fx,triggerFx,updateFx,rerollLeans,TABLE_Y,
+  engineVersion:ENGINE_VERSION, SHAPES, variantList, canonShape, registerRound, corruptFace(i,v){ recFaces[i]=v; }, get recFaces(){return recFaces;},get gprefs(){return gprefs;},renderGame,ROLL_DROP,flickVel,startRoll,COIN_FLIP,coinFlipSpin,isCoin,flickLiftK,flickDepthFrac,flickLaunchVy,flickSpinScale,get rollHalf(){return rollHalf;},RING_COLORS,state,dockRoll,uScale:U.uScale,holdTop,get topBlend(){return topBlend;},get camera(){return camera;},key,BASE_KEY,SHAPES,SUBSTRATES,STONES,FONTS,views,orbit,canvas:cv,rig,fx,triggerFx,updateFx,rerollLeans,TABLE_Y,
   keepSum,applyReroll,fmtNotation,initOps,lookupTable,logText,designToJSON,loadDesign,parseBag,importBag,bagToJSON,bagFileJSON,bagOps,setOps,renderLog,botStep,botPump,gviewer,dieChip,renderDesignPicture,PIC_Q,picGear,picDie,bagActivate:activate,isModified,get bag(){return bag;},save,updateThumbs,get thumbs(){return thumbs;},get thumbBusy(){return thumbBusy;},get camBlend(){return camBlend;}, set camBlend(v){ camBlend=v; topBlend=0; table.visible=v>.01; table.material.opacity=v; },thumbKey,randomize,buildDice,applyLook,startRoll,exitRoll,undo,redo,snapshot,checkpoint,parseNotation,exportImage,setSubstrate,setStone,ensurePalette,setFull,setShake,
   get dice(){return dice;}, get leans(){return [...leanDice];}, get voidLog(){return voidLog;}, get restLog(){return restLog;}, faceMargin:(i,k)=>faceMargin(dice[i],k), stab:i=>bodyStab(i), unstable:i=>unstable(i), get rrPending(){return rrPend?[...rrPend.idx]:null;}, get rrManual(){return !!(rrPend&&rrPend.manual);}, get rrRingCount(){return rrRings.length;}, get rrOrig(){return [...rrOrig];}, rerollNow:()=>fireReroll(), cockDie(i){ const b=bodies[i]; b.type=2; b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); b.position.y=TABLE_Y+3; leanDice=bodies.map((_,j)=>!!leanDice[j]||j===i); showLeans(); },   /* test hook: a die held in the air counts as leaning, so the lean chip and ring can be driven without waiting for a lucky roll */ rerollLeansNow:()=>rerollLeans(), settleRoll(maxSteps=1500){ simSteps(maxSteps); for(let g=0;rrPend&&!rrPend.manual&&g<4;g++){ fireReroll(); simSteps(maxSteps); } }, finishRoll, drift(n){ for(let i=0;i<n;i++){ tuneSolver(); world.step(1/60); if(settled&&leanRings.length) refreshLeans(); } },   // what the live loop does after a roll has settled
   get held(){return [...held];}, reskinDie, dieMenu, dieScreen, crapsCallout, get heldPose(){return heldPose;}, get faces(){ return readResult().map(p=>p.label); }, get restoring(){return !!restoring;}, get restoreTries(){return restoreTries;}, GAMES, get game(){return game;}, startGame, endGame, gameScore, openGames(){ document.dispatchEvent(new CustomEvent('pd-open-games')); }, markLean(i){ leanDice[i]=true; showLeans(); updateHoldUI(); }, RING_COLORS, get holdRingsVisible(){return holdRings.filter(m=>m.visible).length;}, get leanRingCount(){return leanRings.length;}, bodyScreen(i){ const b=bodies[i].position, v=new THREE.Vector3(b.x,b.y,b.z).project(camera), r=cv.getBoundingClientRect(); return {x:r.left+(v.x+1)/2*r.width, y:r.top+(1-v.y)/2*r.height}; }, toggleHold, clearHolds, pickDie, get holdRings(){return holdRings.length;},

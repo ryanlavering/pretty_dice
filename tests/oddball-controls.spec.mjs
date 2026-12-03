@@ -187,3 +187,29 @@ test('@quick built artifact boots through file:// without errors and More dice o
   let out = ''; try { out = execFileSync('node', ['tools/oddball/bundle-boot.mjs'], { cwd: process.cwd(), encoding: 'utf8', stdio: 'pipe', timeout: 170_000 }); } catch (e) { throw new Error(String(e.stderr || e.stdout || e.message)); }
   expect(out).toContain('bundle boot ok');
 });
+
+// Roundness grammar (owner pass 5a): ~round=NN on the shapes without a variant name, ~name=NN on the named ones; canonical form printed back, range errors name the valid range, no-range shapes are errors
+test('@quick grammar: roundness ~round=NN and ~name=NN', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(pd => {
+    const f = s => { const p = pd.parseNotation(s, true); return p.error ? 'ERR ' + p.error : pd.fmtNotation(p.terms, p.mod, p.group); };
+    const o = {}; for (const s of ['d48~round=90', ' 2 D48 ~ ROUND = 90', 'd48~round=100', 'd48~round=84', 'd48~round=101', 'd48~round=abc', 'd48~round', 'd120~round=89', 'd120~round=88', 'd60~round=88', 'd60~pent=95', 'd60~pent=90', 'd24~triakis=74', 'd24~triakis=73', 'd24~triakis=100',
+      'd60~triakis=0', 'd60~pentakis=50', 'd12~triakis=90', 'd24~hexakis=90', 'd24~tetrakis=50', 'd24~round=50', 'd20~round=50', 'd7~round=50', 'd7~long=50', 'd48~round=90kh1', '3d48kh2~round=90', 'd48~round=90@bone', 'd24~pent=80+d6']) o[s] = f(s);
+    return o;
+  });
+  expect(r['d48~round=90']).toBe('1d48~round=90'); expect(r[' 2 D48 ~ ROUND = 90']).toMatch(/^ERR|^2d48~round=90$/); expect(r['d48~round=100']).toBe('1d48');
+  expect(r['d48~round=84']).toMatch(/^ERR.*d48 roundness runs from 85 to 100/); expect(r['d48~round=101']).toMatch(/^ERR.*85 to 100/); expect(r['d48~round=abc']).toMatch(/^ERR.*needs a number/); expect(r['d48~round']).toMatch(/^ERR.*needs a number/);
+  expect(r['d120~round=89']).toBe('1d120~round=89'); expect(r['d120~round=88']).toMatch(/^ERR.*89 to 100/); expect(r['d60~round=88']).toBe('1d60~round=88');
+  expect(r['d60~pent=95']).toBe('1d60~pent=95'); expect(r['d60~pent=90']).toMatch(/^ERR.*91 to 100/); expect(r['d24~triakis=74']).toBe('1d24~triakis=74'); expect(r['d24~triakis=73']).toMatch(/^ERR.*74 to 100/); expect(r['d24~triakis=100']).toBe('1d24~triakis');
+  expect(r['d60~triakis=0']).toBe('1d60~triakis=0'); expect(r['d60~pentakis=50']).toBe('1d60~pentakis=50');
+  for (const s of ['d12~triakis=90', 'd24~hexakis=90', 'd24~tetrakis=50']) expect(r[s], s).toMatch(/^ERR.*no roundness range/);
+  for (const s of ['d24~round=50', 'd20~round=50', 'd7~round=50', 'd7~long=50']) expect(r[s], s).toMatch(/^ERR.*no roundness/);
+  expect(r['d48~round=90kh1']).toMatch(/^ERR|d48/); expect(r['d24~pent=80+d6']).toBe('1d24~pent=80+1d6');
+});
+
+test('@quick roundness: shapes register on demand, keep N faces, are listed nowhere, and persist in a design id', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(pd => { const p = pd.parseNotation('d48~round=90', true); const id = 'd48~round=90'; const S = pd.SHAPES;
+    return { has: !!S[id], n: S[id].verts().length, sides: S[id].sides, list: pd.variantList(S, 48).map(v => v.id), canon: pd.canonShape('d60~pent=95'), reg: !!S['d60~pent=95'], bad: pd.canonShape('d60~pent=50') && !!S['d60~pent=50'], err: p.error || null }; });
+  expect(r.err).toBeNull(); expect(r.has).toBe(true); expect(r.sides).toBe(48); expect(r.list).toEqual(['d48']); expect(r.reg).toBe(true); expect(r.bad).toBe(false);
+});

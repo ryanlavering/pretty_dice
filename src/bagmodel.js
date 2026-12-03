@@ -1,5 +1,5 @@
 // Dice bag file model (4.1 factoring step S8): names and ids, the empty bag, parseBag (any bag or single-design file -> a bag; pure, touches no app state), and the canonical design form used to compare and key designs. See docs/design/dice-bag-design.md.
-import { SHAPES } from './polyhedra.js';
+import { SHAPES, registerRound } from './polyhedra.js';
 import { SUBSTRATES } from './substrates.js';
 
 export const LOG_MAX=200;   // roll log entries kept in the bag
@@ -9,7 +9,7 @@ export function uniqueName(others,name){ name=String(name||'').trim().slice(0,80
   const m=name.match(/^(.*?)(?: (\d+))?$/), base=m[1]||name; let n=m[2]?+m[2]+1:2, c; do{ c=`${base.slice(0,76)} ${n++}`; }while(used.has(c.toLowerCase())); return c; }
 export function uniqueId(base,taken){ let id=base, n=2; while(taken.has(id)) id=`${base}-${n++}`; return id; }
 export function emptyBag(name='My bag'){ return {format:'pretty-dice-bag', version:1, name, designs:[], sets:[], characters:[], jail:[], pending:{}, draft:null, active:{design:null,set:null,draft:false}, log:[]}; }
-export const designOK=d=>d&&d.format==='pretty-dice'&&d.version===1&&SHAPES[d.shape]&&SUBSTRATES[d.substrate];
+export const designOK=d=>d&&d.format==='pretty-dice'&&d.version===1&&(SHAPES[d.shape]||(registerRound(d.shape)&&SHAPES[d.shape]))&&SUBSTRATES[d.substrate];
 /* Parse any bag or single-design file into a bag. Pure: touches no app state. Returns {bag, dropped:[reasons]}. */
 export function parseBag(obj){
   if(!obj||typeof obj!=='object') throw new Error('Not a pretty-dice file');

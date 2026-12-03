@@ -297,6 +297,15 @@ function mappedCarrier(id,N,c){ const M=c.sides, mult=Math.floor(M/N), used=N*mu
 /** The "faceted and pushed-out" solids whose seed is a free parameter (docs/design/oddball-dice-design.md, "Owner pass 2"): the id, its spiky (pre-pass-2) seed and its spherical default seed. */
 export const ROUND_SHAPES=['d24~hexakis','d24~triakis','d24~tetrakis','d24~pent','d12~triakis','d48','d60','d60~triakis','d60~pentakis','d60~pent','d120'];
 export const SPIKY_SEEDS={'d24~hexakis':[1,.5,.2],'d24~triakis':[1,1,Math.SQRT2-1],'d24~tetrakis':[0,1,2],'d24~pent':[1,1/1.8393,1.8393],'d12~triakis':[1,1,3],'d48':[1,1+Math.SQRT2,1+2*Math.SQRT2],'d60':[1,1,PHI**3],'d60~triakis':[0,2+PHI,1/PHI],'d60~pentakis':[0,1,3*PHI],'d60~pent':[.2,.55,1],'d120':[0.2767,-0.0934,0.7192]};
+/** Roundness slider (owner pass 5a): lowest allowed slider value per shape (tools/oddball/round-bounds.mjs; 100 = the spherical default). ROUND_NONE: the default already sits on the rolling-angle threshold, so no slider. */
+export const ROUND_MIN={'d120':89,'d60':88,'d48':85,'d60~pent':91,'d24~triakis':74,'d24~pent':74,'d60~triakis':0,'d60~pentakis':0};
+export const ROUND_NONE=['d12~triakis','d24~hexakis','d24~tetrakis'];
+export const hasRound=id=>Object.prototype.hasOwnProperty.call(ROUND_MIN,id);
+/** Seed at roundness pct (0..100) of a ROUND_SHAPES die: normalize((1-u) spiky + u default), u = pct/100. */
+export function roundSeed(def,id,pct){ const nrm=v=>{ const l=Math.hypot(...v); return v.map(x=>x/l); }, d=nrm(def), sp=nrm(SPIKY_SEEDS[id]), u=pct/100; return nrm(d.map((x,i)=>u*x+(1-u)*sp[i])); }
+/** Split a roundness id: 'd48~round=40' -> {base:'d48', pct:40}, 'd24~triakis=40' -> {base:'d24~triakis', pct:40}; null for anything else. */
+export function parseRoundId(id){ const m=/^(d\d+)~(round|[a-z0-9]+)=(\d+)$/.exec(id); if(!m) return null; const base=m[2]==='round'?m[1]:m[1]+'~'+m[2]; return {base,pct:+m[3]}; }
+export const roundId=(base,pct)=>pct>=100?base:base.includes('~')?base+'='+pct:base+'~round='+pct;
 export function makeOddballs(hull, trapezohedron, dipyramid){
   const keep=f=>{ let c; return ()=>(c||(c=f())).map(v=>v.clone()); };   // main scales vertices in place: hand out copies
   const faceCount=f=>{ let c; return ()=>c??(c=f()); };
@@ -365,6 +374,7 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
   // Default for N 26..120 that used a mapped carrier (the carrier becomes dN~mapped); a ~tuned variant of the odd spheres 9..25.
   for(const N of tunedSides()) if(N<TUNED_DEFAULT_FROM||!list.some(o=>o.id==='d'+N&&o.family==='tuned')) list.push(tunedDie(N,true));
   list.push(variant('d7~gum',{label:'d7 gum (three-fold)',family:'tuned',read:'down',layout:'edges',tuned:true,gum:true,unequal:true,nfaces:7,verts:keep(()=>tunedVerts(7,'gum7')),labels:range(1,7),edgeNumbers:antipodeItems}));
+  list.roundSolid=(newId,baseId,seed)=>{ const b=list.find(o=>o.id===baseId), o=solid(newId,b.label+' (rounded)',b.family,b.pgroup,seed); o.round=true; o.labels=range(1,o.sides); return o; };   // a ROUND_SHAPES die at another seed (registerRound in polyhedra.js)
   list.forEach(o=>{ const dsc=Object.getOwnPropertyDescriptor(o,'labels'); if(!dsc||(!dsc.get&&!dsc.value)) o.labels=range(1,o.sides); });
   return list;
 }
@@ -396,11 +406,12 @@ export const tunedSides=()=>Object.keys(TUNED).map(Number);
 /** Pass 3 item 1: every `~name` is the true polyhedron name (or the die's own kind: long, longface, prism, tuned, mapped, a carrier dM, square). No legacy aliases: the only old id kept is `rd12` (SHAPE_ALIASES in polyhedra.js, saved settings). `~sphere` is the real name of the default of the odd N 3..25 (a sphere die), so it resolves to that default and to nothing else. */
 export const VARIANT_ALIASES={};
 export const N_MIN=2, N_MAX=120;
+const ROUND_LIST=()=>Object.keys(ROUND_MIN).join(', ');
 /** The variants a die of N sides has: [{variant, id, mapped, label}] (default first, as variant ''). shapes = the SHAPES registry. */
 export function variantList(shapes,N){
   const base=shapes['d'+N]; if(!base) return [];
   return [{variant:'',id:'d'+N,mapped:base.family==='mapped',label:base.label,tuned:base.family==='tuned'},
-    ...Object.values(shapes).filter(s=>s.variantOf==='d'+N).map(s=>({variant:s.variant,id:s.id,mapped:s.family==='mapped',tuned:s.family==='tuned',label:s.label}))];
+    ...Object.values(shapes).filter(s=>s.variantOf==='d'+N&&!s.round).map(s=>({variant:s.variant,id:s.id,mapped:s.family==='mapped',tuned:s.family==='tuned',label:s.label}))];
 }
 export const supportedSides=shapes=>[...new Set([...Object.keys(shapes).filter(k=>/^d\d+$/.test(k)).map(k=>+k.slice(1)),...Object.values(shapes).filter(s=>s.sides).map(s=>s.sides)])].filter(n=>n!==100).sort((a,b)=>a-b);
 export const mappedTag=(shapes,id)=>shapes[id]&&shapes[id].family==='mapped'?' (mapped)':'';
@@ -411,6 +422,13 @@ export function resolveVariant(shapes,N,raw){
   const name=String(raw).trim().toLowerCase(), vs=variantList(shapes,N);
   if(!vs.length){ const sup=supportedSides(shapes), lo=[...sup].reverse().find(n=>n<N), hi=sup.find(n=>n>N), near=[lo,hi].filter(Boolean).map(n=>'d'+n).join(' or ');
     return {error:N<N_MIN||N>N_MAX?`d${N} is out of range (N is ${N_MIN} to ${N_MAX})`:`d${N} is not available${near?' (nearest: '+near+')':''}`}; }
+  { const rm=/^([a-z0-9]+)=(.*)$/.exec(name), bare=name==='round';   // ~round=NN / ~name=NN: the roundness of a die with a free seed
+    if(rm||bare){ const rname=rm?rm[1]:'round', base=rname==='round'?'d'+N:'d'+N+'~'+rname, shown='d'+N+'~'+name;
+      if(!hasRound(base)&&!ROUND_NONE.includes(base)&&!(rname==='round'&&ROUND_NONE.includes(base))) return {error:rname==='round'?`d${N} has no roundness (only ${ROUND_LIST()} do)`:`d${N}~${rname} has no roundness (only ${ROUND_LIST()} do)`};
+      if(ROUND_NONE.includes(base)) return {error:`d${N}~${rname} has no roundness range: it is already as pointy as a die that rolls well allows`};
+      if(!rm||!/^\d+$/.test(rm[2])) return {error:`${shown} needs a number: ${rname==='round'?'d'+N+'~round':'d'+N+'~'+rname}=${ROUND_MIN[base]} to 100`};
+      const pct=+rm[2], lo=ROUND_MIN[base]; if(pct>100||pct<lo) return {error:`${shown} is out of range: ${base} roundness runs from ${lo} to 100`};
+      return pct===100?{variant:base.includes('~')?base.split('~')[1]:null}:{variant:base.includes('~')?base.split('~')[1]+'='+pct:'round='+pct,round:true}; } }
   const key=Object.prototype.hasOwnProperty.call(VARIANT_ALIASES,name)?VARIANT_ALIASES[name]:name;
   if(key==='') return {variant:null};
   if(key==='sphere'&&shapes['d'+N].curved) return {variant:null};   // d7~sphere is the default sphere die; the canonical form drops it
