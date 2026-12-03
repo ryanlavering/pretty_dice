@@ -97,23 +97,62 @@ export function antipode(faces,i){
 export const ITEM_AT=.49, ITEM_STAGGER=.4;   // mirror EDGE_AT / EDGE_STAGGER in atlas.js
 export function itemXY(o){ if(o.x!==undefined) return [o.x,o.y]; const th=o.ang*Math.PI/180, c=o.r===0; return [c?0:ITEM_AT*Math.cos(th), c?0:ITEM_AT*Math.sin(th)+ITEM_STAGGER*(Math.cos(th)>0?1:-1)]; }
 export function itemPoint(f,o){ const fr=faceFrame(f), [x,y]=itemXY(o); return fr.C.clone().addScaledVector(fr.right,x*fr.r).addScaledVector(fr.up,y*fr.r); }
+/* Clip-safe numerals. A numeral is modelled as an oriented box in face-inradius units: cap height `size`, width GLYPH_W per digit, height GLYPH_H caps (digits with a descender), plus the glyph stroke. All constants are measured in Cinzel/Inter/Georgia heavy digits
+ *  (atlas.js shrinks the real text if a font is wider than the box), so the box covers the drawn glyph. */
+export const GLYPH_W=.9, GLYPH_H=1.1, GLYPH_STROKE=.05, NUM_CAP=1.1, NUM_MIN=.12, NUM_MARGIN=.1, NUM_GAP=.05;
+export const CELL_HALF=1.55;
+export const numBox=(txt,size)=>({hw:(String(txt).length*GLYPH_W/2+GLYPH_STROKE)*size, hh:(GLYPH_H/2+GLYPH_STROKE)*size});
+const clipHalf=(poly,ox,oy,c)=>{ const out=[]; for(let i=0;i<poly.length;i++){ const a=poly[i], b=poly[(i+1)%poly.length], da=a[0]*ox+a[1]*oy-c, db=b[0]*ox+b[1]*oy-c;
+  if(da<=1e-12) out.push(a); if((da<=1e-12)!==(db<=1e-12)){ const t=da/(da-db); out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]); } } return out; };
+const nearestIn=(poly,hp,x,y)=>{ if(hp.every(([ox,oy,c])=>x*ox+y*oy<=c+1e-9)) return [x,y]; let best=null,bd=1e18;
+  for(let i=0;i<poly.length;i++){ const a=poly[i], b=poly[(i+1)%poly.length], dx=b[0]-a[0], dy=b[1]-a[1], l2=dx*dx+dy*dy, t=l2>1e-18?Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/l2)):0, px=a[0]+dx*t, py=a[1]+dy*t, d=(px-x)**2+(py-y)**2; if(d<bd){ bd=d; best=[px,py]; } } return best; };
+/** Do two numeral boxes {x,y,hw,hh,ang} overlap (separating-axis test, NUM_GAP apart)? */
+export function boxesOverlap(A,B){
+  const ax=(t)=>[[Math.sin(t*Math.PI/180),-Math.cos(t*Math.PI/180)],[Math.cos(t*Math.PI/180),Math.sin(t*Math.PI/180)]];
+  const AA=ax(A.ang), BB=ax(B.ang), ext=(Bx,axis)=>Bx.hw*Math.abs(axis[0]*ax(Bx.ang)[0][0]+axis[1]*ax(Bx.ang)[0][1])+Bx.hh*Math.abs(axis[0]*ax(Bx.ang)[1][0]+axis[1]*ax(Bx.ang)[1][1]);
+  for(const axis of [...AA,...BB]){ const d=Math.abs((B.x-A.x)*axis[0]+(B.y-A.y)*axis[1]); if(d>ext(A,axis)+ext(B,axis)+NUM_GAP) return false; }
+  return true;
+}
+/** Corners of a numeral box {x,y,hw,hh,ang} (face inradius units, right/up). */
+export function boxCorners(b){ const t=b.ang*Math.PI/180, a=[Math.sin(t),-Math.cos(t)], u=[Math.cos(t),Math.sin(t)]; return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([p,q])=>[b.x+p*b.hw*a[0]+q*b.hh*u[0],b.y+p*b.hw*a[1]+q*b.hh*u[1]]); }
+/** Try to place `items` (each {txt,ang,exact}) on one face at cap height `size`: every box inside the face polygon with NUM_MARGIN, boxes apart. Returns the positions or null. edges = [ox,oy,dist] in inradius units. */
+function fitFace(edges,items,size){
+  const big=3, regs=[], lim=[[1,0,CELL_HALF],[-1,0,CELL_HALF],[0,1,CELL_HALF],[0,-1,CELL_HALF]];   // lim: the atlas cell holds +-CELL_HALF inradii around the face centre
+  for(const it of items){ const {hw,hh}=numBox(it.txt,size), t=it.ang*Math.PI/180, a=[Math.sin(t),-Math.cos(t)], u=[Math.cos(t),Math.sin(t)];
+    let poly=[[-big,-big],[big,-big],[big,big],[-big,big]]; const hp=[];
+    for(const [ox,oy,dist] of [...edges,...lim]){ const c=dist-NUM_MARGIN-(hw*Math.abs(ox*a[0]+oy*a[1])+hh*Math.abs(ox*u[0]+oy*u[1])); hp.push([ox,oy,c]); poly=clipHalf(poly,ox,oy,c); if(!poly.length) return null; }
+    regs.push({poly,hp,hw,hh}); }
+  const pos=items.map(it=>[it.exact[0],it.exact[1]]);
+  for(let pass=0;pass<40;pass++){ let moved=false;
+    items.forEach((it,k)=>{ const p=nearestIn(regs[k].poly,regs[k].hp,pos[k][0],pos[k][1]); pos[k]=p; });
+    for(let a=0;a<items.length;a++) for(let b=a+1;b<items.length;b++){ const A={x:pos[a][0],y:pos[a][1],hw:regs[a].hw,hh:regs[a].hh,ang:items[a].ang}, B={x:pos[b][0],y:pos[b][1],hw:regs[b].hw,hh:regs[b].hh,ang:items[b].ang};
+      if(boxesOverlap(A,B)){ moved=true; const dx=B.x-A.x, dy=B.y-A.y, dd=Math.hypot(dx,dy), ux=dd>1e-6?dx/dd:1, uy=dd>1e-6?dy/dd:0, k=.12+.5*(Math.hypot(A.hw,A.hh)+Math.hypot(B.hw,B.hh))*.2; pos[a][0]-=ux*k/2; pos[a][1]-=uy*k/2; pos[b][0]+=ux*k/2; pos[b][1]+=uy*k/2; } }
+    if(!moved){ items.forEach((it,k)=>{ pos[k]=nearestIn(regs[k].poly,regs[k].hp,pos[k][0],pos[k][1]); }); break; } }
+  const ok=items.every((it,k)=>regs[k].hp.every(([ox,oy,c])=>pos[k][0]*ox+pos[k][1]*oy<=c+1e-6))&&items.every((A,a)=>items.every((B,b)=>b<=a||!boxesOverlap({x:pos[a][0],y:pos[a][1],hw:regs[a].hw,hh:regs[a].hh,ang:A.ang},{x:pos[b][0],y:pos[b][1],hw:regs[b].hw,hh:regs[b].hh,ang:B.ang})));
+  return ok?pos:null;
+}
 /** Read-down shape without edge layout: result v is printed where the ray from the centre through the far side of the face that gives v leaves the body (face centre of gravity assumed at the origin).
- *  Items {txt,x,y,ang,exact:[x,y]}: x,y in face-inradius units (right, up); ang = direction of the numeral's top (up-slope of the face: -n_i projected on it; flat faces use the frame up).
- *  The numeral is kept NUM_INSET inradii inside the face edges and pushed apart from neighbours on the same face; `exact` is the unclamped antipode. */
-export const NUM_INSET=.5, NUM_SEP=.8;
+ *  Items {txt,x,y,ang,size,exact:[x,y]}: x,y in face-inradius units (right, up); ang = direction of the numeral's top (up-slope of the face: -n_i projected on it; flat faces use the frame up); size = cap height in inradii.
+ *  Clip-safe placement: the antipode is the start; the numeral box (numBox) is moved to the nearest spot where it lies fully inside the face polygon with NUM_MARGIN, and the size is only reduced when no such spot exists (largest size that fits, at most NUM_CAP; one size per die = the median of the per-face maxima, smaller where a face needs it).
+ *  An antipode on an edge or vertex goes to the neighbouring face that has the fewest numerals so far, then the most room; `exact` is the unmoved antipode. */
 export function antipodeItems(faces,labs){
   const out=faces.map(()=>[]), fr=faces.map(faceFrame);
   faces.forEach((f,i)=>{ if(labs[i]==null) return;
-    const {q,hits}=antipode(faces,i), j=hits.reduce((a,b)=>fr[b].r>fr[a].r?b:a), F=fr[j], d=q.clone().sub(F.C), nj=faces[j].n;
-    const u=faces[i].n.clone().negate(); u.addScaledVector(nj,-u.dot(nj));
+    const {q,hits}=antipode(faces,i), score=h=>[out[h].length,-fr[h].r,-(q.x*fr[h].C.y-q.y*fr[h].C.x)];
+    const j=hits.reduce((a,b)=>{ const sa=score(a), sb=score(b); for(let k=0;k<3;k++){ if(Math.abs(sa[k]-sb[k])>1e-6) return sb[k]<sa[k]?b:a; } return a; });
+    const F=fr[j], d=q.clone().sub(F.C), nj=faces[j].n, u=faces[i].n.clone().negate(); u.addScaledVector(nj,-u.dot(nj));
     const ang=u.length()<.25?90:Math.atan2(u.dot(F.up),u.dot(F.right))*180/Math.PI;
-    out[j].push({txt:labs[i],x:d.dot(F.right)/F.r,y:d.dot(F.up)/F.r,ang,src:i,exact:[d.dot(F.right)/F.r,d.dot(F.up)/F.r]}); });
-  faces.forEach((f,j)=>{ const items=out[j]; if(!items.length) return; const F=fr[j], P=f.pts, m=P.length;
-    const edges=P.map((a,k)=>{ const b=P[(k+1)%m], o=new THREE.Vector3().subVectors(b,a).cross(f.n).normalize(); return [o.dot(F.right),o.dot(F.up),-new THREE.Vector3().subVectors(F.C,a).dot(o)/F.r]; });   // outward normal in (right,up) and the edge's distance from the centre
-    const clamp=it=>{ for(const [ox,oy,dist] of edges){ const over=it.x*ox+it.y*oy-(dist-NUM_INSET); if(over>0){ it.x-=over*ox; it.y-=over*oy; } } };
-    for(let pass=0;pass<12;pass++){ items.forEach(clamp);
-      for(let a=0;a<items.length;a++) for(let b=a+1;b<items.length;b++){ const A=items[a], B=items[b], dx=B.x-A.x, dy=B.y-A.y, dd=Math.hypot(dx,dy); if(dd<NUM_SEP){ const ux=dd>1e-6?dx/dd:1, uy=dd>1e-6?dy/dd:0, k=(NUM_SEP-dd)/2; A.x-=ux*k; A.y-=uy*k; B.x+=ux*k; B.y+=uy*k; } } }
-    items.forEach(clamp); });
+    out[j].push({txt:labs[i],x:d.dot(F.right)/F.r,y:d.dot(F.up)/F.r,ang,src:i,size:NUM_CAP,exact:[d.dot(F.right)/F.r,d.dot(F.up)/F.r]}); });
+  const edgesOf=(f,F)=>{ const P=f.pts, m=P.length; return P.map((a,k)=>{ const b=P[(k+1)%m], o=new THREE.Vector3().subVectors(b,a).cross(f.n).normalize(); return [o.dot(F.right),o.dot(F.up),-new THREE.Vector3().subVectors(F.C,a).dot(o)/F.r]; }); };
+  const fmax=[], E=[];
+  faces.forEach((f,j)=>{ const items=out[j]; if(!items.length) return; E[j]=edgesOf(f,fr[j]);
+    let hi=NUM_CAP, ok=fitFace(E[j],items,hi);
+    if(!ok){ let lo=NUM_MIN; if(!fitFace(E[j],items,lo)) hi=lo; else { hi=NUM_CAP; for(let it=0;it<14;it++){ const mid=(lo+hi)/2; if(fitFace(E[j],items,mid)) lo=mid; else hi=mid; } hi=lo; } }
+    fmax[j]=hi; });
+  const sizes=fmax.filter(x=>x!=null).sort((a,b)=>a-b), med=sizes.length?sizes[Math.floor((sizes.length-1)/2)]:NUM_CAP;
+  faces.forEach((f,j)=>{ const items=out[j]; if(!items.length) return; const size=Math.min(fmax[j],med); let pos=fitFace(E[j],items,size);
+    if(!pos){ pos=fitFace(E[j],items,fmax[j]); items.forEach(it=>{ it.size=fmax[j]; }); } else items.forEach(it=>{ it.size=size; });
+    items.forEach((it,k)=>{ if(pos){ it.x=pos[k][0]; it.y=pos[k][1]; } else { it.size=NUM_MIN; } }); });
   return out;
 }
 
@@ -327,7 +366,7 @@ export function tunedVerts(N){
   for(const f of faces){ const p0=f.pts[0]; for(let k=1;k<f.pts.length-1;k++){ const a=f.pts[k], b=f.pts[k+1], vol=Math.abs(p0.dot(new THREE.Vector3().crossVectors(a,b)))/6; com.add(p0.clone().add(a).add(b).multiplyScalar(vol/4)); W+=vol; } }
   com.multiplyScalar(1/W); const out=vs.map(v=>v.sub(com)); let a=N*7919+1; for(let i=out.length-1;i>0;i--){ a=(Math.imul(a,1664525)+1013904223)>>>0; const j=a%(i+1); [out[i],out[j]]=[out[j],out[i]]; } return out;   // vertex order shuffled (see the design doc: the contact solver is order-sensitive)
 }
-/** First N whose default die is the tuned one (a mapped carrier is dN~mapped there). The engine harness measures the tuned dice biased above about N=35 (design doc), so 999 (never) keeps the exact mapped carriers as the default and `dN~tuned` is an experimental opt-in. */
+/** First N whose default die is the tuned one (a mapped carrier is dN~mapped there). 999 = never: the engine harness measures the tuned dice biased (chi2 FAIL for N 37..113, design doc), so the exact mapped carriers stay the default and `dN~tuned` is an experimental opt-in. Lower it (26 was the spike's value) once the engine bias is fixed. */
 export const TUNED_DEFAULT_FROM=999;
 export const tunedMeta=N=>TUNED_META[N]?{maxRel:TUNED_META[N][0]/1000,minInr:TUNED_META[N][1]/1000}:null;
 export const tunedSides=()=>Object.keys(TUNED).map(Number);

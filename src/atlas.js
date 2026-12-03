@@ -7,6 +7,7 @@ export const FONTS={ cinzel:{label:'Cinzel (classic)',css:'Cinzel,Georgia,serif'
   uncial:{label:'Uncial Antiqua (runic)',css:'"Uncial Antiqua",Georgia,serif',load:'400 100px "Uncial Antiqua"'}, inter:{label:'Inter (clean sans)',css:'Inter,Arial,sans-serif',load:'800 100px Inter'},
   georgia:{label:'Georgia (serif)',css:'Georgia,serif',load:null}, mono:{label:'Courier (mono)',css:'"Courier New",monospace',load:null} };
 export const PIPS={1:[[0,0]],2:[[-1,1],[1,-1]],3:[[-1,1],[0,0],[1,-1]],4:[[-1,1],[1,1],[-1,-1],[1,-1]],5:[[-1,1],[1,1],[0,0],[-1,-1],[1,-1]],6:[[-1,1],[1,1],[-1,0],[1,0],[-1,-1],[1,-1]]};
+export const GLYPH_W=.9;   // mirrors GLYPH_W in oddball.js (numeral box width per digit, in cap heights)
 export const EDGE_CAP=.58, EDGE_AT=.49, EDGE_STAGGER=.4;   // long dice (layout 'edges'): numeral cap height and its centre, as fractions of the face inradius (the numeral lies across the half-width, top toward its edge)
 export const LAYOUT_UNIT={tips:80, pips:140, edges:80};                 // atlas px that correspond to one face inradius (geometry scales to match)
 // opts.layout: 'edges' -> opts.edges[i] = [{txt,ang}...] numbers near the long edges of face i, tops pointing at the edge (ang degrees in the face's UV basis, 0 = +u); null labels draw blank; 'tips' -> opts.tips[i] = the 3 corner numbers of triangular face i; 'pips' -> labels are 1..6 drawn as dots
@@ -32,8 +33,9 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
         g.fillStyle=fill; g.filter=blur?`blur(${blur}px)`:'none';
         if(opts.layout==='edges'){ for(const o of (opts.edges&&opts.edges[i])||[]){ const {txt,ang}=o;   // chunky: heavy weight, cap height EDGE_CAP of the face inradius (D px), a stroke on top for weight, centred EDGE_AT of the way to the edge so its outer end stays about 0.22 inradius inside the face edge (room for the stroke and the rounded rim); the two numerals of a face are staggered EDGE_STAGGER inradii along the long axis, one each way; o.r overrides EDGE_AT (0 = centred, no stagger)
           const th=ang*Math.PI/180, centred=o.r===0, Dn=D*(centred?0:EDGE_AT), st=centred?0:D*EDGE_STAGGER*(Math.cos(th)>0?1:-1), t=String(txt); g.save(); if(o.x!==undefined) g.translate(cx+D*o.x,cy-D*o.y); else g.translate(cx+Dn*Math.cos(th),cy-Dn*Math.sin(th)-st); g.rotate(-(th-Math.PI/2));
-          g.font=`${edgeWeight} ${edgePx}px ${F.css}`; g.textAlign='center'; const m=g.measureText(t);
-          g.lineJoin='round'; g.lineWidth=edgePx*.07; g.strokeStyle=fill;
+          let epx=edgePx*(o.size!==undefined?o.size/EDGE_CAP:1); g.font=`${edgeWeight} ${epx}px ${F.css}`; g.textAlign='center'; let m=g.measureText(t);
+          if(o.size!==undefined){ const maxW=t.length*GLYPH_W*o.size*D, w=m.actualBoundingBoxLeft+m.actualBoundingBoxRight; if(w>maxW){ epx*=maxW/w; g.font=`${edgeWeight} ${epx}px ${F.css}`; m=g.measureText(t); } }   // clip-safe numerals (oddball.js numBox): a font wider than the model box is shrunk to it
+          g.lineJoin='round'; g.lineWidth=epx*.07; g.strokeStyle=fill;
           const ox=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2, oy=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
           g.fillText(t,ox,oy); g.strokeText(t,ox,oy); g.restore(); } }
         else if(opts.layout==='pips'){ for(const [px_,py_] of PIPS[lab]||[]){ g.beginPath(); g.arc(cx+px_*70,cy-py_*70,21,0,7); g.fill(); } }
