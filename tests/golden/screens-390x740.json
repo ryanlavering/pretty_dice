@@ -224,6 +224,21 @@
     "cls": "mdcol",
     "shown": false
    },
+   "mdround": {
+    "tag": "div",
+    "cls": "mdround",
+    "shown": false
+   },
+   "mdroundr": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "mdroundv": {
+    "tag": "span",
+    "cls": "mdroundv",
+    "shown": false
+   },
    "mddesc": {
     "tag": "div",
     "cls": "",
@@ -1628,6 +1643,21 @@
    "mdvlist": {
     "tag": "div",
     "cls": "mdcol",
+    "shown": false
+   },
+   "mdround": {
+    "tag": "div",
+    "cls": "mdround",
+    "shown": false
+   },
+   "mdroundr": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "mdroundv": {
+    "tag": "span",
+    "cls": "mdroundv",
     "shown": false
    },
    "mddesc": {
@@ -3143,6 +3173,21 @@
    "mdvlist": {
     "tag": "div",
     "cls": "mdcol",
+    "shown": false
+   },
+   "mdround": {
+    "tag": "div",
+    "cls": "mdround",
+    "shown": false
+   },
+   "mdroundr": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "mdroundv": {
+    "tag": "span",
+    "cls": "mdroundv",
     "shown": false
    },
    "mddesc": {
@@ -4675,6 +4720,21 @@
    "mdvlist": {
     "tag": "div",
     "cls": "mdcol",
+    "shown": false
+   },
+   "mdround": {
+    "tag": "div",
+    "cls": "mdround",
+    "shown": false
+   },
+   "mdroundr": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "mdroundv": {
+    "tag": "span",
+    "cls": "mdroundv",
     "shown": false
    },
    "mddesc": {
