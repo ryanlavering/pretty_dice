@@ -22,16 +22,16 @@ try {
     const labs = await page.evaluate(() => window.__pd.dice[0].labs);
     const list = fl ? fl.split(',').map(t => t[0] === 'v' ? labs.indexOf(+t.slice(1)) : +t) : [0];
     for (const fi of list) {
-      const info = await page.evaluate(async ({ fi, zoom, el, az }) => {
+      const info = await page.evaluate(async ({ fi, zoom, el, az, rr }) => {
         const pd = window.__pd, d = pd.dice[0];
-        pd.simRoll({ rerolls: 0 }); pd.poseDown(0, fi); pd.setView({ az, el, zoom: zoom || 1 }); pd.pause(); pd.renderOnce();
+        pd.simRoll({ rerolls: rr }); pd.poseDown(0, fi); pd.setView({ az, el, zoom: zoom || 1 }); pd.pause(); pd.renderOnce();
         const hide = e => { if (e && e.tagName !== 'CANVAS' && e !== document.body && e !== document.documentElement) e.style.visibility = 'hidden'; };
         hide(document.elementFromPoint(350, 80)); [...document.querySelectorAll('div,span')].filter(e => /UI paused/.test(e.textContent) && !e.children.length).forEach(e => { e.style.visibility = 'hidden'; if (e.parentElement) e.parentElement.style.visibility = 'hidden'; });
         const c = document.getElementById('cap') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'cap' });
         c.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;color:#fff;font:700 22px sans-serif;background:#000a;padding:4px 10px';
         c.textContent = d.name + ' rest face ' + fi + ' | result (pd.faces): ' + pd.faces[0] + ' | expected on top: ' + d.labs[fi];
         return { want: d.labs[fi], got: pd.faces[0] };
-      }, { fi, zoom: +(process.env.ZOOM || 0), el: +(process.env.EL || 1.0), az: +(process.env.AZ || 0.5) });
+      }, { fi, zoom: +(process.env.ZOOM || 0), el: +(process.env.EL || 1.0), az: +(process.env.AZ || 0.5), rr: +(process.env.REROLLS || 0) });
       console.log(id, 'face', fi, JSON.stringify(info), ((Date.now() - t0) / 1000).toFixed(0) + 's');
       await page.screenshot({ path: `${out}/${id.replace('~', '_')}-f${fi}.png`, clip: { x: 0, y: 0, width: 700, height: 470 } });
     }

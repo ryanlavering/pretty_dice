@@ -133,3 +133,34 @@ test('@quick oddball read-down shapes print result v at the antipode of the face
     if (r.antiSolid) expect(r.maxExact, `${id}: the exact numeral anchor is the antipode`).toBeLessThan(1e-6);
   }
 });
+
+// d18 non-lite boot report (2026-12-02): the full render of d18 was said never to finish booting. Not reproducible at this head (about 11 s cold on software GL);
+// these checks guard the usual causes: non-finite or non-planar faces in the registry, NaN normals/UVs/positions in the built mesh, and a hang in the full (non-lite) shader/boot path.
+test('@quick oddball registry: every face is finite, planar (to 1e-9) with a unit normal', async ({ app }) => {
+  await app.open({ query: 'oddball' });
+  const bad = await app.run(async () => {
+    const P = await import('/src/polyhedra.js'), out = [];
+    for (const o of P.ODDBALLS) {
+      const v = o.verts(), R = Math.max(...v.map(x => x.length())); v.forEach(x => x.multiplyScalar(1 / R));
+      for (const [i, f] of P.hull(v).entries()) {
+        const dev = Math.max(...f.pts.map(p => Math.abs(f.n.dot(p) - f.d)));
+        if (!(f.pts.length >= 3) || !f.pts.every(p => isFinite(p.x + p.y + p.z)) || !(Math.abs(f.n.length() - 1) < 1e-9) || !(dev < 1e-9)) out.push(`${o.id} face ${i}: n=${f.n.length()} dev=${dev}`);
+      }
+    }
+    return out;
+  });
+  expect(bad).toEqual([]);
+});
+
+test('oddball d18: built mesh has no NaN positions, normals or UVs, and the full (non-lite) render boots and draws', async ({ app }) => {
+  test.setTimeout(180_000);
+  await app.open({ query: 'oddball&shape=d18', lite: false });
+  const r = await app.run(() => {
+    const pd = window.__pd, g = pd.dice[0].mesh.geometry, bad = n => { const a = g.attributes[n].array; for (let i = 0; i < a.length; i++) if (!isFinite(a[i])) return true; return false; };
+    pd.renderOnce();
+    return { nan: ['position', 'normal', 'uv', 'cellB'].filter(bad), faces: pd.dice[0].faces.length, programs: pd.memory().programs, calls: pd.memory().calls };
+  });
+  expect(r.nan).toEqual([]);
+  expect(r.faces).toBe(18);
+  expect(r.calls).toBeGreaterThan(0);
+});
