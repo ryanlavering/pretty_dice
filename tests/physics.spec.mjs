@@ -24,8 +24,12 @@ function checkRoll(r, { label, maxSimT, maxLeans = 0 }) {
   expect(r.leans, `${label}: leaning dice`).toBeLessThanOrEqual(maxLeans);
   r.dice.forEach((d, i) => {
     const [x, y, z] = d.pos, at = `${label} die ${i} (${d.name})`;
-    expect(Math.abs(x), `${at}: inside tray x`).toBeLessThan(r.rollHalf.x + 0.25);
-    expect(Math.abs(z), `${at}: inside tray z`).toBeLessThan(r.rollHalf.z + 0.25);
+    // with the low apron (engine e5, every tray) a die may rest flat beyond the old tray edge, up to the hard outer boundary: tray half extent + apron; the hard boundary itself is checked with a tiny epsilon (a die centre can never be outside the outer planes)
+    const ap = r.rollWall ? r.rollWall.apron : 0;
+    expect(Math.abs(x), `${at}: inside tray x`).toBeLessThan(r.rollHalf.x + ap + 0.25);
+    expect(Math.abs(z), `${at}: inside tray z`).toBeLessThan(r.rollHalf.z + ap + 0.25);
+    expect(Math.abs(x), `${at}: never beyond the hard outer boundary x`).toBeLessThan(r.rollHalf.x + ap + 0.02);
+    expect(Math.abs(z), `${at}: never beyond the hard outer boundary z`).toBeLessThan(r.rollHalf.z + ap + 0.02);
     expect(y - r.tableY, `${at}: above the mat`).toBeGreaterThan(0.2);
     if (r.leanFlags && !r.leanFlags[i]) {
       expect(y - r.tableY, `${at}: not stacked`).toBeLessThan(1.45);
@@ -195,7 +199,8 @@ test('a result read while dice are balanced is corrected when they come to rest'
     pd.finishRoll();   // read in this pose: provisional, flagged as leaning
     const text = () => document.getElementById('result').firstChild.textContent;
     const out = { leaning: pd.leans.filter(Boolean).length, fx: document.getElementById('result').classList.contains('crit') || document.getElementById('result').classList.contains('fumble') };
-    pd.drift(900);     // they fall and come to rest
+    pd.drift(900); for (let k = 0; k < 20 && !pd.bodies.every(b => b.velocity.length() < .05 && b.angularVelocity.length() < .05); k++) pd.drift(500);     // they fall and come to rest (with the apron walls the d20s may roll on a little longer than 900 ms: wait until every die is at rest: 'settled' is already true after the provisional read)
+    pd.faceCheck('after settle');   // drift() steps the world only; the app loop also runs this check every 8th frame once settled (a die that tipped after the read). With the apron walls the dice end on other faces, and the first read of die b can precede its last tip
     out.shown = text();
     pd.finishRoll(); out.truth = text();   // a fresh reading of where they lie now
     return out;

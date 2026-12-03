@@ -8,7 +8,9 @@ test('@quick engine version is exposed and the wall layout is what the constants
   expect(r.w.apron).toBeGreaterThan(0);   // all-coin tray: the apron is on
   await app.open({ query: 'oddball&shape=custom&notation=1d6', seed: 3 });
   const s = await app.run(pd => pd.simRoll({ rerolls: 0 }).rollWall);
-  expect(s.apron).toBe(0);                // another die: the old walls (coin-only default)
+  expect(s.apron).toBeGreaterThan(0);     // any die: the low apron is on (tray-wide default since e5)
+  await app.open({ query: 'oddball&walls=coin&shape=custom&notation=1d6', seed: 3 });
+  expect(await app.run(pd => pd.simRoll({ rerolls: 0 }).rollWall.apron), '?walls=coin: another die keeps the old walls').toBe(0);
 });
 
 for (const id of ['d2', 'd2~square']) {
