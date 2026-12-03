@@ -1,6 +1,7 @@
 // Oddball dice (docs/design/oddball-dice-design.md): fair polyhedra from point-group orbits, long dice with pointed ends, the coin, and the ODDBALLS registry.
 import * as THREE from 'three';
 import { V, range, signs, PHI as PHI_ } from './util.js';
+import { TUNED, TUNED_META, TUNED_Q } from './oddball-tuned.js';
 
 /* ---------- point groups as closed sets of 3x3 matrices (row-major arrays of 9) ---------- */
 const mul=(a,b)=>{ const o=new Array(9); for(let r=0;r<3;r++)for(let c=0;c<3;c++) o[r*3+c]=a[r*3]*b[c]+a[r*3+1]*b[3+c]+a[r*3+2]*b[6+c]; return o; };
@@ -300,9 +301,29 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
     const c=nativeFor(2*n); if(c){ const m=mappedCarrier('d'+n+'~d'+2*n,n,c); m.generated=true; list.push(m); } }
   for(let N=9;N<=120;N++){ if(N===100||[10,12,14,16,20].includes(N)||list.some(o=>o.id==='d'+N)) continue;
     const c=carrierFor(list,N); if(!c) continue; const m=mappedCarrier('d'+N,N,c); m.generated=true; list.push(m); }
+  // tuned truncated spheres: native dN~tuned for every N in the table (all faces numbered, no void faces, read the face down, numeral at its antipode)
+  for(const N of tunedSides()){ list.push(variant('d'+N+'~tuned',{label:'d'+N+' tuned',family:'tuned',read:'down',layout:'edges',tuned:true,generated:true,verts:keep(()=>tunedVerts(N)),labels:range(1,N),edgeNumbers:antipodeItems})); }
   list.forEach(o=>{ const dsc=Object.getOwnPropertyDescriptor(o,'labels'); if(!dsc||(!dsc.get&&!dsc.value)) o.labels=range(1,o.sides); });
   return list;
 }
+
+/* ---------- tuned truncated spheres: N planes tuned so every face is equally likely to be the resting face (docs/design/oddball-dice-design.md, "Tuned truncated spheres") ---------- */
+/** Dual points q_i = n_i/d_i of the planes of dN~tuned (decoded on first use), or null. */
+export function tunedDual(N){
+  const b64=(globalThis.__TUNED_OVERRIDE&&globalThis.__TUNED_OVERRIDE[N])||TUNED[N]; if(!b64) return null;   // __TUNED_OVERRIDE: tools/oddball/calibrate.mjs tries candidate planes without rebuilding the table
+  const bin=atob(b64), a=new Int16Array(bin.length/2); for(let i=0;i<a.length;i++){ const lo=bin.charCodeAt(2*i), hi=bin.charCodeAt(2*i+1); a[i]=((hi<<8)|lo)<<16>>16; }
+  const out=[]; for(let i=0;i<a.length;i+=3) out.push(V(a[i]/TUNED_Q,a[i+1]/TUNED_Q,a[i+2]/TUNED_Q));
+  return out;
+}
+/** Vertices of the tuned solid {n_i.x <= d_i}: the polar dual of the hull of the dual points (every plane contributes a face). */
+/** The engine takes the body origin as the centre of mass, so the solid is translated until its (homogeneous) centroid is the origin: a near-sphere is very sensitive to a small offset. */
+export function tunedVerts(N){
+  const vs=hullFast(tunedDual(N)).map(f=>f.n.clone().multiplyScalar(1/f.d)), faces=hullFast(vs), com=new THREE.Vector3(); let W=0;
+  for(const f of faces){ const p0=f.pts[0]; for(let k=1;k<f.pts.length-1;k++){ const a=f.pts[k], b=f.pts[k+1], vol=Math.abs(p0.dot(new THREE.Vector3().crossVectors(a,b)))/6; com.add(p0.clone().add(a).add(b).multiplyScalar(vol/4)); W+=vol; } }
+  com.multiplyScalar(1/W); const out=vs.map(v=>v.sub(com)); let a=N*7919+1; for(let i=out.length-1;i>0;i--){ a=(Math.imul(a,1664525)+1013904223)>>>0; const j=a%(i+1); [out[i],out[j]]=[out[j],out[i]]; } return out;   // vertex order shuffled (see the design doc: the contact solver is order-sensitive)
+}
+export const tunedMeta=N=>TUNED_META[N]?{maxRel:TUNED_META[N][0]/1000,minInr:TUNED_META[N][1]/1000}:null;
+export const tunedSides=()=>Object.keys(TUNED).map(Number);
 
 /* ---------- grammar helpers (docs/design/oddball-dice-design.md, "Controls and grammar refinement") ---------- */
 /** Aliases for the text after "~". '' = the default die of that N (the canonical form drops it). */
