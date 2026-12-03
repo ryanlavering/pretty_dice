@@ -407,3 +407,9 @@ test('the wheel scrolls the shelf sideways; a tap does not move it; an off-scree
   await app.run((pd, id) => pd.bagActivate(id), far);
   await expect.poll(() => box.evaluate(e => { const r = e.getBoundingClientRect(), q = e.querySelector('.card.on').getBoundingClientRect(); return q.left > r.left - 1 && q.right < r.right + 1; })).toBe(true);
 });
+
+// regression (pass 6a): picDie referenced an undefined `SH` since the pass 2 sphere-rounding change, so no design picture was ever produced (thumbnails, bag browser, thumbnail lab all timed out)
+test('@quick a design picture renders to a data URL without throwing', async ({ shared: app }) => {
+  const r = await app.run(async pd => { try { const u = await pd.renderDesignPicture(pd.designToJSON()); return { ok: /^data:image\//.test(u || '') }; } catch (e) { return { err: String(e) }; } });
+  expect(r).toEqual({ ok: true });
+});
