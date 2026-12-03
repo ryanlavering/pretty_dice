@@ -196,3 +196,19 @@ test('@quick oddball pass 2: kis-type dice are more spherical than their spiky s
   for (const id of ['d48', 'd60~pent']) expect(res[id].now.sph, `${id} is clearly rounder`).toBeGreaterThan(res[id].old.sph + 0.05);
   expect(res.d120.now.sph).toBeGreaterThan(0.93);
 });
+
+// Owner pass 2 item 3b: the sphere dice (d5 and up) get the same edge rounding as the standard dice; the physics body is unchanged.
+test('oddball pass 2: sphere dice d5 and d7 get the standard edge rounding (more mesh triangles with radius on, same physics hull), d3 stays hard', async ({ app }) => {
+  await app.open({ query: 'oddball&shape=d7' });
+  const res = await app.run(async () => {
+    const pd = window.__pd, out = {};
+    for (const id of ['d3', 'd5', 'd7']) {
+      const row = {};
+      for (const r of [0, 0.04]) { pd.state.shape = id; pd.state.notation = id; pd.state.radius = r; pd.buildDice(); const d = pd.dice[0]; row[r] = { tris: d.geo.attributes.position.count, hull: d.verts.length, faces: d.faces.length }; }
+      out[id] = row;
+    }
+    return out;
+  });
+  for (const id of ['d5', 'd7']) { expect(res[id][0.04].tris, `${id} rounded`).toBeGreaterThan(res[id][0].tris); expect(res[id][0.04].hull).toBe(res[id][0].hull); expect(res[id][0.04].faces).toBe(res[id][0].faces); }
+  expect(res.d3[0.04].tris, 'd3 keeps its hard edges (its hull is too thin for the vertex shrink)').toBe(res.d3[0].tris);
+});

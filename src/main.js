@@ -309,7 +309,7 @@ function buildDiceNow(keepRoll){
       } else if(faces.length===6&&s.labels.length===6&&L.d6Style==='pips'&&!s.glyphs&&SH.layout!=='edges') opts={layout:'pips'};   // not on the read-down d6 trapezohedron: its numbers sit at the antipode, pips would print the face that is down
       else if(SH.layout==='edges'&&!s.glyphs) opts={layout:'edges',edges:SH.edgeNumbers(faces,labs)};   // long dice: numbers near the long edges, read the face that is down
       if(faces.length>60) opts={...opts,shrink:.5};
-      const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize}:opts), geo=buildGeometry(faces,atlas,SH.smooth?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap});
+      const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize}:opts), geo=buildGeometry(faces,atlas,SH.smooth&&SH.sides<5?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap});
       part={faces,labs,atlas,geo};
     }
     nextParts.set(key,part);
@@ -935,7 +935,7 @@ async function picDie(j){
   const L=lookFromDesign(j); await ensureFont(L.font);
   const spec=SHAPES.d20, verts=spec.verts(), R=Math.max(...verts.map(v=>v.length())); verts.forEach(v=>v.multiplyScalar(1/R));
   const faces=hull(verts), labs=assignLabels(faces,spec.labels), atlas=makeAtlas(faces.length,labs,L.font,L.numSoft,false,L.filigree!=='none'?{big:true,numSize:L.numSize}:{}),
-    geo=buildGeometry(faces,atlas,L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft}), uni=makeUniforms(), mat=makeMaterial(atlas,uni);
+    geo=buildGeometry(faces,atlas,SH.smooth&&SH.sides<5?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft}), uni=makeUniforms(), mat=makeMaterial(atlas,uni);
   paintLook(L,uni,[mat]);
   const mesh=new THREE.Mesh(geo,mat);
   if(L.substrate==='epoxy'){ const inc=makeInclusion(L); if(inc){ mesh.add(inc); const inr=Math.min(...faces.map(f=>f.d)); inc.scale.setScalar(inr*L.inclSize); inc.position.set(0,L.inclY*inr,0); inc.rotation.set(0,THREE.MathUtils.degToRad(L.inclTurn),0); } }
