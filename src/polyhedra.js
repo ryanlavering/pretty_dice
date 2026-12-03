@@ -26,9 +26,11 @@ export const SHAPES = {
   d16: {label:'d16', verts:()=>dipyramid(8,0.9), labels:range(1,16)},
   set7:{label:'Standard 7', set:true},
   custom:{label:'Custom', set:true},
-  rd12:{label:'rhombic d12', verts:()=>{const o=signs(1,1,1); for(const s of [2,-2]) o.push(V(s,0,0),V(0,s,0),V(0,0,s)); return o;}, labels:range(1,12)},
-  ...(typeof window!=='undefined'&&(window.__PD_REVIEW||/[?&]oddball/.test(location.search))?ODDBALL_SHAPES:{}),   // oddball dice (docs/design/oddball-dice-design.md): review builds and ?oddball only
+  'd12~rhombic':{id:'d12~rhombic', sides:12, read:'up', label:'d12 rhombic', variantOf:'d12', variant:'rhombic', family:'isohedra', group:'oddball', verts:()=>{const o=signs(1,1,1); for(const s of [2,-2]) o.push(V(s,0,0),V(0,s,0),V(0,0,s)); return o;}, labels:range(1,12)},
+  ...ODDBALL_SHAPES,   // oddball dice (docs/design/oddball-dice-design.md): always registered; reached only through the More dice control or typed notation
 };
+Object.defineProperty(SHAPES,'rd12',{value:SHAPES['d12~rhombic'],enumerable:false});   // old id: saved looks, bags and ?shape=rd12 keep loading
+export const SHAPE_ALIASES={rd12:'d12~rhombic'}, canonShape=id=>SHAPE_ALIASES[id]||id;
 
 export function hull(verts){
   if(verts.length>90) return hullFast(verts);   // oddball truncated spheres: the O(n^4) loop below is for the small standard solids

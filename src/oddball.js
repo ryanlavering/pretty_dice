@@ -289,3 +289,45 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
   list.forEach(o=>{ const dsc=Object.getOwnPropertyDescriptor(o,'labels'); if(!dsc||(!dsc.get&&!dsc.value)) o.labels=range(1,o.sides); });
   return list;
 }
+
+/* ---------- grammar helpers (docs/design/oddball-dice-design.md, "Controls and grammar refinement") ---------- */
+/** Aliases for the text after "~". '' = the default die of that N (the canonical form drops it). */
+export const VARIANT_ALIASES={sphere:'',round:'',plain:'',default:'',standard:'',std:'',bevel:'',beveled:'',bevelled:'',
+  rhomb:'rhombic',rhombus:'rhombic',pentagonal:'pent',pentagon:'pent',scalene:'scalenohedron',scal:'scalenohedron',trap:'trapezohedron',rhombo:'rhombohedron',
+  deltoid:'deltoidal',squared:'square',flat:'square',pointed:'long',stick:'long',prismatic:'prism'};
+export const N_MIN=2, N_MAX=120;
+/** The variants a die of N sides has: [{variant, id, mapped, label}] (default first, as variant ''). shapes = the SHAPES registry. */
+export function variantList(shapes,N){
+  const base=shapes['d'+N]; if(!base) return [];
+  return [{variant:'',id:'d'+N,mapped:base.family==='mapped',label:base.label},
+    ...Object.values(shapes).filter(s=>s.variantOf==='d'+N).map(s=>({variant:s.variant,id:s.id,mapped:s.family==='mapped',label:s.label}))];
+}
+export const supportedSides=shapes=>[...new Set([...Object.keys(shapes).filter(k=>/^d\d+$/.test(k)).map(k=>+k.slice(1)),...Object.values(shapes).filter(s=>s.sides).map(s=>s.sides)])].filter(n=>n!==100).sort((a,b)=>a-b);
+export const mappedTag=(shapes,id)=>shapes[id]&&shapes[id].family==='mapped'?' (mapped)':'';
+/** "d7~long" style canonical text with the mapped tag, for the chip, result line and history. */
+export const canonLabel=(shapes,id)=>id+mappedTag(shapes,id);
+/** Resolve the text after "~" for N sides: {variant: canonical name or null (the default die)} or {error}. */
+export function resolveVariant(shapes,N,raw){
+  const name=String(raw).trim().toLowerCase(), vs=variantList(shapes,N);
+  if(!vs.length){ const sup=supportedSides(shapes), lo=[...sup].reverse().find(n=>n<N), hi=sup.find(n=>n>N), near=[lo,hi].filter(Boolean).map(n=>'d'+n).join(' or ');
+    return {error:N<N_MIN||N>N_MAX?`d${N} is out of range (N is ${N_MIN} to ${N_MAX})`:`d${N} is not available${near?' (nearest: '+near+')':''}`}; }
+  const key=Object.prototype.hasOwnProperty.call(VARIANT_ALIASES,name)?VARIANT_ALIASES[name]:name;
+  if(key==='') return {variant:null};
+  const hit=vs.find(v=>v.variant===key); if(hit) return {variant:hit.variant};
+  const opts=vs.filter(v=>v.variant); const list=['d'+N+' (default)',...opts.map(v=>'d'+N+'~'+v.variant+(v.mapped?' (mapped)':''))].join(', ');
+  return {error:opts.length?`d${N}~${name} is not a variant of d${N}. Valid: ${list}`:`d${N} has no ~variants (only the plain d${N})`};
+}
+/** One-line description of a registry entry: what it is, fair or mapped, how it reads. */
+export function describeShape(shapes,id){
+  const o=shapes[id]; if(!o) return '';
+  const nfaces=o.curved?null:o.labels.length, kind=o.family==='mapped'?`Mapped: a ${o.labels.length}-faced die whose numbers repeat, so every value stays equally likely (a stand-in, not a true d${o.sides}).`
+    :o.family==='long'?`Long die: a prism with pointed ends, fair by symmetry; the numbers sit near the long edges.`
+    :o.curved?`Fair sphere-like die: ${o.sides} numbered sides, the rounded ends are re-rolled.`
+    :o.unequal?`Prism with caps: tuned so every value is equally likely.`
+    :o.sides===2?`Coin: two numbered faces, the rim is re-rolled.`
+    :`Fair ${nfaces||o.sides}-sided solid (every numbered face is congruent).`;
+  const how=o.family==='mapped'||o.read==='up'?'Reads the top face.':'Reads the face on the table; the numeral on top is its antipode.';
+  return `${o.label}. ${kind} ${how}`;
+}
+/** Tiny face-count hint for a list entry. */
+export const faceHint=o=>o.curved?o.sides+'+':(o.id==='d2'||o.id==='d2~square')?'coin':(o.labels.length+'f');
