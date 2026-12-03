@@ -7,12 +7,12 @@ import { spawn } from 'node:child_process';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? +args.splice(i, 2)[1] : d; };
 const minPer = opt('--min', 100), seed0 = opt('--seed', 11), perThrow = opt('--dice', 24), shapes = args.length ? args : ['d2', 'd5', 'd7', 'd24'];
-const base = 'http://127.0.0.1:8125';
+const base = 'http://127.0.0.1:' + (process.env.PD_PORT || '8125');
 const CRIT = {1: 10.83, 2: 13.82, 4: 18.47, 6: 22.46, 17: 40.79, 23: 49.73, 29: 58.30, 119: 174.6};   // chi2_0.999 by degrees of freedom
 const crit = k => CRIT[k] ?? (() => { const z = 3.09, t = 2 / (9 * k); return k * Math.pow(1 - t + z * Math.sqrt(t), 3); })();   // Wilson-Hilferty
 let server = null;
 if (!(await fetch(base + '/index.html').then(r => r.ok, () => false))) {
-  server = spawn(process.execPath, [new URL('../../scripts/serve.mjs', import.meta.url).pathname, '8125'], { stdio: 'ignore' });
+  server = spawn(process.execPath, [new URL('../../scripts/serve.mjs', import.meta.url).pathname, process.env.PD_PORT || '8125'], { stdio: 'ignore' });
   for (let i = 0; i < 50 && !(await fetch(base + '/index.html').then(r => r.ok, () => false)); i++) await new Promise(r => setTimeout(r, 100));
 }
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas'] });

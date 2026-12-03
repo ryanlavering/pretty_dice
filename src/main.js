@@ -6,6 +6,7 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import * as GAMES from 'pd-games';   // pure rules engine (docs/design/games-engine.md); the app rolls the dice, the engine scores them
 import { PHI, mulberry32, pick, range } from './util.js';
+import { SymGSSolver, permuteCollider, rollOrderRng } from './contact-order.js';
 import { SHAPES, assignLabels, hull, canonShape } from './polyhedra.js';
 import { resolveVariant, variantList, supportedSides, describeShape, faceHint, mappedTag } from './oddball.js';
 import { FONTS, makeAtlas } from './atlas.js';
@@ -1582,7 +1583,7 @@ const sleepTimeFor=()=>(state.gravity>GRAV_DEF*1.001||calmNow)?.1:1;   // PD-201
 const voidLog=[];   // test hook (tools/oddball/fairness.mjs): |z| of the face normal of every clean void rest that was thrown again (1 = an end cap of a long or sphere die)
 let calmNow=false; const COCK_FLAT=.985, COCK_LIFT=.1;
 function cockFlatFor(faces,labs){ let mn=Math.PI; const f=faces.filter((_,i)=>labs[i]!=null); for(let i=0;i<f.length;i++)for(let j=i+1;j<f.length;j++){ const a=Math.acos(Math.max(-1,Math.min(1,f[i].n.dot(f[j].n)))); if(a>1e-3&&a<mn) mn=a; } return Math.max(COCK_FLAT,Math.cos(mn/4)); }   // oddball dice: faces closer than ~10 degrees need a stricter cocked test (d60, d120)
-function tuneSolver(){ if(!world) return; const hi=state.gravity>GRAV_DEF*1.001; calmNow=state.gravity>=GRAV_DEF*.999; if(calmNow) for(const b of bodies){ if(b.velocity.lengthSquared()+b.angularVelocity.lengthSquared()>=1){ calmNow=false; break; } } world.solver.iterations=(calmNow&&hi)?20:10;
+function tuneSolver(){ if(!world) return; const hi=state.gravity>GRAV_DEF*1.001; calmNow=state.gravity>=GRAV_DEF*.999; if(calmNow) for(const b of bodies){ if(b.velocity.lengthSquared()+b.angularVelocity.lengthSquared()>=1){ calmNow=false; break; } } world.solver.iterations=(calmNow&&hi)?20:10; world.solver.quiet=calmNow;
   bodies.forEach((b,i)=>{ let t=sleepTimeFor();
     if(calmNow&&!placing&&dice[i]){ const ti=tiltInfo(i), cocked=ti.flat<(dice[i].cockFlat||COCK_FLAT)||ti.lift>COCK_LIFT;
       if(b.free&&b.early&&!cocked){ b.free=false; b.angularDamping=.5; b.linearDamping=.25; }   // the toppled die lies flat now: ordinary damping, it may sleep
@@ -1659,6 +1660,7 @@ function startRoll(launch=false,place=false,vel=null){        // launch: re-roll
   for(const i of [...held]) if(i>=dice.length) held.delete(i); dropHoldRings(); restoring=null; restoreTries=0;
   if(!place) for(const i of held){ if(heldPose[i]||!poses[i]) continue; heldPose[i]={q:poses[i].q.clone(),y:poses[i].p.y,label:faceLabel(i,poses[i].q)}; }   // a die held without a record (engine locks) is recorded as it lies now
   rollHalf={x:halfX,z:halfZ}; world=new CANNON.World({gravity:new CANNON.Vec3(0,gravityY(),0)}); world.allowSleep=true;
+  const CO=new URLSearchParams(location.search).get('co')||'sym,perm', orderRnd=rollOrderRng(SEED,rollOrderNo++,mulberry32); if(CO.includes('sym')) world.solver=new SymGSSolver(CO.includes('shuf')?rollOrderRng(SEED,rollOrderNo+100000,mulberry32):null);   // contact order fix: symmetric Gauss-Seidel + a per-roll permutation of every collider (src/contact-order.js); ?co=0 turns both off, ?co=sym,perm,shuf adds a per-step shuffle of the equation order (measured: no clear fairness gain, more resting tilt, so off)
   world.defaultContactMaterial.friction=.2; world.defaultContactMaterial.restitution=state.bounce;
   diceMat=new CANNON.Material('dice'); matMat=new CANNON.Material('mat');                 // dice-on-dice and dice-on-mat (floor + walls) get separate friction
   world.addContactMaterial(ccDD=new CANNON.ContactMaterial(diceMat,diceMat)); world.addContactMaterial(ccDM=new CANNON.ContactMaterial(diceMat,matMat)); applyContacts();
@@ -1669,7 +1671,7 @@ function startRoll(launch=false,place=false,vel=null){        // launch: re-roll
   const starts=[], dropH=3.5+5*state.rollZoom;   // drop height above the table grows as the camera zooms out
   bodies=dice.map((d,i)=>{
     const b=new CANNON.Body({mass:1, material:diceMat, linearDamping:.04, angularDamping:.1, sleepSpeedLimit:.1, sleepTimeLimit:sleepTimeFor(),
-      shape:new CANNON.ConvexPolyhedron({vertices:d.verts.map(v=>new CANNON.Vec3(v.x,v.y,v.z)), faces:d.faces.map(f=>[...f.idx])})});
+      shape:(()=>{ const vs=d.verts.map(v=>new CANNON.Vec3(v.x,v.y,v.z)), fs=d.faces.map(f=>[...f.idx]); if(!CO.includes('perm')) return new CANNON.ConvexPolyhedron({vertices:vs,faces:fs}); const pc=permuteCollider(vs,fs,orderRnd); return new CANNON.ConvexPolyhedron({vertices:pc.vertices,faces:pc.faces}); })()});
     const {p,q}=poses[i]; d.mesh.position.copy(p); d.mesh.quaternion.copy(q);
     if(held.has(i)&&!place){ b.position.set(p.x,p.y,p.z); b.quaternion.set(q.x,q.y,q.z,q.w); hookHit(b); world.addBody(b); return b; }   // held: starts where it lies and is not thrown; the others may bump it (finishRoll puts it back to its face of record)
     const n=dice.length, R=()=>rng()-.5, rq=randQuat();
@@ -1696,7 +1698,7 @@ function startRoll(launch=false,place=false,vel=null){        // launch: re-roll
     dice.forEach((d,i)=>{ d.mesh.position.copy(bodies[i].position); d.mesh.quaternion.copy(bodies[i].quaternion); });
     const R=$('result'); R.textContent=''; const h=document.createElement('div'); h.className='brk'; h.textContent='Ready: tap Roll or flick the dice'; R.append(h); R.classList.add('on'); }
 }
-var lastLay=null, pendingLay=null;
+var lastLay=null, pendingLay=null, rollOrderNo=0;
 function exitRoll(instant){
   if(game&&!instant) return;   // a game keeps the dice on the mat until it ends
   holdTop(false); clearHolds();
@@ -2594,6 +2596,6 @@ window.__pd={poseDown(i,fi){ const d=dice[i], b=bodies[i], q=new THREE.Quaternio
     dice.forEach((d,i)=>{d.mesh.position.copy(bodies[i].position); d.mesh.quaternion.copy(bodies[i].quaternion);});
     return {settled,simT:rollT,firstLeans,pendingReroll:rrPend?[...rrPend.idx]:[],rerolls:rr,leans:leanDice.filter(Boolean).length,freeTries,rollHalf:{...rollHalf},tableY:TABLE_Y,result:$('result').textContent,main:$('result').firstChild?.textContent??'',
       dice:settled?readResult().map((p,i)=>({name:dice[i].name,label:p.label,flat:p.flat,pos:bodies[i].position.toArray()})):[]}; },
-  reseed(n){ rng=mulberry32(n); },                                                    // restart the app RNG without a reload (shared-page tests)
+  reseed(n){ rng=mulberry32(n); rollOrderNo=0; },                                                    // restart the app RNG without a reload (shared-page tests)
   memory(){ return {...renderer.info.memory, programs:(renderer.info.programs||[]).length, calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}; }, buildDice, makeAtlas, get sfx(){ return sfx; }, audioInit, SB, playImpactNow, makeLimiter, hardnessFor, MAT_HARD, ringFor, RING, GLASS_FM, makeSpatial, rollTick, setSoundBackend, get soundBackend(){ return sfx.bk; }};
 window.__dice=window.__pd;   // old name

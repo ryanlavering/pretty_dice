@@ -435,3 +435,53 @@ The void share is roughly halved but not gone: the rest now happens mostly on th
 
 ### Item 2: Roundness slider (NOT DONE in this pass)
 Not built (budget). What is ready for it: `ROUND_SHAPES` (the 11 shapes with a free seed) and `SPIKY_SEEDS` (the spiky end of each path) in `src/oddball.js`, `tools/oddball/sphericity.mjs` (`search`, `metrics`, `thresholdDeg`) to compute per-shape bounds. Plan: seed(u) = normalize((1-u) spiky + u default), u = Roundness/100, default 100; check along the path that the orbit keeps size N and the closest face pair stays above `thresholdDeg(N)` (bounds = the stretch of the path that satisfies it); carry it as an id such as `d48~roundness=40` (registered on demand, so formula, bag, designs and settings persist it as part of the shape id; `~round` alone stays the default-die alias); More dice panel: one advanced slider shown only for these shapes, rebuild on release, no reset control (4.1). Open: path bounds for the chiral shapes, because a straight path in seed space can cross a mirror plane (orbit size drops); choose the orbit representative nearest the default.
+
+## Engine contact-order fix (2026-12-03, branch `oddball-spike`)
+**Problem.** cannon-es solves contacts with Gauss-Seidel in the order the narrowphase emits them, which follows the collider's vertex and face order, so the same contacts win every time. Seen as the d2 coin at 54.4% (fixed by hand with alternating cap vertices), the tuned spheres N 37..113 failing chi2 against a model that says uniform, and a small gradient on the Platonics. **Tool:** `node tools/oddball/engine-bias.mjs [--mult 120] [--min-throws 4000] [--pages 16] [--co 0|sym|sym,perm|sym,perm,shuf] [ids]` (one die per throw, fixed seeds, lite, N pages in parallel; chi2 with the 0.999 limit, max per-face deviation, first-settle time). `PD_PORT` picks the server port (a copy of HEAD on another port gives same-seed before/after runs). `?co=` is the switch in the app (default `sym,perm`; `0` = the old engine).
+
+**Fix (kept).** `src/contact-order.js`: (1) `SymGSSolver`, a copy of cannon's `GSSolver.solve` (our own subclass, nothing patched in vendor/) whose sweep direction alternates every iteration, and whose start direction flips every step, so no contact is always last; no RNG. (2) `permuteCollider`: a seeded permutation of every collider's vertex order and face order (and each face's start vertex, which keeps the winding), per roll, from a stream of its own (`rollOrderRng(seed, rollNo)`: the app rng is not touched; unseeded apps use Math.random). The hand-made coin vertex alternation in `coin()` is removed (subsumed; `tunedVerts` keeps its fixed shuffle, it is harmless and changes only mesh order). Step 4, a per-step shuffle of the equation order, is built and left OFF (`?co=sym,perm,shuf`, quiet while every die is slow): no clear fairness gain and a visible cost (below).
+
+**Baseline (before), 120..250 samples per face, fixed seeds, `engine-bias.mjs`:**
+| die | samples | chi2 (limit) | chi2/df | max face dev | first-settle simT mean (p10..p90) |
+|---|---|---|---|---|---|
+| d6 | 8000 | 2.3 (20.7) | 0.45 | 2.5% | 2.34 (1.80..2.87) |
+| d20 | 8000 | 32.5 (43.9) | 1.71 | 12.0% | 3.00 (2.27..3.72) |
+| d2 | 8000 | 1.4 (11.2) | 1.40 | 1.3% | 3.00 (1.68..5.55) |
+| d11 sphere | 4000 | 13.1 (29.8) | 1.31 | 10.0% | 3.96 (2.57..6.17) |
+| d29 mapped carrier (d30) | 8000 | 28.3 (57.0) | 1.01 | 13.0% | 3.63 (2.40..4.95) |
+| d37 `~tuned` | 9264 | 90.3 (68.1) | 2.51 FAIL | 21.4% | 3.58 (2.42..4.77) |
+| d97 `~tuned` | 24256 | 208.0 (144.6) | 2.17 FAIL | 24.0% | 3.56 (2.43..4.73) |
+| d97 mapped carrier | 11648 | 88.7 (144.6) | 0.92 | 20.8% | 3.86 (2.35..6.22) |
+| d7 sphere | 4000 | 14.0 (22.7) | 2.33 | 12.5% | 3.68 (2.43..5.80) |
+(d6, d20, d2, d29, d37, d97~tuned at 250 samples per face and a min of 8000 throws; d11, d97, d7 at 120 per face. At 120 per face d37 `~tuned` passed by luck, 62.4: the power is too low, use 250 or more. The d20 has a real +14% face-1 excess at 4000 samples: the Platonics carry the same bias.)
+
+**Per step (chi2/df, limit about 1.49 at d97 / 1.84 at d37, noise of the ratio about 0.24 at d37 and 0.14 at d97):**
+| step | d37~tuned | d97~tuned | d20 | d2 | d6 | settle time |
+|---|---|---|---|---|---|---|
+| baseline | 2.51 | 2.17 | 1.71 | 1.40 | 0.45 | - |
+| 2 symmetric sweep | 2.07 | 1.93 | 1.82 | 6.3 chi2 | 1.82 | d2 about -10% |
+| 3 + per-roll permutation (KEPT) | 2.32 | 1.71 | 1.67 | 0.58 | 0.86 | d11 -7%, d2 -8% |
+| 4 + per-step shuffle (off) | 3.08 / 2.57 quiet | 1.36 / 1.59 quiet | 1.32 / 1.65 | 0.65 | 1.01 | |
+Reading: d97 improves steadily (2.17 to 1.71), d20 and the coin are fixed or better; the shuffle's apparent gains (d97 1.36, d20 1.32) are within the noise of its quiet variant (1.59, 1.65) and it left more dice resting tilted (d20 rests below flat 0.99: 6.7% before, 13.3% with shuffle, 9.7% shuffle quiet while slow, 6.7% to 7.3% for sym and sym+perm), so it is off.
+
+**Step 5, why d37 is still failing.** What is left is structured, not order: per-face rate against face height `h` (CoM to plane) has correlation about -0.65, against polygon edge count about -0.7 (d37, 9600 throws, structural sd 0.09 on top of 0.06 counting noise). Knobs tried one at a time on d37 (6400 throws, noise on the excess sd about 0.02, so only large effects show): no sleep (0.093, none), damping after 3.5 s lowered to the in-flight values (0.093, none), 4 substeps per step (0.096, none), mat friction 0.05/0.1/0.3/0.4 (0.055/0.100/0.079/0.067: no trend), restitution 0/0.2/0.6 (0.047/0.062/0.071 against 0.092 at the default 0.4: possibly a small effect, not separable at this sample size; changing it would also change the roll feel and the owner's bounce slider default). First-settle leans are 0.0% on d37, so the lean re-roll is not filtering faces. Not done, per scope: per-die calibration. Next candidates if the owner wants d37..d113 fair in the engine: a restitution/friction study with at least 4x the samples, or contact-manifold changes (cannon's plane-vs-convex gives one contact per vertex, so a face with more vertices presses with more equations).
+
+**Final (kept config `sym,perm`), same seeds:**
+| die | samples | chi2 (limit) | chi2/df | max face dev | simT mean (p10..p90) | verdict |
+|---|---|---|---|---|---|---|
+| d6 | 8000 | 4.3 (20.7) | 0.86 | 2.9% | 2.36 (1.78..2.90) | PASS |
+| d20 | 8000 | 31.7 (43.9) | 1.67 | 11.3% | 2.99 (2.23..3.72) | PASS |
+| d2 | 8000 | 1.9 (11.2) | 1.92 | 1.6% | 2.69 (1.53..5.12) | PASS (16 000 samples: 0.4, max 0.5%; d2~square 0.3) |
+| d11 sphere | 4000 | 7.4 (29.8) | 0.74 | 7.0% | 3.76 (2.38..5.77) | PASS |
+| d29 mapped carrier | 8000 | 23.8 (57.0) | 0.85 | 12.3% | 3.47 (2.28..4.73) | PASS |
+| d37 `~tuned` | 9264 | 83.5 (68.1) | 2.32 | 23.4% | 3.46 (2.23..4.73) | FAIL (not fixed) |
+| d97 `~tuned` | 24256 | 163.8 (144.6) | 1.71 | 32.0% | 3.31 (2.05..4.62) | FAIL (closer; 131.6 at 120 per face passes) |
+| d97 mapped carrier | 11648 | 104.4 (144.6) | 1.09 | 30.9% | 3.75 (2.22..6.07) | PASS |
+| d7 sphere | 4000 | 17.6 (22.7) | 2.94 | 11.5% | 3.54 (2.30..5.53) | PASS (high ratio, same order as the baseline 2.33) |
+The tuned targets are NOT met: d37 and d97 `~tuned` still fail at 250 samples per face, so `TUNED_DEFAULT_FROM` stays 999 and d29 tuned was not re-run in the 250 table (d29 mapped carrier shown; d29 tuned passed marginally before).
+
+**Roll feel.** First-settle time distributions move by -2% to -10% (all within the 20% bound; p90 of the coin 5.55 to 5.12). Resting tilt (d20, 300 rolls, seed 3, share of rests with flat below 0.99): 6.7% before, 7.3% after (sym+perm), no leans either way.
+
+**Void / cap rest rates (first settle, `fairness.mjs --dice 1 --min 80`, per settle; before / after):** d3 16.1 / 14.9%, d5 15.8 / 15.3%, d7 20.3 / 16.0%, d9 15.1 / 17.2%, d13 10.9 + 5.5 side / 11.8 + 7.2 side. Changes are inside the noise (about 1.3 points), the d7 drop (20.3 to 16.0) is the only one that might be real. So the owner's d7 end-rest complaint is the cap-fan geometry (earlier numbers 18% were the same measure), not the contact order.
+
+**Golden numbers.** Seeded outcomes changed. `tests/golden/rolls.json` and `tests/golden/boot-*.json` (first-roll poses and results) re-recorded in one separate commit. `notation.json` and `screens-*.json` also differ from the files at HEAD but not because of this fix (the branch's d7 grammar and new screens were never re-recorded), so they are left untouched and still fail, as they did at 6f4fdd4 (together with `gravity.spec` flick arc, `notation-reroll` physics reroll, and `oddball.spec` d3 console errors, which fail identically at 6f4fdd4). Tests added: `tests/contact-order.spec.mjs` (`@quick` sweep direction alternates within and between steps; `@quick` collider permutation keeps the solid and is deterministic per roll; `@slow` 600 seeded throws of the d2 and the d6 stay under the 0.999 chi2 limit).

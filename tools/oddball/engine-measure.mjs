@@ -2,11 +2,11 @@
 // measure('d29~tuned', {throws, pages, seed, override}) -> {counts (index = label), faces:[{n:[x,y,z], lab}], ms}
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
-const base = 'http://127.0.0.1:8125';
+const PORT = process.env.PD_PORT || '8125'; export const base = 'http://127.0.0.1:' + PORT;
 let server = null;
 export async function ensureServer() {
   if (await fetch(base + '/index.html').then(r => r.ok, () => false)) return;
-  server = spawn(process.execPath, [new URL('../../scripts/serve.mjs', import.meta.url).pathname, '8125'], { stdio: 'ignore' });
+  server = spawn(process.execPath, [new URL('../../scripts/serve.mjs', import.meta.url).pathname, PORT], { stdio: 'ignore' });
   for (let i = 0; i < 50 && !(await fetch(base + '/index.html').then(r => r.ok, () => false)); i++) await new Promise(r => setTimeout(r, 100));
 }
 export const stopServer = () => server?.kill();
