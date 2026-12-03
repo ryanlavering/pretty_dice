@@ -22,10 +22,10 @@ test('@quick grammar: canonical form, aliases, case and spacing', async ({ share
 
 test('@quick grammar: errors list the valid variants for that N', async ({ shared: app }) => {
   await app.reset(1);
-  const r = await app.run(pd => { const e = s => pd.parseNotation(s, true).error || null; return { v7: e('d7~foo'), v12: e('d12~foo'), v20: e('d20~long'), n9: e('d9'), n9v: e('d9~long'), n200: e('d200'), pct: e('d%~x'), both: e('rd12~long'), both2: e('d7~long~prism'), mapped: e('d3~d9') }; });
+  const r = await app.run(pd => { const e = s => pd.parseNotation(s, true).error || null; return { v7: e('d7~foo'), v12: e('d12~foo'), v20: e('d20~long'), n9: e('d9'), n9v: e('d9~foo'), n200: e('d200'), pct: e('d%~x'), both: e('rd12~long'), both2: e('d7~long~prism'), mapped: e('d3~d9') }; });
   expect(r.v7).toContain('d7~foo is not a variant of d7'); expect(r.v7).toContain('d7 (default)'); expect(r.v7).toContain('d7~long'); expect(r.v7).toContain('d7~prism'); expect(r.v7).toContain('d7~d14 (mapped)');
   expect(r.v12).toContain('d12~rhombic'); expect(r.v12).toContain('d12~tetartoid'); expect(r.v20).toBe('d20 has no ~variants (only the plain d20)');
-  expect(r.n9).toContain('nearest: d8 or d10'); expect(r.n9v).toContain('nearest: d8 or d10'); expect(r.n200).toMatch(/d200 not supported/); expect(r.pct).toContain('no ~variants');
+  expect(r.n9).toBeNull(); expect(r.n9v).toContain('d9~d18 (mapped)'); expect(r.n200).toMatch(/d200 is out of range/); expect(r.pct).toContain('no ~variants');
   expect(r.both).toMatch(/one ~variant/); expect(r.both2).toMatch(/Can't read|one ~variant/); expect(r.mapped).toContain('d3~d6 (mapped)');
 });
 
@@ -70,7 +70,7 @@ test('More dice: open, any N with variant select, pick, undo, persistence, descr
   await page.locator('#mdn').fill('7'); await expect(page.locator('#mdvar')).toBeVisible();
   const opts = await page.locator('#mdvar option').allTextContents();
   expect(opts).toEqual(['d7 (default)', 'd7~long', 'd7~prism', 'd7~d14 (mapped)']);
-  await page.locator('#mdn').fill('9'); await expect(page.locator('#mdvar')).toBeHidden(); await expect(page.locator('#mdmsg')).toContainText('Nearest: d8 or d10');
+  await page.locator('#mdn').fill('9'); await expect(page.locator('#mdvar')).toBeVisible(); expect(await page.locator('#mdvar option').allTextContents()).toEqual(['d9 (default)', 'd9~long', 'd9~d18 (mapped)']); await page.locator('#mdn').fill('121'); await expect(page.locator('#mdvar')).toBeHidden(); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
   await page.locator('#mdn').fill('1'); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
   await page.locator('#mdn').fill('12'); expect(await page.locator('#mdvar option').allTextContents()).toContain('d12~rhombic');
   // selecting through the variant select uses the chip path

@@ -278,7 +278,7 @@ Owner direction: the standard 7 chips stay; every oddball shape sits behind one 
 - **D5 Aliases.** `rd12` = `d12~rhombic` (also `3rd12`); `~sphere ~round ~plain ~default ~standard ~bevel` = the default die; `~rhomb`, `~pentagonal`, `~scal`, `~trap`, `~rhombo`, `~deltoid`, `~squared`, `~flat`, `~pointed`, `~stick`, `~prismatic` map to the canonical names. Saved `shape:'rd12'` (settings, designs, bags, `?shape=`) loads as `d12~rhombic`.
 - **D6 Persistence.** `state.oddPick` (settings, `prettydice.v1`, default `''`, validated against the registry on load) remembers the last oddball entry; the panel pre-highlights it. It is not part of undo or designs.
 - **D7 Mapped label.** "(mapped)" is in the chip label, the dock/top name, the result sub-line and the history/log notation.
-- **P1** Any N from 2 to 120 means any N the registry can build (2 3 4 5 6 7 8 10 12 14 16 18 20 22 to 50 even, 60, 120); N such as 9, 11, 13 gets an error with the nearest supported N, not a new generated die. Generating odd-N spheres beyond 7 needs a fairness pass: owner call.
+- **P1 (superseded 2026-12-02 by Phase 2 results below: any N now builds)** Any N from 2 to 120 means any N the registry can build (2 3 4 5 6 7 8 10 12 14 16 18 20 22 to 50 even, 60, 120); N such as 9, 11, 13 gets an error with the nearest supported N, not a new generated die. Generating odd-N spheres beyond 7 needs a fairness pass: owner call.
 - **P2** rd12 no longer takes part in Randomize-shape (it is an oddball entry now).
 - **D8 Chips (owner, 2026-12-02).** Oddball entries use ONE generic icon: a hexagon in the live design colour with N inside (`hexChip` in `src/main.js`, 28 px in the list; digits 46/40/31 units for 1/2/3 digits so d120 stays legible at 390 px). No per-shape icons. The three folded-in dice that already had proper drawn chips keep them: **d12~rhombic (was rd12), d14, d16** (their flat outline chips, so the standard look is unchanged). "(mapped)" stays in the entry text. Chips recolour with the design like the standard ones.
 - Screenshots: `/home/ryan/oddball-screenshots-v3/` (`tools/oddball/controls-shot.mjs`): desktop 1280 and phone 390 (2x), closed, open, N typed with variant select, picked, d120 row.
@@ -295,3 +295,28 @@ Test: `tests/oddball-coin.spec.mjs`. The real gesture path ends in `startRoll(tr
 | d2~square | 148 / 152 | 0.05 | 3/300 (1.0%) | 0 |
 
 Also tested: mean spin about the flip axis for 40 flicks is above 8 rad/s for both coins and below 8 for d2~d6, d6, d20.
+
+## Phase 2 results: any N from 2 to 120 (2026-12-02)
+
+Owner direction overrides P1: d9, d11, d13 and every other N must work. `dN` now exists for every N in 2..120 (d100 stays the percentile pair, d1 stays parked: the error text says "d1 is parked (a one-sided die is not available yet); use d2 to d120"; N outside 2..120 says "out of range: any N from 2 to 120 works").
+
+**Odd N 9..25.** The default is the truncatedSphere die (same construction as d3/d5/d7: N flat side planes, rounded void ends, numerals chunky near the long edges, the antipode printed, same inset and stagger rules). Variants: `~long` (pointed prism, same edge numbering) and `~d2N` (mapped on the trapezohedron or bipyramid with 2N faces, every value twice, no voids). Legibility, from full-render shots (`/home/ryan/oddball-screenshots-v4/sheet-anyn-v4.png`): d9 and d11 read like d7; d13 and d15 are fine; d17 to d25 stay fair and the faces keep their shape, but the numerals shrink with the strip width (d25 prints about 40% of d13's numeral height and is hard to read at normal play zoom). Limit documented rather than hidden: the sphere default is kept to 25 because the owner asked for the die, but d17 and up are best used with `~long` (about 30% wider faces) or `~d2N`. Entries d15 and up (and every mapped one) are "generated": they are reached through the Any N box, not listed in the More dice lists, so the panel stays short (d9, d11, d13 are listed).
+
+**Every other N: mapped carrier.** `carrierFor` picks the smallest readable-top even-N shape (trapezohedron or bipyramid, 6..50 faces) or Catalan (d24, d30, d48, d60, d120) with at least N faces; the first N faces (hull order) carry 1..N, the rest are blank and void, labelled "(mapped)". Exact by symmetry because every carrier face is equivalent; the expected throws per result are M/N. Sizes: N 27..49 odd use the N+1 trapezohedron/bipyramid (1 void, 1 to 4% re-rolls); N 51..59 and 52..58 even use d60 (1 to 9 voids, 2 to 15%); N 61..119 use d120 (1 to 59 voids). Worst case is d61: 59 of 120 faces void, 49% of throws re-rolled (about 1.97 throws per result). That is the cap: a finer ladder (bipyramids of 62..118 faces) would need very thin spindles, so the d120 is used and the rate is documented; N 61..79 are the "expensive" range (re-roll above 34%). The d37 carrier (d38 trapezohedron) is a spiky cone with thin kites; numerals fit but small. The More dice description line says "Native:" (sphere, long, coin, Catalan) or "Mapped: a dM carrier with N numbered faces and V blank void faces (re-rolled, about P% of throws count); exact, but not a true dN." and how it reads (top face, or the antipode for read-down).
+
+**Engine bug found and fixed (matters for carriers).** `finishRoll` gave a die resting flat on a void face the same topple kick as a cocked die (random angular velocity, twice). The kick tipped it onto a neighbouring face, so faces next to void faces were over-represented: d97 on the d120 failed with chi2 162.6 and 214.2 at 96 df (two faces at twice their share). A clean void rest is now thrown again from above at once (`tiltInfo(i).void`). After the fix: d97 chi2 96.7 and 85.8 (limit 144.6). This also applies to the coin rim and the long-die caps.
+
+**Fairness harness** (`node tools/oddball/fairness.mjs dN --dice 1`, chi2 limit 0.999; first-settle voids are now thrown again inside `simRoll`, so the void rate reads 0.00% after the fix; before it, the first-settle rate was d9 1.0%, d11 2.0%, d13 1.5%, d37 0.0%, d97 0.2%):
+
+| die | samples | chi2 (limit) | note |
+|---|---|---|---|
+| d9 | 900 | 23.7 (26.3), also 0.9 and 18.2 on seeds 12, 13 | pass; seed 11 is high but under the limit |
+| d11 | 1100 | 11.9 (29.8) | pass |
+| d13 | 1300 | 29.6 (33.1), also 17.1 and 19.8 | pass; pooled over 3 seeds 66.5 at 36 df, a little high, watch it |
+| d37 (d38 carrier, 1 void) | 1480 | 36.0 (68.1) | pass |
+| d61 (d120 carrier, 59 voids) | 2435 | 59.2 (99.7) | pass |
+| d97 (d120 carrier, 23 voids) | 3879 | 85.8 (144.6) | pass |
+
+**Tests.** `tests/oddball-anyn.spec.mjs`: `@quick` registry-wide test over N=2..120 (die exists and parses, labels exactly 1..N, numbered faces congruent and equidistant, numbered faces stable, carriers' void faces stable and documented, worst void share under half), the error-range test, 6-roll smoke tests for d9, d11, d13, d37, d97, a More dice typing test, and the d61 fairness regression (chi2 48.4 at 60 df). `oddball.spec.mjs` and `oddball-controls.spec.mjs` were updated (d9 is no longer an error; d121 is).
+
+**Owner decisions pending.** (1) The 49% re-roll cost for N 61..79 on the d120: accept, or add thin-spindle carriers. (2) d17..d25: keep the sphere as default (numerals small) or switch the default to `~long`. (3) Whether generated entries (d15 up, carriers) should also get list rows.

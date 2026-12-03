@@ -104,7 +104,7 @@ const TENS=range(0,9).map(n=>n*10);
 const SET7=[['d4',-2.27,1.25],['d6',0,1.25],['d8',2.27,1.25],['d10',-3.4,-1.25],['dpct',-1.13,-1.25],['d12',1.13,-1.25],['d20',3.4,-1.25]];   // 3 on top; bottom row d10, d%, d12, d20
 const SIDES={4:'d4',6:'d6',8:'d8',10:'d10',12:'d12',14:'d14',16:'d16',20:'d20'}, MAXDICE=24;
 for(const [id,sh] of Object.entries(SHAPES)) if(sh.group==='oddball'&&!sh.variantOf) SIDES[sh.sides]=id;   // oddball dice (?oddball / review builds): d2 d3 d5 ...
-const SIDE_LIST=()=>'d4 d6 d8 d10 d%/d100 d12 d14 d16 d20'+Object.keys(SIDES).filter(k=>SHAPES[SIDES[k]].group==='oddball').map(k=>' d'+k).join('');
+const SIDE_LIST=()=>'any N from 2 to 120 (d4 d6 d8 d10 d%/d100 d12 d14 d16 d20 are the classics)';
 const nearSides=n=>{ const sup=supportedSides(SHAPES), lo=[...sup].reverse().find(x=>x<n), hi=sup.find(x=>x>n); return [lo,hi].filter(Boolean).map(x=>'d'+x).join(' or '); };
 /* A design in notation is written @id with its dashes as underscores (d20@amethyst_2), because a dash in the text means minus. */
 const designRef=id=>id.replace(/-/g,'_');
@@ -131,7 +131,7 @@ function parseNotation(str,strict=false){
       let faces=null;   /* PD-167: a face block {pack#n!flags} puts glyphs from a pack on the faces (docs/design/custom-set-grammar.md) */
       if(m[6]!==undefined){ if(sides===100) return {error:"Custom faces don't work on d% (two dice); use d10"}; if(!FACE_SIDES.includes(sides)) return {error:`Custom faces are not supported on d${sides} yet (use d6, d8, d12 or d20)`};
         const fb=parseFaceBlock(m[6]); if(fb.error) return fb; faces=fb.faces; }
-      if(!(sides in SIDES)&&sides!==100) return {error:`d${m[2]} not supported${sides>=2&&sides<=120&&nearSides(sides)?' (nearest: '+nearSides(sides)+')':''} (use ${SIDE_LIST()})`};
+      if(!(sides in SIDES)&&sides!==100) return {error:sides===1?'d1 is parked (a one-sided die is not available yet); use d2 to d120':sides<1||sides>120?`d${m[2]} is out of range: any N from 2 to 120 works`:`d${m[2]} not supported${nearSides(sides)?' (nearest: '+nearSides(sides)+')':''} (use ${SIDE_LIST()})`};
       let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant; }   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
       if(variant&&faces) return {error:`Custom faces don't work on d${sides}~${variant} (oddball dice carry numbers only)`};
       if(reroll){ if(sides===100) return {error:"Reroll (r) doesn't work on d% (two dice); use d10"}; if(faces) return {error:"Reroll (r) doesn't work with custom faces"};
@@ -479,11 +479,12 @@ function tapOrAdd(b,{single,add,canAdd=()=>true,snap=null,restore=null,slow=true
 /* Which dice are "More dice": every oddball shape plus the d14 and d16 chips that used to sit in the standard row. The standard row keeps the standard shapes only. */
 const MORE_GROUPS=[['odd','Odd and coin',['odd','long']],['mapped','Mapped (numbers repeat on a bigger die)',['mapped']],['isohedra','Isohedra and Platonic variants',['isohedra']],['catalan','Catalan',['catalan']],['even','Even N',['even']]];
 const moreFam=id=>id==='d14'||id==='d16'?'even':SHAPES[id].family;
-const isMore=id=>id==='d14'||id==='d16'||(SHAPES[id]&&SHAPES[id].group==='oddball');
+const isOddId=id=>id==='d14'||id==='d16'||(SHAPES[id]&&SHAPES[id].group==='oddball');
+const isMore=id=>id==='d14'||id==='d16'||(SHAPES[id]&&SHAPES[id].group==='oddball'&&!SHAPES[id].generated);   // generated entries (d15 up, ~long of those, every mapped carrier) are reached through the Any N box, not the lists
 const dieOfId=id=>{ const m=/^d(\d+)(?:~([a-z0-9]+))?$/.exec(id); return m?{sides:+m[1],variant:m[2]||null}:{sides:0,variant:null}; };
 /* PD-142.38.34/.40: the same semantics in Play and Design. Tap = ONE die of that shape, that shape selected, Custom collapsed (after a short wait for a double-click). Double-click / long press = ADD one die to the formula and select Custom with the full formula showing. Never rolls. Standard chips and More dice entries share this path (undo, persistence). */
 function chooseMoreDie(id,addOne){ const {sides,variant}=dieOfId(id);
-  if(isMore(id)) state.oddPick=id;   // remembered in the settings (prettydice.v1)
+  if(isOddId(id)) state.oddPick=id;   // remembered in the settings (prettydice.v1)
   if(addOne){ if(!sides) return;
     if(playRoom()){ dockLoad(sides,true,variant); forceCustom=$('rollbox').value; shapeSelSync(); return; }
     checkpoint();
@@ -496,7 +497,7 @@ function chooseMoreDie(id,addOne){ const {sides,variant}=dieOfId(id);
   checkpoint(); state.shape=id; rebuildKeepMode(); }
 const dieChoiceBtn=(id,s)=>{ const b=document.createElement('button'); b.type='button'; b.dataset.id=id; const sides=dieOfId(id).sides||0;
   tapOrAdd(b,{single:()=>chooseMoreDie(id,false),add:()=>chooseMoreDie(id,true),canAdd:()=>!!sides}); return b; };
-for(const [id,s] of Object.entries(SHAPES)){ if(isMore(id)) continue; const b=dieChoiceBtn(id,s); if(id==='set7') b.style.gridColumn='span 2'; if(DIE_CHIP[id]||id==='d100') b.append(chipEl(id,liveChipJ(),{flat:true})); b.append(s.label); $('shapes').append(b); }
+for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=dieChoiceBtn(id,s); if(id==='set7') b.style.gridColumn='span 2'; if(DIE_CHIP[id]||id==='d100') b.append(chipEl(id,liveChipJ(),{flat:true})); b.append(s.label); $('shapes').append(b); }
 { /* the one extra control: a disclosure button and an inline panel (no popover, so it works at 390 px) */
   const wrap=document.createElement('div'); wrap.id='moredice'; wrap.style.gridColumn='1 / -1';
   const btn=document.createElement('button'); btn.type='button'; btn.id='mdbtn'; btn.setAttribute('aria-expanded','false'); btn.setAttribute('aria-controls','mdpanel'); btn.title='Oddball dice: coin, d3, d5, d7, long dice, mapped dice, isohedra, Catalan solids and any N from 2 to 120';
@@ -534,12 +535,12 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isMore(id)) continue; const b=di
     if(!(n>=2&&n<=120)){ msg.textContent='N is 2 to 120.'; msg.classList.add('bad'); return; }
     const vs=n===100?[]:variantList(SHAPES,n); if(!vs.length){ msg.textContent=`No d${n} die. Nearest: ${nearSides(n)}.`; msg.classList.add('bad'); return; }
     for(const v of vs){ const o=new Option(v.variant?`d${n}~${v.variant}${v.mapped?' (mapped)':''}`:`d${n} (default)${v.mapped?' (mapped)':''}`,v.id); vsel.append(o); }
-    const pick=vs.find(v=>v.id===state.oddPick)||vs[0]; vsel.value=pick.id; vsel.hidden=false; msg.textContent=vs.length>1?`${vs.length-1} variant${vs.length>2?'s':''} of d${n}; the default is marked.`:`d${n} has no variants.`; };
+    const pick=vs.find(v=>v.id===state.oddPick)||vs[0]; vsel.value=pick.id; vsel.hidden=false; msg.textContent=vs.length>1?`${vs.length-1} variant${vs.length>2?'s':''} of d${n}; the default is marked.`:`d${n} has no variants.`; desc.textContent=describeShape(SHAPES,vsel.value); };
   nin.addEventListener('input',syncN);
   nin.addEventListener('change',()=>{ syncN(); if(!vsel.hidden){ vsel.value=vsel.options[0].value; chooseMoreDie(vsel.value,false); } });
-  vsel.addEventListener('change',()=>chooseMoreDie(vsel.value,false));
+  vsel.addEventListener('change',()=>{ desc.textContent=describeShape(SHAPES,vsel.value); chooseMoreDie(vsel.value,false); });
   wrap.append(btn,panel); $('shapes').append(wrap);
-  window.__moreDice={setOpen,syncN,refresh:()=>{ const cur=entries.find(b=>b.classList.contains('on')); btn.classList.toggle('on',!!cur); btn.replaceChildren(document.createTextNode('More dice'),...(cur?[Object.assign(document.createElement('small'),{textContent:' '+cur.dataset.id+(mappedTag(SHAPES,cur.dataset.id))})]:state.oddPick&&SHAPES[state.oddPick]?[Object.assign(document.createElement('small'),{textContent:' (last: '+state.oddPick+')'})]:[]),Object.assign(document.createElement('span'),{className:'mdcaret',textContent:panel.hidden?'▾':'▴'})); btn.setAttribute('aria-label','More dice'+(cur?', selected '+cur.dataset.id+mappedTag(SHAPES,cur.dataset.id):'')); if(!panel.hidden) desc.textContent=curDesc(); entries.forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('on')))); }};
+  window.__moreDice={setOpen,syncN,refresh:()=>{ const cur0=entries.find(b=>b.classList.contains('on')), cur=cur0||(state.oddPick&&state.shape===state.oddPick&&SHAPES[state.oddPick]?{dataset:{id:state.oddPick}}:null); btn.classList.toggle('on',!!cur); btn.replaceChildren(document.createTextNode('More dice'),...(cur?[Object.assign(document.createElement('small'),{textContent:' '+cur.dataset.id+(mappedTag(SHAPES,cur.dataset.id))})]:state.oddPick&&SHAPES[state.oddPick]?[Object.assign(document.createElement('small'),{textContent:' (last: '+state.oddPick+')'})]:[]),Object.assign(document.createElement('span'),{className:'mdcaret',textContent:panel.hidden?'▾':'▴'})); btn.setAttribute('aria-label','More dice'+(cur?', selected '+cur.dataset.id+mappedTag(SHAPES,cur.dataset.id):'')); if(!panel.hidden) desc.textContent=curDesc(); entries.forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('on')))); }};
   btn.addEventListener('click',()=>setTimeout(()=>window.__moreDice.refresh(),0)); }
 document.addEventListener('input',e=>{ if(e.target&&e.target.id==='rollbox'&&typeof formulaSync==='function') formulaSync(); });
 
@@ -1746,6 +1747,7 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
     if(bad.length){ restoreTries++; startRestore(bad); return; } }
   leanDice=bodies.map((b,i)=>isLean(i));   // propped on another die, or cocked: flagged, never re-thrown automatically
   const alone=leanDice.map((l,i)=>l&&!held.has(i)&&!bodies.some((o,j)=>j!==i&&bodies[i].position.distanceTo(o.position)<(dice[i].r+dice[j].r)));   // leaning yet no other die within reach: it is not propped on anything
+  { const vo=alone.map((a,i)=>a&&tiltInfo(i).void); if(vo.some(Boolean)){ rollT=Math.min(rollT,4); dropIn(vo.map((a,i)=>a?i:-1).filter(i=>i>=0)); leanDice=[]; return; } }   /* a clean rest on a void face (mapped carrier, coin rim, long-die cap) is thrown again from above at once: the topple kick below would push it onto a neighbouring face and bias the faces next to the void ones (d97 on d120: two faces at twice their share) */
   if(alone.some(Boolean)&&freeTries>=2&&freeTries<5){ freeTries++; rollT=Math.min(rollT,4); dropIn(alone.map((a,i)=>a?i:-1).filter(i=>i>=0)); leanDice=[]; return; }   // topple attempts did not free it: it drops in again from above
   if(alone.some(Boolean)&&freeTries<2){ freeTries++; rollT=Math.min(rollT,4); bodies.forEach((b,i)=>{ if(!alone[i]) return; b.free=true; b.angularDamping=.05; b.linearDamping=.02; b.wakeUp(); b.slowT=-1.2;
     const t=tiltInfo(i), ax=new THREE.Vector3().crossVectors(t.n,new THREE.Vector3(0,t.down?-1:1,0)), ang=Math.asin(Math.min(1,ax.length()));   // tip it the way gravity would: the die sits balanced on an edge/corner the solver will not release

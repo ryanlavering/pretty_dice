@@ -21,7 +21,7 @@ test('@quick oddball geometry over the whole registry: N numbered faces, labels 
       const dA = Math.max(...sigs.map(s => Math.abs(s.a - sigs[0].a))), dE = Math.max(...sigs.map(s => Math.max(...s.e.map((x, k) => Math.abs(x - sigs[0].e[k])))), 0);
       const dD = Math.max(...num.map(i => Math.abs(faces[i].d - faces[num[0]].d))), sameEdges = sigs.every(s => s.e.length === sigs[0].e.length);
       const st = O.stableFaces(v, faces);
-      out[o.id] = { faces: faces.length, expected: o.labels.length, labels: labs.filter(l => l != null).sort((a, b) => a - b), numbered: num.length, dA, dE, dD, sameEdges, mult: o.mult || 1, N: o.sides, curved: !!o.curved, unequal: !!o.unequal,
+      out[o.id] = { faces: faces.length, expected: o.labels.length, labels: labs.filter(l => l != null).sort((a, b) => a - b), numbered: num.length, dA, dE, dD, sameEdges, mult: o.mult || 1, mapped: o.family === 'mapped', N: o.sides, curved: !!o.curved, unequal: !!o.unequal,
         stable: JSON.stringify(st) === JSON.stringify(num), numberedStable: num.every(i => st.includes(i)), stableAll: st.length === faces.length, read: o.read };
     }
     return out;
@@ -39,7 +39,8 @@ test('@quick oddball geometry over the whole registry: N numbered faces, labels 
       expect(r.dE, `${id}: numbered face edge lengths equal`).toBeLessThan(1e-6);
       expect(r.dD, `${id}: numbered faces equidistant from the centre`).toBeLessThan(1e-6);
     }
-    if (id === 'd2~square') expect(r.stableAll, `${id}: numbered faces plus the 24 rim faces are stable`).toBe(true);   // a plain 90 degree rim: rim rests are stable but void and re-rolled
+    if (r.faces > r.numbered && r.mapped) expect(r.stableAll, `${id}: carrier with ${r.faces - r.numbered} blank void faces: every face is stable, the void ones are re-rolled`).toBe(true);
+    else if (id === 'd2~square') expect(r.stableAll, `${id}: numbered faces plus the 24 rim faces are stable`).toBe(true);   // a plain 90 degree rim: rim rests are stable but void and re-rolled
     else if (r.curved) expect(r.numberedStable, `${id}: every numbered face is stable (sphere zone triangles are stable but void)`).toBe(true);
     else expect(r.stable, `${id}: statically stable faces = numbered faces`).toBe(true);
   }
@@ -88,9 +89,9 @@ for (const id of FAMILY_SMOKE) {
 
 test('oddball grammar: d5 and d120 parse in a formula, ~variant is kept and checked, unknown sides list the oddballs', async ({ app }) => {
   await app.open({ query: 'oddball' });
-  const r = await app.run(pd => ({ ok: pd.parseNotation('2d5+d2~square').terms, bad: pd.parseNotation('d9').error, badVar: pd.parseNotation('d2~x').error, noVar: pd.parseNotation('d120~x').error }));
+  const r = await app.run(pd => ({ ok: pd.parseNotation('2d5+d2~square').terms, bad: pd.parseNotation('d121').error, badVar: pd.parseNotation('d2~x').error, noVar: pd.parseNotation('d120~x').error }));
   expect(r.ok.map(t => [t.count, t.sides, t.variant])).toEqual([[2, 5, undefined], [1, 2, 'square']]);
-  expect(r.bad).toContain('d120');
+  expect(r.bad).toContain('2 to 120');
   expect(r.badVar).toContain('~square');
   expect(r.noVar).toContain('no ~variants');
   const v = await app.run(pd => ({ ok: pd.parseNotation('d7~long+2d3~d6+d5~d10+d12~tetartoid').terms.map(t => [t.count, t.sides, t.variant]), bad: pd.parseNotation('d7~nope').error }));

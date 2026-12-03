@@ -234,6 +234,14 @@ export function sweepIsohedra(hull,groups=['T','Th','Td','D2d','D3d','D4d']){
  *  variantOf/variant (grammar dN~variant), curved (sphere zone triangles are stable but void), unequal (numbered faces not congruent), smooth (void faces get sphere normals). */
 /** Read-down shapes that keep the old printing (numeral on the face that is down): listed in the design doc. */
 export const ANTI_KEEP=new Set([]);
+/** Entries a mapped carrier can borrow its shape from: the plain dN even-N (readable-top trapezohedra and bipyramids) and Catalan entries. */
+const isCarrier=o=>/^d\d+$/.test(o.id)&&(o.family==='even'||o.family==='catalan')&&o.sides>=6;   // plain dN entries only; all of them are centrosymmetric (read up: a face is on top)
+/** Smallest carrier with at least N faces (highest numbered share N/M): the even N 6..50 readable-top shapes, d60 and d120 (read up). */
+export function carrierFor(list,N){ let best=null; for(const o of list){ if(!isCarrier(o)||o.sides<N) continue; if(!best||o.sides<best.sides) best=o; } return best; }
+/** Mapped carrier die for N: the carrier's faces, the first N (face order) numbered 1..N (twice over when M = 2N), the rest blank and void (re-rolled). Exact by symmetry because every carrier face is equivalent. */
+function mappedCarrier(id,N,c){ const M=c.sides, mult=Math.floor(M/N), used=N*mult, [base,v]=id.split('~'), o={id,sides:N,label:`d${N} on d${M} (mapped)`,family:'mapped',read:'up',carrier:'d'+M,voids:M-used,mult,
+    verts:c.verts,labels:range(1,M),labelFaces:faces=>faces.map((f,i)=>i<used?i%N+1:null)};
+  return v?Object.defineProperties({id,sides:N,variantOf:base,variant:v},Object.getOwnPropertyDescriptors(o)):o; }
 export function makeOddballs(hull, trapezohedron, dipyramid){
   const keep=f=>{ let c; return ()=>(c||(c=f())).map(v=>v.clone()); };   // main scales vertices in place: hand out copies
   const faceCount=f=>{ let c; return ()=>c??(c=f()); };
@@ -286,6 +294,12 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
   // even N 18-50 by the readable-top rule, skipping the N that already have a better named shape (18, 24, 30, 48)
   for(let N=22;N<=50;N+=2){ if([24,30,48].includes(N)) continue; const h=N/2;
     list.push({id:'d'+N,sides:N,label:'d'+N+(N%4===2?' trapezohedron':' bipyramid'),family:'even',read:'up',verts:keep(N%4===2?()=>trapezohedron(h):()=>dipyramid(h,1)),labels:range(1,N)}); }
+  // Phase 2: odd N 9..25 (sphere default, ~long, mapped ~d2N) and a mapped carrier for every other N in 2..120 (docs/design/oddball-dice-design.md, "Phase 2 results")
+  const nativeFor=n=>list.find(o=>o.id==='d'+n);
+  for(let n=9;n<=25;n+=2){ const gen=n>13, sp=sphere(n), lg=long(n); if(gen){ sp.generated=true; lg.generated=true; } list.push(sp,lg);
+    const c=nativeFor(2*n); if(c){ const m=mappedCarrier('d'+n+'~d'+2*n,n,c); m.generated=true; list.push(m); } }
+  for(let N=9;N<=120;N++){ if(N===100||[10,12,14,16,20].includes(N)||list.some(o=>o.id==='d'+N)) continue;
+    const c=carrierFor(list,N); if(!c) continue; const m=mappedCarrier('d'+N,N,c); m.generated=true; list.push(m); }
   list.forEach(o=>{ const dsc=Object.getOwnPropertyDescriptor(o,'labels'); if(!dsc||(!dsc.get&&!dsc.value)) o.labels=range(1,o.sides); });
   return list;
 }
@@ -320,9 +334,9 @@ export function resolveVariant(shapes,N,raw){
 /** One-line description of a registry entry: what it is, fair or mapped, how it reads. */
 export function describeShape(shapes,id){
   const o=shapes[id]; if(!o) return '';
-  const nfaces=o.curved?null:o.labels.length, kind=o.family==='mapped'?`Mapped: a ${o.labels.length}-faced die whose numbers repeat, so every value stays equally likely (a stand-in, not a true d${o.sides}).`
+  const nfaces=o.curved?null:o.labels.length, kind=o.carrier?`Mapped: a ${o.carrier} carrier with ${o.sides*(o.mult||1)} numbered faces${o.voids?` and ${o.voids} blank void face${o.voids>1?'s':''} (re-rolled, about ${(o.sides*o.mult/(o.sides*o.mult+o.voids)*100).toFixed(0)}% of throws count)`:' (every value twice)'}; exact, but not a true d${o.sides}.`:o.family==='mapped'?`Mapped: a ${o.labels.length}-faced die whose numbers repeat, so every value stays equally likely (a stand-in, not a true d${o.sides}).`
     :o.family==='long'?`Long die: a prism with pointed ends, fair by symmetry; the numbers sit near the long edges.`
-    :o.curved?`Fair sphere-like die: ${o.sides} numbered sides, the rounded ends are re-rolled.`
+    :o.curved?`Native: fair sphere-like die: ${o.sides} numbered sides, the rounded ends are re-rolled.`
     :o.unequal?`Prism with caps: tuned so every value is equally likely.`
     :o.sides===2?`Coin: two numbered faces, the rim is re-rolled.`
     :`Fair ${nfaces||o.sides}-sided solid (every numbered face is congruent).`;
