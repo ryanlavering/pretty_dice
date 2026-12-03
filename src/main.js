@@ -2010,7 +2010,7 @@ const loop=(t,dtOver)=>{          // dtOver: fixed step from the test API (__pd.
   camBlend+=((rolling?1:0)-camBlend)*(1-Math.exp(-dt*3));
   topBlend+=((topHold&&rolling?1:0)-topBlend)*(dtOver!=null?1:1-Math.exp(-dt*9));
   { const tgt=new THREE.Vector3(0,-camBlend,0), L=THREE.MathUtils.lerp, tan=Math.tan(THREE.MathUtils.degToRad(16));
-    const ap=rollWall?rollWall.apron*.5:0, rd=Math.max(9.76,(rollHalf.z+.5+ap)/(tan*camera.aspect),((rollHalf.x+ap)*ROLL_DIR.y+1)/tan)*state.rollZoom;   // ap: half the low apron (coin trays) is kept in view   // default roll distance keeps the whole tray in view for this stage shape; zoom is the user's multiplier on top
+    const ap=rollWall?rollWall.apron:0, rd=Math.max(9.76,(rollHalf.z+.5+ap)/(tan*camera.aspect),((rollHalf.x+ap)*(ap?1:ROLL_DIR.y)+(ap?2.5:1))/tan)*state.rollZoom;   // ap: the whole low apron is kept in view; was half the apron, which let dice at the apron edge be cut off by the screen edge and the dock (pass 6a)   // default roll distance keeps the whole tray in view for this stage shape; zoom is the user's multiplier on top
     const showZ=Math.max(baseZ,needHalfW/(tan*camera.aspect))*state.zoom;
     const off=new THREE.Vector3(0,camBlend*rd*ROLL_DIR.y,L(showZ,rd*ROLL_DIR.z,camBlend)).sub(tgt);
     const r=off.length(), az=L(views.show.az,views.roll.az,camBlend), el=L(views.show.el,views.roll.el,camBlend), th=Math.atan2(off.x,off.z)+az+ROLL_AZ*camBlend, ph=L(THREE.MathUtils.clamp(Math.asin(off.y/r)+el,rolling||camBlend>.5?.12:-1.4,1.4),1.5,topBlend);
