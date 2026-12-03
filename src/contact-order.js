@@ -44,7 +44,12 @@ export function permutation(n, rnd) { const p = Array.from({ length: n }, (_, i)
 export function permuteCollider(verts, faces, rnd) {
   const pv = permutation(verts.length, rnd), inv = new Array(verts.length); pv.forEach((old, nw) => { inv[old] = nw; });
   const pf = permutation(faces.length, rnd);
-  return { vertices: pv.map(o => verts[o]), faces: pf.map(fi => { const f = faces[fi], r = Math.floor(rnd() * f.length); return f.map((_, k) => inv[f[(k + r) % f.length]]); }) };
+  return { vertices: pv.map(o => verts[o]), faces: pf.map(fi => { const f = faces[fi], n = f.length, r0 = Math.floor(rnd() * n); let r = r0;
+    // cannon derives the face normal check from the first three vertices: a start vertex whose next two are (nearly) collinear (a flat polygon with extra edge vertices, the d3 cap) makes it log "face normals pointing into the shape"; take the next start that gives a proper corner
+    const corner = q => { const a = verts[f[q % n]], b = verts[f[(q + 1) % n]], c = verts[f[(q + 2) % n]], u = [b.x - a.x, b.y - a.y, b.z - a.z], v = [c.x - a.x, c.y - a.y, c.z - a.z], cx = u[1] * v[2] - u[2] * v[1], cy = u[2] * v[0] - u[0] * v[2], cz = u[0] * v[1] - u[1] * v[0];
+      return (cx * cx + cy * cy + cz * cz) > 0.05 * (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]) * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); };
+    if (n > 3) for (let k = 0; k < n; k++) if (corner(r0 + k)) { r = (r0 + k) % n; break; }
+    return f.map((_, k) => inv[f[(k + r) % n]]); }) };
 }
 
 /** Per-roll stream: the n-th roll of a seeded app (seed != 0) always gets the same stream, independent of the app rng; an unseeded app uses Math.random. */

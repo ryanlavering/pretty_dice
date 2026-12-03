@@ -569,3 +569,15 @@ chi2 of the side faces stays inside the limits in every case. Other configs on d
 | d12~triakis, d24~hexakis, d24~tetrakis | 100 (no range) | their defaults sit exactly on the rolling-angle threshold, so any move toward the pointy seed breaks it |
 
 So with the owner's rule (lower bound = threshold) the slider has a real range for eight shapes and none for three; to give those three a range the default would have to move rounder than the threshold allows, or the path would have to leave the straight seed line (a 2-D search per shape). Not built: the grammar `~round=NN`, the picker slider and persistence (the variant regexp in `parseNotation` is `~([a-z0-9]+)`; ids would be `d48~round=40`, registered on demand by `registerRound(id)` from this table). Proposed grammar for the shapes that already have a variant name: `d24~triakis=40`.
+
+### Item 5: stale goldens triage (2026-12-03)
+Method: throwaway detached worktree of main (49e22fe, the branch point; node_modules linked) and the branch, same specs (`golden.spec.mjs gravity.spec.mjs notation-reroll.spec.mjs`, host run).
+
+| failing at the start | on main | classification and action |
+|---|---|---|
+| `golden/notation.json` | fails (main's own golden vs the branch grammar) | **intended**: d7 is now a valid die ("d7 not supported" -> `1d7`), d0 error text is the new range message. Re-recorded; diff reviewed (22 lines: d7 parse/format, two d0 messages). |
+| `golden/screens-1280x800.json`, `screens-390x740.json` | fails | **intended**: the More dice button and panel anchors (`moredice`, `mdbtn`, ...) are new elements, and d14, d16 and rhombic d12 left the standard row (they live in More dice). Re-recorded; diff is 211 added and 11 removed lines per file, all of those two kinds. |
+| `oddball.spec` d3 "page errors / console errors" | spec does not exist on main | **real regression, fixed**: `permuteCollider` (contact-order fix) rotated a face's start vertex so that the first three vertices of the d3's flat cap (a polygon with extra edge vertices) were collinear and cannon logged "face normals pointing into the shape" four times. The start vertex is now chosen so the first three vertices form a proper corner (`src/contact-order.js`); the d3 test and `contact-order.spec` pass. |
+| `gravity.spec` flick arc | passes on main and, rerun, on the branch | not reproduced (it failed earlier under load; no change). |
+| `notation-reroll` "physics reroll ... reproducible with a seed" | **fails identically on main** | **not caused by this branch and not explained**: `once(seed)` twice in the shared page gives different `final` faces. Suspects: state left in the shared page by `app.reset(seed)` (not the per-roll collider stream: main has none). Left red, not papered over. |
+| `golden/rolls.json`, `boot-*.json` | **fail on main** (main's recorded values differ on this host) | pass on the branch (re-recorded after the contact-order fix on this host); the main failure is a host/recording difference, not this branch. |

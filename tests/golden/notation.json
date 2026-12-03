@@ -525,20 +525,32 @@
   {
    "s": "d7",
    "p": {
-    "error": "d7 not supported (use d4 d6 d8 d10 d%/d100 d12 d14 d16 d20)"
+    "terms": [
+     {
+      "count": 1,
+      "sides": 7
+     }
+    ],
+    "mod": 0
    },
    "strict": {
-    "error": "d7 not supported (use d4 d6 d8 d10 d%/d100 d12 d14 d16 d20)"
+    "terms": [
+     {
+      "count": 1,
+      "sides": 7
+     }
+    ],
+    "mod": 0
    },
-   "fmt": null
+   "fmt": "1d7"
   },
   {
    "s": "d0",
    "p": {
-    "error": "d0 not supported (use d4 d6 d8 d10 d%/d100 d12 d14 d16 d20)"
+    "error": "d0 is out of range: any N from 2 to 120 works"
    },
    "strict": {
-    "error": "d0 not supported (use d4 d6 d8 d10 d%/d100 d12 d14 d16 d20)"
+    "error": "d0 is out of range: any N from 2 to 120 works"
    },
    "fmt": null
   },

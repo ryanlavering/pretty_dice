@@ -176,6 +176,59 @@
      168
     ]
    },
+   "moredice": {
+    "tag": "div",
+    "cls": "",
+    "shown": true,
+    "box": [
+     18,
+     668,
+     354,
+     38
+    ]
+   },
+   "mdbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": true,
+    "box": [
+     18,
+     668,
+     354,
+     38
+    ],
+    "text": "More dice"
+   },
+   "mdpanel": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "mdn": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "mdmsg": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "mdnlist": {
+    "tag": "div",
+    "cls": "mdcol",
+    "shown": false
+   },
+   "mdvlist": {
+    "tag": "div",
+    "cls": "mdcol",
+    "shown": false
+   },
+   "mddesc": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
    "customctl": {
     "tag": "div",
     "cls": "",
@@ -1279,11 +1332,9 @@
    "d%",
    "d12",
    "d20",
-   "d14",
-   "d16",
    "Standard 7",
    "Custom",
-   "rhombic d12",
+   "#mdbtn More dice▾",
    "#gravityreset Reset",
    "#soundtest Test sound",
    "#sndaud Audition",
@@ -1530,6 +1581,59 @@
      354,
      168
     ]
+   },
+   "moredice": {
+    "tag": "div",
+    "cls": "",
+    "shown": true,
+    "box": [
+     18,
+     791,
+     354,
+     38
+    ]
+   },
+   "mdbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": true,
+    "box": [
+     18,
+     791,
+     354,
+     38
+    ],
+    "text": "More dice"
+   },
+   "mdpanel": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "mdn": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "mdmsg": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "mdnlist": {
+    "tag": "div",
+    "cls": "mdcol",
+    "shown": false
+   },
+   "mdvlist": {
+    "tag": "div",
+    "cls": "mdcol",
+    "shown": false
+   },
+   "mddesc": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
    },
    "customctl": {
     "tag": "div",
@@ -2743,11 +2847,9 @@
    "d%",
    "d12",
    "d20",
-   "d14",
-   "d16",
    "Standard 7",
    "Custom",
-   "rhombic d12",
+   "#mdbtn More dice▾",
    "Solid plastic",
    "Swirled plastic",
    "Metallic plastic",
@@ -2994,6 +3096,59 @@
      354,
      168
     ]
+   },
+   "moredice": {
+    "tag": "div",
+    "cls": "",
+    "shown": true,
+    "box": [
+     18,
+     791,
+     354,
+     38
+    ]
+   },
+   "mdbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": true,
+    "box": [
+     18,
+     791,
+     354,
+     38
+    ],
+    "text": "More dice"
+   },
+   "mdpanel": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "mdn": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "mdmsg": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "mdnlist": {
+    "tag": "div",
+    "cls": "mdcol",
+    "shown": false
+   },
+   "mdvlist": {
+    "tag": "div",
+    "cls": "mdcol",
+    "shown": false
+   },
+   "mddesc": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
    },
    "customctl": {
     "tag": "div",
@@ -4306,11 +4461,9 @@
    "d%",
    "d12",
    "d20",
-   "d14",
-   "d16",
    "Standard 7",
    "Custom",
-   "rhombic d12",
+   "#mdbtn More dice▾",
    "Solid plastic",
    "Swirled plastic",
    "Metallic plastic",
@@ -4487,6 +4640,46 @@
    "shapes": {
     "tag": "div",
     "cls": "grid",
+    "shown": false
+   },
+   "moredice": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "mdbtn": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "mdpanel": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "mdn": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "mdmsg": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "mdnlist": {
+    "tag": "div",
+    "cls": "mdcol",
+    "shown": false
+   },
+   "mdvlist": {
+    "tag": "div",
+    "cls": "mdcol",
+    "shown": false
+   },
+   "mddesc": {
+    "tag": "div",
+    "cls": "",
     "shown": false
    },
    "customctl": {
