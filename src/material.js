@@ -102,6 +102,7 @@ vec3 volume(vec3 p, vec3 v, vec3 n, out vec3 glow){
   }
   return acc/ws;
 }`;
+const CC_ENV_CAP='0.25';
 export function makeMaterial(atlas,uni=U){
   const m=new THREE.MeshPhysicalMaterial({color:0xffffff, bumpMap:atlas.bump, bumpScale:2.2});
   m.userData.fx={uGlow:{value:0},uGray:{value:0},uGlowCol:{value:new THREE.Color(0xffcf4a)}};   // nat 20 glow / nat 1 desaturation
@@ -146,6 +147,10 @@ export function makeMaterial(atlas,uni=U){
       .replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
         if(uFlake>0.){ vec3 fc=floor(vOP*140.); vec3 r=h33(fc)-.5; float on=step(.55,h13(fc+7.));
           normal = normalize(normal + (normalMatrix_dummy(r))*uFlake*on*(1.-pm)); }`)
+      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+        #ifdef USE_CLEARCOAT
+          clearcoatSpecularIndirect = min(clearcoatSpecularIndirect, vec3(${CC_ENV_CAP}));   // the coat reflects the flat face normal (no bump or flake), so a facet that mirrors one of the studio's HDR ceiling lights went flat white; cap the HDR peak, ordinary reflections stay below it
+        #endif`)
       .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
         #ifdef USE_TRANSMISSION
           material.transmission *= (1.-pm);
