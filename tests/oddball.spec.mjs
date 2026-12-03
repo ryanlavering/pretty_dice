@@ -164,3 +164,11 @@ test('oddball d18: built mesh has no NaN positions, normals or UVs, and the full
   expect(r.faces).toBe(18);
   expect(r.calls).toBeGreaterThan(0);
 });
+
+test('oddball d6~trapezohedron keeps its antipode numerals when the d6 style is pips (pips would print the face that is down)', async ({ app }) => {
+  await app.open({ query: 'oddball&shape=d6~trapezohedron' });
+  const layout = await app.run(async pd => { pd.state.d6Style = 'pips'; pd.state.shape = 'd6'; pd.state.notation = 'd6'; pd.buildDice(); const plain = pd.dice[0].atlas?.layout ?? null;
+    pd.state.shape = 'd6~trapezohedron'; pd.state.notation = 'd6~trapezohedron'; pd.buildDice(); return { plain, trap: pd.dice[0].atlas?.layout ?? null, name: pd.dice[0].name }; });
+  expect(layout.plain, 'a plain d6 uses pips').toBe('pips');
+  expect(layout.trap).toBe('edges');
+});

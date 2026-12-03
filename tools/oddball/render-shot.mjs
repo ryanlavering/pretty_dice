@@ -1,9 +1,10 @@
 // Full (non-lite) render screenshots, many shapes per page boot:
-//   node tools/oddball/render-shot.mjs OUT_DIR id[:face,face] ...   env EL (default 1.0; 1.5 = near top-down), ZOOM, AZ, LITE=1, W/H tile size
+//   node tools/oddball/render-shot.mjs OUT_DIR id[:face,face] ...   (faces: index or v<result>; also writes OUT_DIR/results.jsonl for sheet.py)   env EL (default 1.0; 1.5 = near top-down), ZOOM, AZ, LITE=1, W/H tile size
 // Faces: index, or 'v3' = the face that gives result 3. Caption shows result line vs numeral expected on top.
 // Boots once with the first shape, then switches shapes in-page (state.shape + buildDice).
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
 const args = process.argv.slice(2), out = args.shift();
 const lite = process.env.LITE === '1', base = 'http://127.0.0.1:8128';
 const server = spawn(process.execPath, [new URL('../../scripts/serve.mjs', import.meta.url).pathname, '8128'], { stdio: 'ignore' });
@@ -21,7 +22,7 @@ try {
     await page.evaluate(async id => { const pd = window.__pd; await document.fonts.ready; if (pd.state.shape !== id) { pd.state.shape = id; pd.state.notation = id; pd.buildDice(); } }, id);
     const labs = await page.evaluate(() => window.__pd.dice[0].labs);
     const list = fl ? fl.split(',').map(t => t[0] === 'v' ? labs.indexOf(+t.slice(1)) : +t) : [0];
-    for (const fi of list) {
+    for (const [li, fi] of list.entries()) {
       const info = await page.evaluate(async ({ fi, zoom, el, az, rr }) => {
         const pd = window.__pd, d = pd.dice[0];
         pd.simRoll({ rerolls: rr }); pd.poseDown(0, fi); pd.setView({ az, el, zoom: zoom || 1 }); pd.pause(); pd.renderOnce();
@@ -30,10 +31,12 @@ try {
         const c = document.getElementById('cap') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'cap' });
         c.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;color:#fff;font:700 22px sans-serif;background:#000a;padding:4px 10px';
         c.textContent = d.name + ' rest face ' + fi + ' | result (pd.faces): ' + pd.faces[0] + ' | expected on top: ' + d.labs[fi];
-        return { want: d.labs[fi], got: pd.faces[0] };
+        return { want: d.labs[fi], got: pd.faces[0], read: pd.SHAPES[pd.state.shape].read || null };
       }, { fi, zoom: +(process.env.ZOOM || 0), el: +(process.env.EL || 1.0), az: +(process.env.AZ || 0.5), rr: +(process.env.REROLLS || 0) });
       console.log(id, 'face', fi, JSON.stringify(info), ((Date.now() - t0) / 1000).toFixed(0) + 's');
-      await page.screenshot({ path: `${out}/${id.replace('~', '_')}-f${fi}.png`, clip: { x: 0, y: 0, width: 700, height: 470 } });
+      const file = `${id.replace('~', '_')}-${fl ? fl.split(',')[li] : 'f' + fi}.png`;
+      await page.screenshot({ path: `${out}/${file}`, clip: { x: 0, y: 0, width: 700, height: 520 } });
+      appendFileSync(`${out}/results.jsonl`, JSON.stringify({ id, file, face: fi, want: info.want, got: info.got, read: info.read }) + '\n');
     }
   }
 } finally { await browser.close(); server.kill(); }

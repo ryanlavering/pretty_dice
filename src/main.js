@@ -299,7 +299,7 @@ function buildDiceNow(keepRoll){
       if(s.labels.length===4&&faces.length===4&&L.d4Style==='tips'&&!s.glyphs){          // vertex value = label of the face opposite it
         const val=new Map(); faces.forEach((f,i)=>{ for(let v=0;v<s.verts.length;v++) if(!f.idx.includes(v)) val.set(v,labs[i]); });
         opts={layout:'tips',tips:faces.map(f=>f.idx.map(v=>val.get(v)))};
-      } else if(faces.length===6&&s.labels.length===6&&L.d6Style==='pips'&&!s.glyphs) opts={layout:'pips'};
+      } else if(faces.length===6&&s.labels.length===6&&L.d6Style==='pips'&&!s.glyphs&&SH.layout!=='edges') opts={layout:'pips'};   // not on the read-down d6 trapezohedron: its numbers sit at the antipode, pips would print the face that is down
       else if(SH.layout==='edges'&&!s.glyphs) opts={layout:'edges',edges:SH.edgeNumbers(faces,labs)};   // long dice: numbers near the long edges, read the face that is down
       if(faces.length>60) opts={...opts,shrink:.5};
       const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize}:opts), geo=buildGeometry(faces,atlas,SH.smooth?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap});
