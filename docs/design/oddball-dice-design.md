@@ -652,3 +652,26 @@ The apron width alone does nothing (0.9, 2 and 4 are identical at wallh 0.3) bec
 (The stall-and-reroll path gives coin and wall-propped rests a long tail of settle times; without the wall propping the mean drops by about a second.)
 **Tray-wide is NOT adopted (default `coin`), though the physics is better.** Reasons: (1) the existing physics specs state that dice rest inside the tray (`physics.spec.mjs` "inside tray x/z" with 0.25 tolerance, `flick.spec.mjs` "dice stay in the tray", the 24-dice settle test, the gravity arc spec): run with `?walls=all` six of them fail (d6 and d12 at x = 3.03 and 2.69 against a limit of 2.65), because dice now legitimately rest up to the apron beyond the old edge; those specs would have to be reinterpreted, which is a decision for the owner, not a side effect; (2) the tray is invisible (a faded mat), so nothing looks wrong, but the camera framing and every layout that assumes the tray edge would change for all dice. The numbers above show what it would buy: d20 first-settle lean 18.6 to 3.1%, d7 21.9 to 5.0%, no chi2 or settle-time penalty, and the no-escape test passes with `?walls=all` as well (476 throws, 14 families). To adopt it: set `WALLS_DEFAULT = 'all'`, widen the two spec tolerances by `rollWall.apron`, re-record the goldens in a separate commit. Screenshots: `/home/ryan/oddball-screenshots-v9/walls-d20-off.png`, `walls-d20-all.png` (dice near the edge look the same; the mat fades before the apron ends).
 **Tests.** `tests/walls.spec.mjs`: `@quick` engine version exposed and layout on for an all-coin tray only; `@slow` d2 and d2~square: under 8% of 300 seeded first settles lean (was 30 to 35%); `@slow` 14 shape families (coin, d4, d6, d8, d12, d20, sphere d7 and d13, d24, d30, d48, mapped d29, long d6) with 34 seeded throws each, every second one a strong flick, never leave the hard boundary or fall through the mat, once with the default and once with `?walls=all`. `rest-probe.mjs` honours `XQ="walls=..."`. Goldens: unchanged by this commit (`rolls.json`, boot goldens pass); the screens goldens fail only because of item 3.
+
+### Item 2: re-measure on the final build (engine e4: contact order, stability gate, coin walls)
+`tools/oddball/engine-bias.mjs --seed S --pages 14 --mult 100 --min-throws 2400 <id>` for seeds 11, 12, 13 (d97: 11 and 12; d11: 11 and 12), one die per throw, first settle then the re-roll path, lite render. chi2 per seed, in the order of the seeds (limit 0.999 in brackets); settle = first-settle simulated time in seconds, mean over the seeds (p10 / p90 of the first seed). Throws per die: 2408 (d29 2912, d97 9702), so the d2 numbers are about 1200 per face.
+
+| die | chi2 per seed (limit) | chi2/df per seed | settle mean (p10 / p90) | verdict |
+|---|---|---|---|---|
+| d2 | 0.0, 0.7, 0.3 (11.2) | 0.0, 0.66, 0.33 | 2.22 (1.57 / 3.00) | PASS (old 1.92/df) |
+| d2~square | 0.1, 1.1, 1.4 (11.2) | 0.08, 1.12, 1.40 | 2.25 (1.48 / 3.35) | PASS |
+| d3 | 7.3, 1.6, 2.2 (14.1) | 3.63, 0.78, 1.10 | 3.07 (1.70 / 5.92) | PASS |
+| d5 | 4.0, 5.4, 1.3 (18.7) | 0.99, 1.34, 0.34 | 3.85 (2.15 / 6.67) | PASS |
+| d7 sphere | 8.6, 3.0, 2.3 (22.7) | 1.44, 0.50, 0.38 | 3.98 (2.38 / 6.78) | PASS (old 2.94/df) |
+| d9 sphere | 10.2, 10.9, 2.8 (26.3) | 1.28, 1.36, 0.35 | 4.25 (2.38 / 7.03) | PASS |
+| d11 sphere | 12.3, 16.7 (29.8) | 1.23, 1.67 | 4.25 (2.57 / 6.95) | PASS (old 0.74/df: higher, inside the limit; see below) |
+| d13 sphere | 22.2, 5.4, 7.3 (33.1) | 1.85, 0.45, 0.61 | 4.37 (2.58 / 7.12) | PASS |
+| d6 | 6.8, 1.1, 6.9 (20.7) | 1.35, 0.22, 1.38 | 2.43 (1.78 / 3.02) | PASS |
+| d20 | 13.5, 23.1, 24.1 (43.9) | 0.71, 1.21, 1.27 | 3.63 (2.38 / 6.63) | PASS |
+| d12 | 7.1, 11.8, 12.6 (31.4) | 0.64, 1.07, 1.14 | 3.98 (2.42 / 6.85) | PASS |
+| d24 deltoidal | 21.7, 11.4, 20.4 (49.8) | 0.94, 0.50, 0.89 | 4.19 (2.67 / 6.67) | PASS |
+| d29 mapped | 25.8, 46.3, 37.8 (57.0) | 0.92, 1.65, 1.35 | 4.33 (2.63 / 7.05) | PASS (46.3 is close to the limit; pass 4 measured 34.2) |
+| d97 mapped | 88.0, 99.2 (144.6) | 0.92, 1.03 | 4.05 (2.33 / 6.58) | PASS (pass 4: 90.7) |
+| d7~gum (polygon) | 4.9, 12.4, 20.8 (22.7) | 0.81, 2.07, 3.47 | 2.92 (1.97 / 6.02) | PASS per seed, seed 13 at the limit: stays "experimental" |
+
+Nothing got worse than its earlier number beyond the one-seed noise of chi2 (about 1 per degree of freedom is the expectation). Flagged: d11 (1.23 and 1.67/df against the old 0.74, d11 has no wall-propped-end fix, only the stability gate), d29 (46.3 of 57.0 on seed 12), d7~gum seed 13 (3.47/df). Settle times are 2.2 s (coin) to 4.4 s (d13 sphere) first settle; the coin dropped about a second with the walls (no wall stalls), the sphere dice are about where pass 4 left them (d7 3.98 against 3.76 in pass 3).
