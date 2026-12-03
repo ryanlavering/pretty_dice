@@ -282,3 +282,16 @@ Owner direction: the standard 7 chips stay; every oddball shape sits behind one 
 - **P2** rd12 no longer takes part in Randomize-shape (it is an oddball entry now).
 - **D8 Chips (owner, 2026-12-02).** Oddball entries use ONE generic icon: a hexagon in the live design colour with N inside (`hexChip` in `src/main.js`, 28 px in the list; digits 46/40/31 units for 1/2/3 digits so d120 stays legible at 390 px). No per-shape icons. The three folded-in dice that already had proper drawn chips keep them: **d12~rhombic (was rd12), d14, d16** (their flat outline chips, so the standard look is unchanged). "(mapped)" stays in the entry text. Chips recolour with the design like the standard ones.
 - Screenshots: `/home/ryan/oddball-screenshots-v3/` (`tools/oddball/controls-shot.mjs`): desktop 1280 and phone 390 (2x), closed, open, N typed with variant select, picked, d120 row.
+
+## Coin flick spin (owner request, 2026-12-02)
+
+A d2 coin (`d2` and `d2~square` only; `d2~d6` and every other die are untouched) thrown by a flick or a mouse drag-release gets extra angular velocity, as if flipped by a thumb. Code: `COIN_FLIP` and `coinFlipSpin` next to the `FLICK_*` constants in `src/main.js`, applied in `startRoll` on the gesture branch only (the R key, Roll button and shake do not use it). The axis is horizontal and perpendicular to the throw (`y x dir`, a wheel rolling along the throw); the sign is forward (end over end toward the throw direction, i.e. into the tray) with probability `inwardBias` and backward otherwise; the strength is `spin * lerp(speedLo, speedHi, flickT(sp)) * (1 +- jitter)`, so it grows mildly with flick speed. One tuning object, `COIN_FLIP = {spin: 26 rad/s, speedLo: .7, speedHi: 1.25, inwardBias: .75, jitter: .25}` (strength 13 to 41 rad/s before the gravity `throwK`, against the existing random spin of up to +-25 per axis); a user option will plug in there later. Other dice draw no extra random numbers, so their seeded rolls are unchanged.
+
+Test: `tests/oddball-coin.spec.mjs`. The real gesture path ends in `startRoll(true, false, flickVel(dx,dy,ms))`; the headless hook is `pd.simRoll({flick:{dx,dy,ms}})`, which settles a roll and then throws it through exactly that call (a pointer-event path is already covered in `flick.spec.mjs`, and it ends in the same call). Results, 300 seeded throws each over 10 gestures (quick flicks and slow drags, every direction):
+
+| die | 1 / 2 | chi2 (limit 10.83) | first-settle void (rim) | left after re-rolls |
+|---|---|---|---|---|
+| d2 | 140 / 160 | 1.33 | 5/300 (1.7%) | 0 |
+| d2~square | 148 / 152 | 0.05 | 3/300 (1.0%) | 0 |
+
+Also tested: mean spin about the flip axis for 40 flicks is above 8 rad/s for both coins and below 8 for d2~d6, d6, d20.
