@@ -534,7 +534,7 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
   const syncN=()=>{ const n=nVal(); msg.textContent=''; msg.classList.remove('bad'); vsel.hidden=true; vsel.replaceChildren(); if(nin.value.trim()==='') return;
     if(!(n>=2&&n<=120)){ msg.textContent='N is 2 to 120.'; msg.classList.add('bad'); return; }
     const vs=n===100?[]:variantList(SHAPES,n); if(!vs.length){ msg.textContent=`No d${n} die. Nearest: ${nearSides(n)}.`; msg.classList.add('bad'); return; }
-    for(const v of vs){ const tag=v.mapped?' (mapped)':v.tuned&&!v.variant?' (tuned)':'', o=new Option(v.variant?`d${n}~${v.variant}${tag}`:`d${n} (default)${tag}`,v.id); vsel.append(o); }
+    for(const v of vs){ const tag=v.mapped?' (mapped)':v.tuned?' (experimental)':'', o=new Option(v.variant?`d${n}~${v.variant}${tag}`:`d${n} (default)${tag}`,v.id); vsel.append(o); }
     const pick=vs.find(v=>v.id===state.oddPick)||vs[0]; vsel.value=pick.id; vsel.hidden=false; msg.textContent=vs.length>1?`${vs.length-1} variant${vs.length>2?'s':''} of d${n}; the default is marked.`:`d${n} has no variants.`; desc.textContent=describeShape(SHAPES,vsel.value); };
   nin.addEventListener('input',syncN);
   nin.addEventListener('change',()=>{ syncN(); if(!vsel.hidden){ vsel.value=vsel.options[0].value; chooseMoreDie(vsel.value,false); } });

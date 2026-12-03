@@ -1,4 +1,4 @@
-// Tuned truncated spheres (docs/design/oddball-dice-design.md, "Tuned truncated spheres"): N flat faces from tuned planes, no void faces, default for N 26..120 that used mapped carriers.
+// Tuned truncated spheres (docs/design/oddball-dice-design.md, "Tuned truncated spheres"): N flat faces from tuned planes, no void faces, opt-in variants `dN~tuned` (experimental: the engine chi2 fails for N 37..113, so the mapped carriers stay the default).
 import { test, expect } from './helpers/app.mjs';
 
 const MODEL_N = [11, 29, 37, 61, 97, 119];   // the resting model runs on these in the quick tier (every N would take a minute)
@@ -9,12 +9,12 @@ test('@quick tuned dice: every N in the table has N numbered faces 1..N, all sta
   const res = await app.run(async () => {
     const O = await import('/src/oddball.js'), P = await import('/src/polyhedra.js'), T = await import('/src/oddball-tuned.js'), out = {};
     for (const N of Object.keys(T.TUNED).map(Number)) {
-      const id = N < 26 ? `d${N}~tuned` : `d${N}`, sh = P.SHAPES[id]; if (!sh) { out[N] = { missing: true }; continue; }
+      const id = `d${N}~tuned`, sh = P.SHAPES[id]; if (!sh) { out[N] = { missing: true }; continue; }
       const v = sh.verts(), R = Math.max(...v.map(x => x.length())); v.forEach(x => x.multiplyScalar(1 / R));
       const faces = P.hull(v), labs = P.assignLabels(faces, sh.labels), st = O.stableFaces(v, faces), inr = Math.min(...faces.map(f => f.d)), items = O.antipodeItems(faces, labs);
       const com = faces.reduce((a, f) => a, null);
       out[N] = { id, family: sh.family, faces: faces.length, labels: labs.filter(l => l != null).sort((a, b) => a - b), stable: st.length, read: sh.read, layout: sh.layout, inr, placed: items.reduce((a, it) => a + it.length, 0),
-        parse: window.__pd.parseNotation(id, true).error || 'ok', parseTuned: window.__pd.parseNotation('d' + N + '~tuned', true).error || 'ok', meta: O.tunedMeta(N), mapped: N >= 26 ? (P.SHAPES[`d${N}~mapped`] || {}).family : null,
+        parse: window.__pd.parseNotation(id, true).error || 'ok', parseTuned: window.__pd.parseNotation('d' + N + '~tuned', true).error || 'ok', meta: O.tunedMeta(N), mapped: N >= 26 ? (P.SHAPES[`d${N}`] || {}).family : null,
         desc: O.describeShape(P.SHAPES, id), voids: faces.length - labs.filter(l => l != null).length };
     }
     return out;
@@ -28,7 +28,7 @@ test('@quick tuned dice: every N in the table has N numbered faces 1..N, all sta
     expect(r.placed, `d${N}: every numeral placed on a face`).toBe(N);
     expect(r.parse).toBe('ok'); expect(r.parseTuned, `d${N}~tuned parses`).toBe('ok');
     expect(r.meta.maxRel, `d${N}: modelled deviation within the tuned tolerance`).toBeLessThan(0.05); expect(r.inr, `d${N}: inradius`).toBeGreaterThan(0.6);
-    expect(r.desc).toContain('tuned truncated sphere'); if (N >= 26) expect(r.mapped, `d${N}~mapped carrier kept`).toBe('mapped');
+    expect(r.desc).toContain('tuned truncated sphere'); expect(r.desc).toContain('Experimental'); if (N >= 26) expect(r.mapped, `d${N} default stays the mapped carrier`).toBe('mapped');
   }
 });
 
@@ -42,15 +42,15 @@ test('@quick tuned dice: the resting model on the stored planes keeps every face
   }
 });
 
-test('@quick tuned dice: grammar (default = ~tuned for N 26..120, ~mapped keeps the carrier, errors list the variants)', async ({ shared: app }) => {
+test('@quick tuned dice: grammar (default = the mapped carrier for N 26..120, ~tuned is the experimental opt-in, errors list the variants)', async ({ shared: app }) => {
   await app.reset(1);
   const r = await app.run(pd => { const e = s => pd.parseNotation(s, true).error || null; return { def: e('d37'), tuned: e('d37~tuned'), mapped: e('d37~mapped'), d11: e('d11~tuned'), bad: e('d37~long'), badd11: e('d11~nope'), d30: e('d30~tuned'), alias: e('d61~tune'), p: pd.parseNotation('2d37~mapped+3', true) }; });
   expect(r.def).toBeNull(); expect(r.tuned).toBeNull(); expect(r.mapped).toBeNull(); expect(r.d11).toBeNull(); expect(r.alias).toBeNull();
-  expect(r.bad).toContain('d37 (default)'); expect(r.bad).toContain('d37~mapped (mapped)'); expect(r.badd11).toContain('d11~tuned');
+  expect(r.bad).toContain('d37 (default)'); expect(r.bad).toContain('d37~tuned'); expect(r.badd11).toContain('d11~tuned');
   expect(r.d30).toMatch(/no ~variants|not a variant/);
 });
 
-for (const id of ['d11~tuned', 'd29~tuned', 'd61']) {
+for (const id of ['d11~tuned', 'd29~tuned', 'd61~tuned']) {
   test(`oddball ${id}: 6 seeded rolls settle with a label in 1..N and no void rest`, async ({ app }) => {
     test.setTimeout(120_000);
     const N = parseInt(id.slice(1), 10);

@@ -70,7 +70,7 @@ test('More dice: open, any N with variant select, pick, undo, persistence, descr
   await page.locator('#mdn').fill('7'); await expect(page.locator('#mdvar')).toBeVisible();
   const opts = await page.locator('#mdvar option').allTextContents();
   expect(opts).toEqual(['d7 (default)', 'd7~long', 'd7~prism', 'd7~d14 (mapped)']);
-  await page.locator('#mdn').fill('9'); await expect(page.locator('#mdvar')).toBeVisible(); expect(await page.locator('#mdvar option').allTextContents()).toEqual(['d9 (default)', 'd9~long', 'd9~d18 (mapped)', 'd9~tuned']); await page.locator('#mdn').fill('121'); await expect(page.locator('#mdvar')).toBeHidden(); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
+  await page.locator('#mdn').fill('9'); await expect(page.locator('#mdvar')).toBeVisible(); expect(await page.locator('#mdvar option').allTextContents()).toEqual(['d9 (default)', 'd9~long', 'd9~d18 (mapped)', 'd9~tuned (experimental)']); await page.locator('#mdn').fill('121'); await expect(page.locator('#mdvar')).toBeHidden(); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
   await page.locator('#mdn').fill('1'); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
   await page.locator('#mdn').fill('12'); expect(await page.locator('#mdvar option').allTextContents()).toContain('d12~rhombic');
   // selecting through the variant select uses the chip path
@@ -134,4 +134,12 @@ test('saved-settings migration: rd12 loads as d12~rhombic (settings, ?shape=, ba
   await expect(app.page.locator('#mdbtn')).not.toContainText('last:');
   // a saved formula that uses the old name still parses
   expect(await app.run(pd => { const p = pd.parseNotation('2rd12+1', true); return pd.fmtNotation(p.terms, p.mod, p.group); })).toBe('2d12~rhombic+1');
+});
+
+// A broken bundle (e.g. a multi-declarator `export const A=.., B=..` that build-static.py exports only the first name of) died at boot in the published artifact once.
+test('@quick built artifact boots through file:// without errors and More dice opens', async () => {
+  test.setTimeout(180_000);
+  const { execFileSync } = await import('child_process');
+  let out = ''; try { out = execFileSync('node', ['tools/oddball/bundle-boot.mjs'], { cwd: process.cwd(), encoding: 'utf8', stdio: 'pipe', timeout: 170_000 }); } catch (e) { throw new Error(String(e.stderr || e.stdout || e.message)); }
+  expect(out).toContain('bundle boot ok');
 });

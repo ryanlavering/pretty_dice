@@ -327,8 +327,8 @@ export function tunedVerts(N){
   for(const f of faces){ const p0=f.pts[0]; for(let k=1;k<f.pts.length-1;k++){ const a=f.pts[k], b=f.pts[k+1], vol=Math.abs(p0.dot(new THREE.Vector3().crossVectors(a,b)))/6; com.add(p0.clone().add(a).add(b).multiplyScalar(vol/4)); W+=vol; } }
   com.multiplyScalar(1/W); const out=vs.map(v=>v.sub(com)); let a=N*7919+1; for(let i=out.length-1;i>0;i--){ a=(Math.imul(a,1664525)+1013904223)>>>0; const j=a%(i+1); [out[i],out[j]]=[out[j],out[i]]; } return out;   // vertex order shuffled (see the design doc: the contact solver is order-sensitive)
 }
-/** First N whose default die is the tuned one (a mapped carrier is dN~mapped there). The engine harness measures the tuned dice biased above about N=35 (design doc), so the owner may raise this to 999 to keep the exact mapped carriers as the default. */
-export const TUNED_DEFAULT_FROM=26;
+/** First N whose default die is the tuned one (a mapped carrier is dN~mapped there). The engine harness measures the tuned dice biased above about N=35 (design doc), so 999 (never) keeps the exact mapped carriers as the default and `dN~tuned` is an experimental opt-in. */
+export const TUNED_DEFAULT_FROM=999;
 export const tunedMeta=N=>TUNED_META[N]?{maxRel:TUNED_META[N][0]/1000,minInr:TUNED_META[N][1]/1000}:null;
 export const tunedSides=()=>Object.keys(TUNED).map(Number);
 
@@ -356,6 +356,7 @@ export function resolveVariant(shapes,N,raw){
   const key=Object.prototype.hasOwnProperty.call(VARIANT_ALIASES,name)?VARIANT_ALIASES[name]:name;
   if(key==='') return {variant:null};
   if(key==='tuned'&&shapes['d'+N].family==='tuned') return {variant:null};   // the default die of this N is the tuned one
+  if(key==='mapped'&&shapes['d'+N].family==='mapped'&&!vs.some(v=>v.variant==='mapped')) return {variant:null};   // the default die of this N is the mapped carrier
   const hit=vs.find(v=>v.variant===key); if(hit) return {variant:hit.variant};
   const opts=vs.filter(v=>v.variant); const list=['d'+N+' (default)',...opts.map(v=>'d'+N+'~'+v.variant+(v.mapped?' (mapped)':''))].join(', ');
   return {error:opts.length?`d${N}~${name} is not a variant of d${N}. Valid: ${list}`:`d${N} has no ~variants (only the plain d${N})`};
@@ -364,7 +365,7 @@ export function resolveVariant(shapes,N,raw){
 export function describeShape(shapes,id){
   const o=shapes[id]; if(!o) return '';
   const nfaces=o.curved?null:o.labels.length, kind=o.carrier?`Mapped: a ${o.carrier} carrier with ${o.sides*(o.mult||1)} numbered faces${o.voids?` and ${o.voids} blank void face${o.voids>1?'s':''} (re-rolled, about ${(o.sides*o.mult/(o.sides*o.mult+o.voids)*100).toFixed(0)}% of throws count)`:' (every value twice)'}; exact, but not a true d${o.sides}.`:o.family==='mapped'?`Mapped: a ${o.labels.length}-faced die whose numbers repeat, so every value stays equally likely (a stand-in, not a true d${o.sides}).`
-    :o.tuned?`Native: tuned truncated sphere: ${o.sides} flat faces cut from a sphere, the planes tuned (by a resting model) so every face is about equally likely${tunedMeta(o.sides)?` (model deviation under ${Math.max(2,Math.ceil(tunedMeta(o.sides).maxRel*100))}%)`:''}; no void faces, not symmetric.`
+    :o.tuned?`Experimental: tuned truncated sphere: ${o.sides} flat faces cut from a sphere, the planes tuned (by a resting model) so every face is about equally likely${tunedMeta(o.sides)?` (model deviation under ${Math.max(2,Math.ceil(tunedMeta(o.sides).maxRel*100))}%)`:''}; no void faces, not symmetric.`
     :o.family==='long'?`Long die: a prism with pointed ends, fair by symmetry; the numbers sit near the long edges.`
     :o.curved?`Native: fair sphere-like die: ${o.sides} numbered sides, the rounded ends are re-rolled.`
     :o.unequal?`Prism with caps: tuned so every value is equally likely.`
