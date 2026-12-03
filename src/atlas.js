@@ -49,7 +49,7 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
   }
   const mk=(bg)=>{const c=document.createElement('canvas'); c.width=cols*cell; c.height=rows*cell; const g=c.getContext('2d'); g.fillStyle=bg; g.fillRect(0,0,c.width,c.height); return [c,g];};
   const [bc,bg]=mk('#fff'), [mc,mg]=mk('#000'), info=[];
-  const show=l=>pad2?String(l).padStart(2,'0'):String(l), px=(labels.some(l=>l!=null&&show(l).length>1)?112:136)*ks, weight=fontKey==='inter'?800:fontKey==='cinzel'?700:600;
+  const show=l=>pad2?String(l).padStart(2,'0'):String(l), px=(labels.some(l=>l!=null&&show(l).length>1)?112:136)*ks, weight=fontKey==='inter'?800:fontKey==='cinzel'?(ks<1?800:700):600;
   labels.forEach((lab,i)=>{
     const cx=(i%cols+.5)*cell, cy=(Math.floor(i/cols)+.5)*cell;
     if(lab==null){ info.push({halfDiag:1}); return; }      // a void face (oddball dice) stays blank
@@ -68,6 +68,6 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
     }
   });
   const tex=c=>{const t=new THREE.CanvasTexture(c); t.anisotropy=8; return t;};
-  return {bump:tex(bc), mask:tex(mc), cols, rows, cell, info};
+  return {bump:tex(bc), mask:tex(mc), cols, rows, cell, info, shrink:ks!==1?ks:0};
 }
 
