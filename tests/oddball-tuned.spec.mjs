@@ -44,7 +44,7 @@ test('@quick tuned dice: the resting model on the stored planes keeps every face
 
 test('@quick tuned dice: grammar (default = the mapped carrier for N 26..120, ~tuned is the experimental opt-in, errors list the variants)', async ({ shared: app }) => {
   await app.reset(1);
-  const r = await app.run(pd => { const e = s => pd.parseNotation(s, true).error || null; return { def: e('d37'), tuned: e('d37~tuned'), mapped: e('d37~mapped'), d11: e('d11~tuned'), bad: e('d37~long'), badd11: e('d11~nope'), d30: e('d30~tuned'), alias: e('d61~tune'), p: pd.parseNotation('2d37~mapped+3', true) }; });
+  const r = await app.run(pd => { const e = s => pd.parseNotation(s, true).error || null; return { def: e('d37'), tuned: e('d37~tuned'), mapped: e('d37~mapped'), d11: e('d11~tuned'), bad: e('d37~long'), badd11: e('d11~nope'), d30: e('d30~tuned'), alias: e('d61~tuned'), p: pd.parseNotation('2d37~mapped+3', true) }; });
   expect(r.def).toBeNull(); expect(r.tuned).toBeNull(); expect(r.mapped).toBeNull(); expect(r.d11).toBeNull(); expect(r.alias).toBeNull();
   expect(r.bad).toContain('d37 (default)'); expect(r.bad).toContain('d37~tuned'); expect(r.badd11).toContain('d11~tuned');
   expect(r.d30).toMatch(/no ~variants|not a variant/);
