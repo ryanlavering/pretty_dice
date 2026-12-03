@@ -478,9 +478,9 @@ Reading: d97 improves steadily (2.17 to 1.71), d20 and the coin are fixed or bet
 | d97 `~tuned` | 24256 | 163.8 (144.6) | 1.71 | 32.0% | 3.31 (2.05..4.62) | FAIL (closer; 131.6 at 120 per face passes) |
 | d97 mapped carrier | 11648 | 104.4 (144.6) | 1.09 | 30.9% | 3.75 (2.22..6.07) | PASS |
 | d7 sphere | 4000 | 17.6 (22.7) | 2.94 | 11.5% | 3.54 (2.30..5.53) | PASS (high ratio, same order as the baseline 2.33) |
-The tuned targets are NOT met: d37 and d97 `~tuned` still fail at 250 samples per face, so `TUNED_DEFAULT_FROM` stays 999 and d29 tuned was not re-run in the 250 table (d29 mapped carrier shown; d29 tuned passed marginally before).
+The tuned targets are NOT met: d37 and d97 `~tuned` still fail at 250 samples per face, so `TUNED_DEFAULT_FROM` stays 999. Other tuned dice at 250 per face, before to after: **d29 `~tuned` 87.5 (3.13 per df, FAIL) to 54.0 (1.93, PASS, limit 57.0: marginal, not a margin)**, d11 `~tuned` 44.4 (4.44) to 63.2 (6.32), both FAIL (limit 29.8; d11 `~tuned` is not the default and its earlier chi2 5.5 to 6.9 was measured at only 1100 samples).
 
-**Roll feel.** First-settle time distributions move by -2% to -10% (all within the 20% bound; p90 of the coin 5.55 to 5.12). Resting tilt (d20, 300 rolls, seed 3, share of rests with flat below 0.99): 6.7% before, 7.3% after (sym+perm), no leans either way.
+**Roll feel.** First-settle time distributions move by -2% to -10% (all within the 20% bound; p90 of the coin 5.55 to 5.12). Resting tilt (d20, 300 rolls, seed 3, share of rests with flat below 0.99): 6.7% before, 6.7% after (sym+perm; 7.3% with sym alone), no leans either way.
 
 **Void / cap rest rates (first settle, `fairness.mjs --dice 1 --min 80`, per settle; before / after):** d3 16.1 / 14.9%, d5 15.8 / 15.3%, d7 20.3 / 16.0%, d9 15.1 / 17.2%, d13 10.9 + 5.5 side / 11.8 + 7.2 side. Changes are inside the noise (about 1.3 points), the d7 drop (20.3 to 16.0) is the only one that might be real. So the owner's d7 end-rest complaint is the cap-fan geometry (earlier numbers 18% were the same measure), not the contact order.
 
