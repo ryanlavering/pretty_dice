@@ -7,17 +7,18 @@ test('@quick grammar: canonical form, aliases, case and spacing', async ({ share
   await app.reset(1);
   const r = await app.run(pd => {
     const f = s => { const p = pd.parseNotation(s, true); return p.error ? 'ERR ' + p.error : pd.fmtNotation(p.terms, p.mod, p.group); };
-    const o = {}; for (const s of ['d7~long', '3d7~long', ' 3 D7 ~ LONG ', 'd7~sphere', 'd7~round', 'd7', 'rd12', '2rd12', 'RD12', 'd12~rhombic', 'd12~rhomb', 'd12~RHOMBIC', 'd14', 'd16', 'd3~d6', 'd2~square', 'd2~flat', 'd2~bevel',
-      'd12~pentagonal', 'd24~pentagonal', 'd24~pent', 'd24~scal', 'd8~scal', 'd6~trap', 'd7~pointed', 'd7~prism', 'd7~prismatic', 'd7~longface', 'd7~faced', 'd5~faceted', 'd5~d10', 'd7~d14']) o[s] = f(s);
+    const o = {}; for (const s of ['d7~long', '3d7~long', ' 3 D7 ~ LONG ', 'd7~sphere', 'd7~round', 'd7', 'rd12', '2rd12', 'RD12', 'd12~rhombic', 'd12~rhomb', 'd12~RHOMBIC', 'd14', 'd16', 'd3~d6', 'd2~square', 'd2~flat', 'd2~bevel', 'd12~sphere',
+      'd12~pentagonal', 'd24~pentagonal', 'd24~pent', 'd24~scal', 'd8~scalenohedron', 'd8~scal', 'd6~trap', 'd7~pointed', 'd7~prism', 'd7~prismatic', 'd7~longface', 'd7~faced', 'd5~faceted', 'd5~d10', 'd7~d14']) o[s] = f(s);
     return o;
   });
   expect(r['d7~long']).toBe('1d7~long'); expect(r['3d7~long']).toBe('3d7~long'); expect(r[' 3 D7 ~ LONG ']).toBe('3d7~long');
-  expect(r['d7~sphere']).toBe('1d7'); expect(r['d7~round']).toBe('1d7'); expect(r['d7']).toBe('1d7'); expect(r['d2~bevel']).toBe('1d2');
-  for (const s of ['rd12', 'RD12', 'd12~rhombic', 'd12~rhomb', 'd12~RHOMBIC']) expect(r[s], s).toBe('1d12~rhombic');
-  expect(r['2rd12']).toBe('2d12~rhombic'); expect(r['d14']).toBe('1d14'); expect(r['d16']).toBe('1d16'); expect(r['d3~d6']).toBe('1d3~d6'); expect(r['d2~flat']).toBe('1d2~square');
-  expect(r['d24~pentagonal']).toBe('1d24~pent'); expect(r['d24~scal']).toMatch(/^ERR/);   // d24 has no scalenohedron
-  expect(r['d8~scal']).toBe('1d8~scalenohedron'); expect(r['d6~trap']).toBe('1d6~trapezohedron'); expect(r['d7~pointed']).toBe('1d7~long'); expect(r['d7~prismatic']).toBe('1d7~prism'); expect(r['d7~longface']).toBe('1d7~longface'); expect(r['d7~faced']).toBe('1d7~longface'); expect(r['d5~faceted']).toBe('1d5~longface');
-  expect(r['d12~pentagonal']).toMatch(/^ERR/); expect(r['d5~d10']).toBe('1d5~d10'); expect(r['d7~d14']).toBe('1d7~d14');
+  // Pass 3 item 1: no legacy aliases; only rd12 (saved settings) and the default's own name ~sphere survive
+  expect(r['d7~sphere']).toBe('1d7'); expect(r['d7']).toBe('1d7'); expect(r['d12~sphere']).toMatch(/^ERR/);
+  for (const s of ['d7~round', 'd2~bevel', 'd2~flat', 'd12~rhomb', 'd12~pentagonal', 'd24~pentagonal', 'd8~scal', 'd6~trap', 'd7~pointed', 'd7~prismatic', 'd7~faced', 'd5~faceted']) expect(r[s], s).toMatch(/^ERR/);
+  for (const s of ['rd12', 'RD12', 'd12~rhombic', 'd12~RHOMBIC']) expect(r[s], s).toBe('1d12~rhombic');
+  expect(r['2rd12']).toBe('2d12~rhombic'); expect(r['d14']).toBe('1d14'); expect(r['d16']).toBe('1d16'); expect(r['d3~d6']).toBe('1d3~d6'); expect(r['d2~square']).toBe('1d2~square');
+  expect(r['d24~pent']).toBe('1d24~pent'); expect(r['d24~scal']).toMatch(/^ERR/);   // d24 has no scalenohedron
+  expect(r['d8~scalenohedron']).toBe('1d8~scalenohedron'); expect(r['d7~prism']).toBe('1d7~prism'); expect(r['d7~longface']).toBe('1d7~longface'); expect(r['d5~d10']).toBe('1d5~d10'); expect(r['d7~d14']).toBe('1d7~d14');
 });
 
 test('@quick grammar: errors list the valid variants for that N', async ({ shared: app }) => {

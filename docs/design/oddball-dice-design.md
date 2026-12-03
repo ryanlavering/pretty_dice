@@ -275,7 +275,7 @@ Owner direction: the standard 7 chips stay; every oddball shape sits behind one 
 - **D2 Same state path.** An entry tap does what a standard chip does (Design: `state.shape`; Play: loads the dock formula, e.g. `1d7~long`); double-click or long press adds one to the formula. Undo and persistence are therefore unchanged.
 - **D3 Gate.** The `?oddball` / review gate is gone: the shapes are always registered. They stay out of: Randomize-shape (filtered by `group==='oddball'`), Standard 7 (fixed list), the games (fixed 6-sided specs), story/face-block sets (`FACE_SIDES` rejects them), and the d% pair. A bag design or set may hold an oddball die you chose yourself; the app never adds one on its own. Tests cover Randomize and face blocks.
 - **D4 Grammar.** One rule: `[count] dN [modifiers] [~variant]`, with `~variant` accepted straight after `dN` too (`d7~long@bone`), but not both. Modifiers (`r1`, `kh`, `adv`) go before `~variant`, because the variant name runs to the end of the token. Case-insensitive, whitespace-tolerant. The canonical form is printed back (aliases resolved, a default-variant alias dropped). Same names across shapes: `~long`, `~prism`, `~square`, `~trapezohedron`, `~scalenohedron`; mapped carriers are `~d6 ~d10 ~d14` and always shown "(mapped)". Errors list the valid variants for that N, or the nearest supported N.
-- **D5 Aliases.** `rd12` = `d12~rhombic` (also `3rd12`); `~sphere ~round ~plain ~default ~standard ~bevel` = the default die; `~rhomb`, `~pentagonal`, `~scal`, `~trap`, `~rhombo`, `~deltoid`, `~squared`, `~flat`, `~pointed`, `~stick`, `~prismatic` map to the canonical names. Saved `shape:'rd12'` (settings, designs, bags, `?shape=`) loads as `d12~rhombic`.
+- **D5 Aliases (SUPERSEDED by Pass 3 item 1: no legacy aliases at all).** `rd12` = `d12~rhombic` (also `3rd12`); `~sphere ~round ~plain ~default ~standard ~bevel` = the default die; `~rhomb`, `~pentagonal`, `~scal`, `~trap`, `~rhombo`, `~deltoid`, `~squared`, `~flat`, `~pointed`, `~stick`, `~prismatic` map to the canonical names. Saved `shape:'rd12'` (settings, designs, bags, `?shape=`) loads as `d12~rhombic`.
 - **D6 Persistence.** `state.oddPick` (settings, `prettydice.v1`, default `''`, validated against the registry on load) remembers the last oddball entry; the panel pre-highlights it. It is not part of undo or designs.
 - **D7 Mapped label.** "(mapped)" is in the chip label, the dock/top name, the result sub-line and the history/log notation.
 - **P1 (superseded 2026-12-02 by Phase 2 results below: any N now builds)** Any N from 2 to 120 means any N the registry can build (2 3 4 5 6 7 8 10 12 14 16 18 20 22 to 50 even, 60, 120); N such as 9, 11, 13 gets an error with the nearest supported N, not a new generated die. Generating odd-N spheres beyond 7 needs a fairness pass: owner call.
@@ -485,3 +485,49 @@ The tuned targets are NOT met: d37 and d97 `~tuned` still fail at 250 samples pe
 **Void / cap rest rates (first settle, `fairness.mjs --dice 1 --min 80`, per settle; before / after):** d3 16.1 / 14.9%, d5 15.8 / 15.3%, d7 20.3 / 16.0%, d9 15.1 / 17.2%, d13 10.9 + 5.5 side / 11.8 + 7.2 side. Changes are inside the noise (about 1.3 points), the d7 drop (20.3 to 16.0) is the only one that might be real. So the owner's d7 end-rest complaint is the cap-fan geometry (earlier numbers 18% were the same measure), not the contact order.
 
 **Golden numbers.** Seeded outcomes changed. `tests/golden/rolls.json` and `tests/golden/boot-*.json` (first-roll poses and results) re-recorded in one separate commit. `notation.json` and `screens-*.json` also differ from the files at HEAD but not because of this fix (the branch's d7 grammar and new screens were never re-recorded), so they are left untouched and still fail, as they did at 6f4fdd4 (together with `gravity.spec` flick arc, `notation-reroll` physics reroll, and `oddball.spec` d3 console errors, which fail identically at 6f4fdd4). Tests added: `tests/contact-order.spec.mjs` (`@quick` sweep direction alternates within and between steps; `@quick` collider permutation keeps the solid and is deterministic per roll; `@slow` 600 seeded throws of the d2 and the d6 stay under the 0.999 chi2 limit).
+
+
+## Owner pass 3 (2026-12-03)
+
+### Item 1: variant-name audit
+Rule (owner): every `~name` is the true polyhedron name, no legacy aliases except `rd12` (saved settings, `SHAPE_ALIASES`). `tools/oddball/audit-names.mjs` builds every named solid and counts faces, face type (triangle, rhombus, kite = two pairs of equal adjacent edges, general quad, pentagon), vertices, edges and vertex degrees; `oddball.spec.mjs` ("name audit", `@quick`) pins the table below.
+
+| id | label (now) | F | face type | V | E | V-E+F | vertex degrees |
+|---|---|---|---|---|---|---|---|
+| d4 | d4 | 4 | 4xtriangle | 4 | 6 | 2 | 4x3 |
+| d6 | d6 | 6 | 6xrhombus | 8 | 12 | 2 | 8x3 |
+| d8 | d8 | 8 | 8xtriangle | 6 | 12 | 2 | 6x4 |
+| d10 | d10 | 10 | 10xkite | 12 | 20 | 2 | 10x3 2x5 |
+| d12 | d12 | 12 | 12x5-gon | 20 | 30 | 2 | 20x3 |
+| d20 | d20 | 20 | 20xtriangle | 12 | 30 | 2 | 12x5 |
+| d14 | d14 | 14 | 14xkite | 16 | 28 | 2 | 14x3 2x7 |
+| d16 | d16 | 16 | 16xtriangle | 10 | 24 | 2 | 8x4 2x8 |
+| d12~rhombic | d12 rhombic dodecahedron | 12 | 12xrhombus | 14 | 24 | 2 | 8x3 6x4 |
+| d18 | d18 enneagonal trapezohedron | 18 | 18xkite | 20 | 36 | 2 | 18x3 2x9 |
+| d24 | d24 deltoidal icositetrahedron | 24 | 24xkite | 26 | 48 | 2 | 8x3 18x4 |
+| d30 | d30 rhombic triacontahedron | 30 | 30xrhombus | 32 | 60 | 2 | 20x3 12x5 |
+| d120 | d120 disdyakis triacontahedron | 120 | 120xtriangle | 62 | 180 | 2 | 30x4 20x6 12x10 |
+| d4~disphenoid | d4 tetragonal disphenoid | 4 | 4xtriangle | 4 | 6 | 2 | 4x3 |
+| d4~rhombic | d4 rhombic disphenoid | 4 | 4xtriangle | 4 | 6 | 2 | 4x3 |
+| d6~trapezohedron | d6 trigonal trapezohedron (chiral) | 6 | 6xquad | 8 | 12 | 2 | 8x3 |
+| d6~rhombohedron | d6 rhombohedron | 6 | 6xrhombus | 8 | 12 | 2 | 8x3 |
+| d8~scalenohedron | d8 tetragonal scalenohedron | 8 | 8xtriangle | 6 | 12 | 2 | 6x4 |
+| d12~scalenohedron | d12 hexagonal scalenohedron | 12 | 12xtriangle | 8 | 18 | 2 | 6x4 2x6 |
+| d12~tetartoid | d12 tetartoid (chiral) | 12 | 12x5-gon | 20 | 30 | 2 | 20x3 |
+| d12~deltoidal | d12 deltoidal dodecahedron | 12 | 12xkite | 14 | 24 | 2 | 8x3 6x4 |
+| d12~triakis | d12 triakis tetrahedron | 12 | 12xtriangle | 8 | 18 | 2 | 4x3 4x6 |
+| d24~hexakis | d24 hexakis tetrahedron | 24 | 24xtriangle | 14 | 36 | 2 | 6x4 8x6 |
+| d24~dyakis | d24 dyakis dodecahedron | 24 | 24xquad | 26 | 48 | 2 | 8x3 18x4 |
+| d24~triakis | d24 triakis octahedron | 24 | 24xtriangle | 14 | 36 | 2 | 8x3 6x8 |
+| d24~tetrakis | d24 tetrakis hexahedron | 24 | 24xtriangle | 14 | 36 | 2 | 6x4 8x6 |
+| d24~pent | d24 pentagonal icositetrahedron (chiral) | 24 | 24x5-gon | 38 | 60 | 2 | 32x3 6x4 |
+| d48 | d48 disdyakis dodecahedron | 48 | 48xtriangle | 26 | 72 | 2 | 12x4 8x6 6x8 |
+| d60 | d60 deltoidal hexecontahedron | 60 | 60xkite | 62 | 120 | 2 | 20x3 30x4 12x5 |
+| d60~triakis | d60 triakis icosahedron | 60 | 60xtriangle | 32 | 90 | 2 | 20x3 12x10 |
+| d60~pentakis | d60 pentakis dodecahedron | 60 | 60xtriangle | 32 | 90 | 2 | 12x5 20x6 |
+| d60~pent | d60 pentagonal hexecontahedron (chiral) | 60 | 60x5-gon | 92 | 150 | 2 | 80x3 12x5 |
+
+(The list also covers d22..d50: even N 22 to 50 are N/2-gonal trapezohedra (N = 2 mod 4, kites, V = N+2) or N/2-gonal bipyramids (N = 0 mod 4, triangles); their labels now say "11-gonal trapezohedron" and so on.)
+**Result.** Every geometry already matched its name, so no `~name` had to change; labels were made exact: d12~rhombic is the rhombic dodecahedron, d24 the deltoidal icositetrahedron, d30 the rhombic triacontahedron, d120 the disdyakis triacontahedron, d12~scalenohedron the hexagonal scalenohedron (12 triangles, V 8, E 18; "ditrigonal" is the crystal-class name), d6~trapezohedron the trigonal trapezohedron (chiral, D3: six general quadrilaterals, not kites; a kite trapezohedron with three-fold symmetry would be the rhombohedron). Notes: d24~hexakis (hexakis tetrahedron, Td only) and d24~tetrakis (tetrakis hexahedron, Oh) have the same combinatorics (V 14, degrees 6x4 8x6) and differ in symmetry and in face shape; d24~dyakis is the dyakis dodecahedron (Th, 24 general quadrilaterals), distinct from the deltoidal icositetrahedron (kites) with the same V/E. The d60 default is the deltoidal hexecontahedron (60 kites, V 62), d60~triakis a true triakis icosahedron (degrees 20x3 12x10), d60~pentakis the pentakis dodecahedron (12x5 20x6).
+Non-polyhedron variant names, kept: `~sphere` (the sphere die, d3..d25; also the only name that resolves to the default die, and only for those), `~long` (an elongated n-gonal bipyramid: n quads and 2n triangles, e.g. d7: 21 faces, V 16, E 35), `~longface` (same body, face numbers), `~prism` (d7: pentagonal prism, 5 quads + 2 pentagons, V 10, E 15), `~square` (d2: the coin with a square rim), `~tuned`, `~mapped` and `~dM` carriers (a die that names the carrier solid). **Pending owner decision:** whether `~long` should become `~elongated`; the labels now say "elongated n-gonal bipyramid".
+**Aliases dropped:** `round plain default standard std bevel beveled bevelled rhomb rhombus pentagonal pentagon scalene scal trap rhombo deltoid squared flat pointed stick faced faceted facelong longfaces prismatic tune fitted map carrier`. `VARIANT_ALIASES` is empty; `~sphere` is a special case in `resolveVariant`. Grammar tests updated (the old names now give the "is not a variant" error that lists the valid ones).

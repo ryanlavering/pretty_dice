@@ -212,3 +212,33 @@ test('oddball pass 2: sphere dice d5 and d7 get the standard edge rounding (more
   for (const id of ['d5', 'd7']) { expect(res[id][0.04].tris, `${id} rounded`).toBeGreaterThan(res[id][0].tris); expect(res[id][0.04].hull).toBe(res[id][0].hull); expect(res[id][0.04].faces).toBe(res[id][0].faces); }
   expect(res.d3[0.04].tris, 'd3 keeps its hard edges (its hull is too thin for the vertex shrink)').toBe(res.d3[0].tris);
 });
+
+// Pass 3 item 1: the name audit. Face count, face type, vertices, edges and vertex degrees computed from the built hull must match the true polyhedron named by the id.
+const NAME_AUDIT = {   // id: [F, V, E, face type, vertex degrees]
+  'd12~rhombic': [12, 14, 24, 'rhombus', '8x3 6x4'], 'd24': [24, 26, 48, 'kite', '8x3 18x4'], 'd30': [30, 32, 60, 'rhombus', '20x3 12x5'], 'd120': [120, 62, 180, 'triangle', '30x4 20x6 12x10'],
+  'd4~disphenoid': [4, 4, 6, 'triangle', '4x3'], 'd4~rhombic': [4, 4, 6, 'triangle', '4x3'], 'd6~trapezohedron': [6, 8, 12, 'quad', '8x3'], 'd6~rhombohedron': [6, 8, 12, 'rhombus', '8x3'],
+  'd8~scalenohedron': [8, 6, 12, 'triangle', '6x4'], 'd12~scalenohedron': [12, 8, 18, 'triangle', '6x4 2x6'], 'd12~tetartoid': [12, 20, 30, '5-gon', '20x3'], 'd12~deltoidal': [12, 14, 24, 'kite', '8x3 6x4'],
+  'd12~triakis': [12, 8, 18, 'triangle', '4x3 4x6'], 'd24~hexakis': [24, 14, 36, 'triangle', '6x4 8x6'], 'd24~dyakis': [24, 26, 48, 'quad', '8x3 18x4'], 'd24~triakis': [24, 14, 36, 'triangle', '8x3 6x8'],
+  'd24~tetrakis': [24, 14, 36, 'triangle', '6x4 8x6'], 'd24~pent': [24, 38, 60, '5-gon', '32x3 6x4'], 'd48': [48, 26, 72, 'triangle', '12x4 8x6 6x8'], 'd60': [60, 62, 120, 'kite', '20x3 30x4 12x5'],
+  'd60~triakis': [60, 32, 90, 'triangle', '20x3 12x10'], 'd60~pentakis': [60, 32, 90, 'triangle', '12x5 20x6'], 'd60~pent': [60, 92, 150, '5-gon', '80x3 12x5'],
+  'd18': [18, 20, 36, 'kite', '18x3 2x9'], 'd22': [22, 24, 44, 'kite', '22x3 2x11'], 'd28': [28, 16, 42, 'triangle', '14x4 2x14'], 'd7~prism': [7, 10, 15, 'mixed', '10x3'], 'd7~long': [21, 16, 35, 'mixed', '14x4 2x7'] };
+test('@quick name audit: every named solid has the faces, vertices, edges and face type of its polyhedron', async ({ app }) => {
+  await app.open({ query: 'oddball' });
+  const res = await app.run(async () => {
+    const P = await import('/src/polyhedra.js'), out = {};
+    for (const o of [...P.ODDBALLS, P.SHAPES['d12~rhombic']]) {
+      const f = P.hull(o.verts()), key = v => v.toArray().map(x => Math.round(x * 1e4)).join(','), vs = new Set(), es = new Set(), deg = {};
+      const shape = p => { const n = p.length; if (n === 3) return 'triangle'; const L = p.map((a, i) => a.distanceTo(p[(i + 1) % n])), eq = (a, b) => Math.abs(a - b) < 1e-3 * Math.max(a, b);
+        if (n === 4) return eq(L[0], L[1]) && eq(L[1], L[2]) && eq(L[2], L[3]) ? 'rhombus' : (eq(L[0], L[1]) && eq(L[2], L[3])) || (eq(L[1], L[2]) && eq(L[3], L[0])) ? 'kite' : 'quad'; return n + '-gon'; };
+      for (const fc of f) { const k = fc.pts.map(key); k.forEach((a, i) => { vs.add(a); const b = k[(i + 1) % k.length]; es.add(a < b ? a + '|' + b : b + '|' + a); }); }
+      for (const e of es) for (const a of e.split('|')) deg[a] = (deg[a] || 0) + 1;
+      const dh = {}; Object.values(deg).forEach(d => dh[d] = (dh[d] || 0) + 1);
+      const types = [...new Set(f.map(fc => shape(fc.pts)))];
+      out[o.id] = [f.length, vs.size, es.size, types.length === 1 ? types[0] : 'mixed', Object.entries(dh).sort((a, b) => a[0] - b[0]).map(([d, c]) => `${c}x${d}`).join(' ')];
+    }
+    return out;
+  });
+  for (const [id, want] of Object.entries(NAME_AUDIT)) expect(res[id], id).toEqual(want);
+  // the catalan names that share a combinatorial type are told apart by their degrees and symmetry: tetrakis hexahedron and hexakis tetrahedron share degrees (Td only vs Oh)
+  expect(res['d24~tetrakis'][4]).toBe(res['d24~hexakis'][4]);
+});

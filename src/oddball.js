@@ -305,9 +305,9 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
       get read(){ if(!rd){ const orb=orbit(group(G),seed); rd=orb.every(a=>orb.some(b=>a.dot(b)<-.999999))?'up':'down'; } return rd; }};
     return id.includes('~')?variant(id,o):Object.defineProperties({id},Object.getOwnPropertyDescriptors(o)); };
   // long dice: a prism with pointed (void) ends, numbers near the long edges
-  const long=n=>variant('d'+n+'~long',{label:'d'+n+' long',family:'long',read:'down',layout:'edges',nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:f=>longEdges(f)});
+  const long=n=>variant('d'+n+'~long',{label:'d'+n+' long (elongated '+n+'-gonal bipyramid)',family:'long',read:'down',layout:'edges',nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:f=>longEdges(f)});
   // long die, face numbering: the same body, each value printed once on a side face at the antipode of the face that gives it (clip-safe, see antipodeItems); the staggered-edge layout stays the default of ~long
-  const longface=n=>variant('d'+n+'~longface',{label:'d'+n+' long, face numbers',family:'long',read:'down',layout:'edges',faceNumbers:true,nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:antipodeItems});
+  const longface=n=>variant('d'+n+'~longface',{label:'d'+n+' long, face numbers (elongated '+n+'-gonal bipyramid)',family:'long',read:'down',layout:'edges',faceNumbers:true,nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:antipodeItems});
   // default odd N: a sphere cut by the planes of an N-gonal prism; numbers on the N side planes, caps and the sphere between are void
   const sphere=n=>{ const {ds}=sphereDiePlanes(n,SPHERE_DEFAULTS.e,sphereParams(n).dc,sphereParams(n).fan), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
     return {id:'d'+n,sides:n,label:'d'+n+' sphere',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,nfaces:n,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:f=>longEdges(f,pred)}; };
@@ -320,17 +320,17 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
     sphere(3), long(3), longface(3), mapped('d3~d6',()=>signs(1,1,1),[1,2,3,3,2,1],2),
     sphere(5), long(5), longface(5), mapped('d5~d10',()=>trapezohedron(5),[1,2,3,4,5,1,2,3,4,5],2),
     sphere(7), long(7), longface(7), prism, mapped('d7~d14',()=>trapezohedron(7),[1,2,3,4,5,6,7,1,2,3,4,5,6,7],2),
-    {id:'d18',sides:18,label:'d18 trapezohedron',family:'even',read:'up',verts:keep(()=>trapezohedron(9)),labels:range(1,18)},
-    solid('d24','d24 deltoidal','catalan','Oh',[1,1,1+Math.SQRT2]),
-    solid('d30','d30 rhombic','catalan','Ih',[0,0,1]),
-    solid('d120','d120 disdyakis','catalan','Ih',[0.1574,-0.9976,-0.8023]),   // owner round 2: MORE spherical (split points pushed out): inradius/circumradius 0.936 (old [1,2.1,3.7] 0.898), adjacent-face angles 9.0 to 23.4 degrees, from a 120-seed scan; see the design doc
+    {id:'d18',sides:18,label:'d18 enneagonal trapezohedron',family:'even',read:'up',verts:keep(()=>trapezohedron(9)),labels:range(1,18)},
+    solid('d24','d24 deltoidal icositetrahedron','catalan','Oh',[1,1,1+Math.SQRT2]),
+    solid('d30','d30 rhombic triacontahedron','catalan','Ih',[0,0,1]),
+    solid('d120','d120 disdyakis triacontahedron','catalan','Ih',[0.1574,-0.9976,-0.8023]),   // owner round 2: MORE spherical (split points pushed out): inradius/circumradius 0.936 (old [1,2.1,3.7] 0.898), adjacent-face angles 9.0 to 23.4 degrees, from a 120-seed scan; see the design doc
     // isohedra from the group sweep (Phase 1 item 2)
     solid('d4~disphenoid','d4 tetragonal disphenoid','isohedra','D2d',[1,1,.6]),
     solid('d4~rhombic','d4 rhombic disphenoid','isohedra','D2',[.4,.6,1]),
-    solid('d6~trapezohedron','d6 trigonal trapezohedron','isohedra','D3',[.9,.3,.8]),
+    solid('d6~trapezohedron','d6 trigonal trapezohedron (chiral)','isohedra','D3',[.9,.3,.8]),
     solid('d6~rhombohedron','d6 rhombohedron','isohedra','D3d',[0,.5,1]),
     solid('d8~scalenohedron','d8 tetragonal scalenohedron','isohedra','D2d',[.5,.8,.6]),
-    solid('d12~scalenohedron','d12 ditrigonal scalenohedron','isohedra','D3d',[.3,.5,.8]),
+    solid('d12~scalenohedron','d12 hexagonal scalenohedron','isohedra','D3d',[.3,.5,.8]),
     solid('d12~tetartoid','d12 tetartoid (chiral)','isohedra','T',[1,.35,.8]),
     solid('d12~deltoidal','d12 deltoidal dodecahedron','isohedra','Td',[1,1,.4]),
     solid('d12~triakis','d12 triakis tetrahedron','catalan','Td',[-0.17317178,-0.17317178,0.96954787]),
@@ -348,7 +348,7 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
   ];
   // even N 18-50 by the readable-top rule, skipping the N that already have a better named shape (18, 24, 30, 48)
   for(let N=22;N<=50;N+=2){ if([24,30,48].includes(N)) continue; const h=N/2;
-    list.push({id:'d'+N,sides:N,label:'d'+N+(N%4===2?' trapezohedron':' bipyramid'),family:'even',read:'up',verts:keep(N%4===2?()=>trapezohedron(h):()=>dipyramid(h,1)),labels:range(1,N)}); }
+    list.push({id:'d'+N,sides:N,label:'d'+N+' '+h+'-gonal '+(N%4===2?'trapezohedron':'bipyramid'),family:'even',read:'up',verts:keep(N%4===2?()=>trapezohedron(h):()=>dipyramid(h,1)),labels:range(1,N)}); }
   const tunedDie=(N,asVariant)=>{ const o={sides:N,label:'d'+N+' tuned',family:'tuned',read:'down',layout:'edges',tuned:true,unequal:true,generated:true,verts:keep(()=>tunedVerts(N)),labels:range(1,N),edgeNumbers:antipodeItems};
     return asVariant?variant('d'+N+'~tuned',o):Object.defineProperties({id:'d'+N},Object.getOwnPropertyDescriptors(o)); };
   // Phase 2: odd N 9..25 (sphere default, ~long, mapped ~d2N) and a mapped carrier for every other N in 2..120 (docs/design/oddball-dice-design.md, "Phase 2 results")
@@ -387,10 +387,8 @@ export const tunedMeta=N=>TUNED_META[N]?{maxRel:TUNED_META[N][0]/1000,minInr:TUN
 export const tunedSides=()=>Object.keys(TUNED).map(Number);
 
 /* ---------- grammar helpers (docs/design/oddball-dice-design.md, "Controls and grammar refinement") ---------- */
-/** Aliases for the text after "~". '' = the default die of that N (the canonical form drops it). */
-export const VARIANT_ALIASES={sphere:'',round:'',plain:'',default:'',standard:'',std:'',bevel:'',beveled:'',bevelled:'',
-  rhomb:'rhombic',rhombus:'rhombic',pentagonal:'pent',pentagon:'pent',scalene:'scalenohedron',scal:'scalenohedron',trap:'trapezohedron',rhombo:'rhombohedron',
-  deltoid:'deltoidal',squared:'square',flat:'square',pointed:'long',stick:'long',faced:'longface',faceted:'longface',facelong:'longface',longfaces:'longface',prismatic:'prism',tune:'tuned',fitted:'tuned',map:'mapped',carrier:'mapped'};
+/** Pass 3 item 1: every `~name` is the true polyhedron name (or the die's own kind: long, longface, prism, tuned, mapped, a carrier dM, square). No legacy aliases: the only old id kept is `rd12` (SHAPE_ALIASES in polyhedra.js, saved settings). `~sphere` is the real name of the default of the odd N 3..25 (a sphere die), so it resolves to that default and to nothing else. */
+export const VARIANT_ALIASES={};
 export const N_MIN=2, N_MAX=120;
 /** The variants a die of N sides has: [{variant, id, mapped, label}] (default first, as variant ''). shapes = the SHAPES registry. */
 export function variantList(shapes,N){
@@ -409,6 +407,7 @@ export function resolveVariant(shapes,N,raw){
     return {error:N<N_MIN||N>N_MAX?`d${N} is out of range (N is ${N_MIN} to ${N_MAX})`:`d${N} is not available${near?' (nearest: '+near+')':''}`}; }
   const key=Object.prototype.hasOwnProperty.call(VARIANT_ALIASES,name)?VARIANT_ALIASES[name]:name;
   if(key==='') return {variant:null};
+  if(key==='sphere'&&shapes['d'+N].curved) return {variant:null};   // d7~sphere is the default sphere die; the canonical form drops it
   if(key==='tuned'&&shapes['d'+N].family==='tuned') return {variant:null};   // the default die of this N is the tuned one
   if(key==='mapped'&&shapes['d'+N].family==='mapped'&&!vs.some(v=>v.variant==='mapped')) return {variant:null};   // the default die of this N is the mapped carrier
   const hit=vs.find(v=>v.variant===key); if(hit) return {variant:hit.variant};
