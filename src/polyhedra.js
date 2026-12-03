@@ -30,7 +30,8 @@ export const SHAPES = {
   ...ODDBALL_SHAPES,   // oddball dice (docs/design/oddball-dice-design.md): always registered; reached only through the More dice control or typed notation
 };
 Object.defineProperty(SHAPES,'rd12',{value:SHAPES['d12~rhombic'],enumerable:false});   // old id: saved looks, bags and ?shape=rd12 keep loading
-export const SHAPE_ALIASES={rd12:'d12~rhombic'}, canonShape=id=>SHAPE_ALIASES[id]||id;
+export const SHAPE_ALIASES={rd12:'d12~rhombic'};
+export const canonShape=id=>SHAPE_ALIASES[id]||id;   // one declarator per export: scripts/build-static.py only bundles the first name of a multi-declarator export
 
 export function hull(verts){
   if(verts.length>90) return hullFast(verts);   // oddball truncated spheres: the O(n^4) loop below is for the small standard solids
