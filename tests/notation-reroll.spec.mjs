@@ -83,12 +83,13 @@ test('physics reroll: matching dice get the ring, then only they are re-thrown o
   const once = async seed => { await app.reset(seed); return app.run(pd => {
     pd.state.autoReroll = true; pd.state.notation = '6d6r<=3'; pd.state.shape = 'custom'; pd.buildDice(); pd.startRoll(false, false);
     pd.step(1500); const first = pd.faces.slice(), pend = pd.rrPending, rings = pd.rrRingCount, hidden = !document.querySelector('#result').classList.contains('on');
-    const posBefore = pd.bodies.map(b => b.position.toArray());
-    pd.settleRoll(); const e = pd.bag.log.at(-1); return { first, pend, rings, hidden, orig: pd.rrOrig, final: pd.faces.slice(), detail: e && e.detail, total: e && +e.total, rerolls: pd.rrOrig.length }; }); };
+    const posBefore = pd.bodies.map(b => b.position.toArray()), leaning = pd.leans.some(Boolean);
+    pd.settleRoll(); const e = pd.bag.log.at(-1); return { first, pend, leaning, rings, hidden, orig: pd.rrOrig, final: pd.faces.slice(), detail: e && e.detail, total: e && +e.total, rerolls: pd.rrOrig.length }; }); };
   let seen = 0;
   for (const seed of [11, 12, 13, 14, 15]) {
     const a = await once(seed), b = await once(seed);
     expect(b.detail).toBe(a.detail); expect(b.final).toEqual(a.final);
+    if (a.leaning) continue;   // a die flagged leaning (static-stability gate, pass 4) takes the lean path first: no reroll is pending then; the seed is still reproducible (asserted above)
     expect(a.pend === null ? [] : a.pend).toEqual(a.first.map((v, i) => v <= 3 ? i : -1).filter(i => i >= 0));
     if (!a.pend) { expect(a.detail).not.toContain('→'); continue; }
     seen++; expect(a.rings).toBe(a.pend.length); expect(a.hidden).toBe(true);
