@@ -219,7 +219,9 @@ export function sphereDiePlanes(n,e,dc,fan=0){
 export const SPHERE_DEFAULTS={ e:0.75, dc:0.86, fan:1.03, K:24, poles:true };
 /** d3 keeps the flat cap (dc 0.9): its fan facets give a degenerate hull the physics engine rejects (cannon: face normals pointing into the shape). */
 export const sphereParams=n=>n<5?{dc:0.9,fan:0}:{dc:SPHERE_DEFAULTS.dc,fan:SPHERE_DEFAULTS.fan};
-export function sphereDie(n,opts={}){ const {e,dc,fan,K,poles}={...SPHERE_DEFAULTS,...sphereParams(n),...opts}; const pts=truncatedSphere(sphereDiePlanes(n,e,dc,fan).planes,K); if(poles&&fan>0&&n>=5) pts.push(V(0,0,1),V(0,0,-1)); return pts; }   // poles: a sphere vertex at each end turns the flat polygon where the fan facets meet into a low cone of N triangles
+/** Effective sphere-die parameters of n (defaults, per-n rule, then the test override globalThis.__SPHERE_OVERRIDE used by tools/oddball/fairness.mjs --sphere to scan geometries). spike: the pole vertex sits at z = 1 + spike. */
+export const sphereCfg=(n,opts={})=>({...SPHERE_DEFAULTS,...sphereParams(n),...(globalThis.__SPHERE_OVERRIDE||{}),...opts});
+export function sphereDie(n,opts={}){ const {e,dc,fan,K,poles,spike=0}=sphereCfg(n,opts); const pts=truncatedSphere(sphereDiePlanes(n,e,dc,fan).planes,K); if(poles&&fan>0&&n>=5) pts.push(V(0,0,1+spike),V(0,0,-1-spike)); return spike?pts.map(p=>p.multiplyScalar(1/(1+spike))):pts; }   // a spike makes the pole the circumradius: scale so the die still has radius 1 (the numbered faces then sit at ds/(1+spike))   // poles: a sphere vertex at each end turns the flat polygon where the fan facets meet into a low cone of N triangles
 
 /* ---------- prism die (d7~prism): numbered caps and sides, read face-down ---------- */
 export function prismVerts(n,hh){ const v=[]; for(const z of [hh,-hh]) for(let k=0;k<n;k++){ const t=TWO_PI*k/n; v.push(V(Math.cos(t),Math.sin(t),z)); } return v; }
@@ -309,7 +311,7 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
   // long die, face numbering: the same body, each value printed once on a side face at the antipode of the face that gives it (clip-safe, see antipodeItems); the staggered-edge layout stays the default of ~long
   const longface=n=>variant('d'+n+'~longface',{label:'d'+n+' long, face numbers (elongated '+n+'-gonal bipyramid)',family:'long',read:'down',layout:'edges',faceNumbers:true,nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:antipodeItems});
   // default odd N: a sphere cut by the planes of an N-gonal prism; numbers on the N side planes, caps and the sphere between are void
-  const sphere=n=>{ const {ds}=sphereDiePlanes(n,SPHERE_DEFAULTS.e,sphereParams(n).dc,sphereParams(n).fan), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
+  const sphere=n=>{ const ds=(c=>sphereDiePlanes(n,c.e,c.dc,c.fan).ds/(1+(c.spike||0)))(sphereCfg(n)), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
     return {id:'d'+n,sides:n,label:'d'+n+' sphere',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,nfaces:n,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:f=>longEdges(f,pred)}; };
   const mapped=(id,verts,labels,mult)=>variant(id,{label:id.split('~')[0]+' on '+id.split('~')[1]+' (mapped)',family:'mapped',read:'up',verts:keep(verts),labels,mult});
   const prism=variant('d7~prism',{label:'d7 pentagonal prism',family:'odd',read:'down',layout:'edges',unequal:true,nfaces:7,verts:keep(()=>prismVerts(5,PRISM_HH)),labels:range(1,7),labelFaces:prismLabels,edgeNumbers:prismEdges});

@@ -20,6 +20,7 @@ let allOk = true;
 try {
   for (const id of shapes) {
     const N = parseInt(id.slice(1), 10), throws = Math.ceil(minPer * N / perThrow), page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+    if (process.env.PD_SPHERE) await page.addInitScript(o => { globalThis.__SPHERE_OVERRIDE = o; }, JSON.parse(process.env.PD_SPHERE));   // sphere-die geometry override, e.g. PD_SPHERE='{"dc":0.8,"fan":1.2,"spike":0.1}'
     page.on('pageerror', e => console.error(`[pageerror] ${e.message}`));
     await page.goto(`${base}/index.html?libs=local&oddball&lite&seed=${seed0}&shape=custom&notation=${perThrow}${id}`);
     await page.waitForFunction(() => window.__ready && window.__pd, null, { timeout: 60_000 });
