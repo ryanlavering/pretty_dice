@@ -37,10 +37,15 @@ export const GROUP_ORDER={T:12,Th:24,Td:24,O:24,Oh:48,I:60,Ih:120,D2:4,D3:6,D2d:
 export const group=memo(name=>GROUPS[name]?GROUPS[name]():withInversion(GROUPS[name==='D3d'?'D3':name[0]]()));   // 'T' 'O' 'I' 'D2' 'D3' 'Td' 'D2d' 'D4d' and the centrosymmetric 'Th' 'Oh' 'Ih' 'D3d'
 
 /** Orbit of a unit seed direction under G (deduped). */
+export function snapSeed(G, seed){   // a seed stored to a few digits that lies on a mirror plane or axis (within 1e-5) is moved exactly onto it, so the orbit and every face stay exact
+  const s=new THREE.Vector3(...seed).normalize(), ap=m=>new THREE.Vector3(m[0]*s.x+m[1]*s.y+m[2]*s.z,m[3]*s.x+m[4]*s.y+m[5]*s.z,m[6]*s.x+m[7]*s.y+m[8]*s.z), H=G.filter(m=>ap(m).distanceToSquared(s)<1e-10);
+  if(H.length<2) return s;
+  const o=new THREE.Vector3(); for(const m of H) o.add(ap(m)); return o.multiplyScalar(1/H.length).normalize();
+}
 export function orbit(G, seed){
-  const s=new THREE.Vector3(...seed).normalize(), out=new Map();
-  for(const m of G){ const p=new THREE.Vector3(m[0]*s.x+m[1]*s.y+m[2]*s.z,m[3]*s.x+m[4]*s.y+m[5]*s.z,m[6]*s.x+m[7]*s.y+m[8]*s.z), k=p.toArray().map(x=>Math.round(x*1e5)+0).join(','); if(!out.has(k)) out.set(k,p); }
-  return [...out.values()];
+  const s=snapSeed(G,seed), out=[];
+  for(const m of G){ const p=new THREE.Vector3(m[0]*s.x+m[1]*s.y+m[2]*s.z,m[3]*s.x+m[4]*s.y+m[5]*s.z,m[6]*s.x+m[7]*s.y+m[8]*s.z); if(!out.some(q=>q.distanceToSquared(p)<1e-10)) out.push(p); }   // distance test, not rounding: a seed stored to 7 digits on a mirror plane still gives the orbit of its plane
+  return out;
 }
 /** The solid whose face normals are the orbit of seed under G: vertices are the polar dual of hull(orbit), n/d per hull face. */
 export const orbitSolid=(hull,G,seed)=>hull(orbit(G,seed)).map(f=>f.n.clone().multiplyScalar(1/f.d));
@@ -282,6 +287,9 @@ export function carrierFor(list,N){ let best=null; for(const o of list){ if(!isC
 function mappedCarrier(id,N,c){ const M=c.sides, mult=Math.floor(M/N), used=N*mult, [base,v]=id.split('~'), o={id,sides:N,label:`d${N} on d${M} (mapped)`,family:'mapped',read:'up',carrier:'d'+M,voids:M-used,mult,nfaces:used,
     verts:c.verts,labels:range(1,M),labelFaces:faces=>faces.map((f,i)=>i<used?i%N+1:null)};
   return v?Object.defineProperties({id,sides:N,variantOf:base,variant:v},Object.getOwnPropertyDescriptors(o)):o; }
+/** The "faceted and pushed-out" solids whose seed is a free parameter (docs/design/oddball-dice-design.md, "Owner pass 2"): the id, its spiky (pre-pass-2) seed and its spherical default seed. */
+export const ROUND_SHAPES=['d24~hexakis','d24~triakis','d24~tetrakis','d24~pent','d12~triakis','d48','d60','d60~triakis','d60~pentakis','d60~pent','d120'];
+export const SPIKY_SEEDS={'d24~hexakis':[1,.5,.2],'d24~triakis':[1,1,Math.SQRT2-1],'d24~tetrakis':[0,1,2],'d24~pent':[1,1/1.8393,1.8393],'d12~triakis':[1,1,3],'d48':[1,1+Math.SQRT2,1+2*Math.SQRT2],'d60':[1,1,PHI**3],'d60~triakis':[0,2+PHI,1/PHI],'d60~pentakis':[0,1,3*PHI],'d60~pent':[.2,.55,1],'d120':[0.2767,-0.0934,0.7192]};
 export function makeOddballs(hull, trapezohedron, dipyramid){
   const keep=f=>{ let c; return ()=>(c||(c=f())).map(v=>v.clone()); };   // main scales vertices in place: hand out copies
   const faceCount=f=>{ let c; return ()=>c??(c=f()); };
@@ -320,18 +328,18 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
     solid('d12~scalenohedron','d12 ditrigonal scalenohedron','isohedra','D3d',[.3,.5,.8]),
     solid('d12~tetartoid','d12 tetartoid (chiral)','isohedra','T',[1,.35,.8]),
     solid('d12~deltoidal','d12 deltoidal dodecahedron','isohedra','Td',[1,1,.4]),
-    solid('d12~triakis','d12 triakis tetrahedron','catalan','Td',[1,1,3]),
-    solid('d24~hexakis','d24 hexakis tetrahedron','isohedra','Td',[1,.5,.2]),
+    solid('d12~triakis','d12 triakis tetrahedron','catalan','Td',[-0.17317178,-0.17317178,0.96954787]),
+    solid('d24~hexakis','d24 hexakis tetrahedron','isohedra','Td',[-0.03162534,0.81903783,-0.57286724]),
     solid('d24~dyakis','d24 dyakis dodecahedron','isohedra','Th',[1,.5,.2]),
     // Catalan solids not in the standard set
-    solid('d24~triakis','d24 triakis octahedron','catalan','Oh',[1,1,Math.SQRT2-1]),
-    solid('d24~tetrakis','d24 tetrakis hexahedron','catalan','Oh',[0,1,2]),
-    solid('d24~pent','d24 pentagonal icositetrahedron (chiral)','catalan','O',[1,1/1.8393,1.8393]),
-    solid('d48','d48 disdyakis dodecahedron','catalan','Oh',[1,1+Math.SQRT2,1+2*Math.SQRT2]),
-    solid('d60','d60 deltoidal hexecontahedron','catalan','Ih',[1,1,PHI**3]),
-    solid('d60~triakis','d60 triakis icosahedron','catalan','Ih',[0,1/PHI,2+PHI]),
-    solid('d60~pentakis','d60 pentakis dodecahedron','catalan','Ih',[0,1,3*PHI]),
-    solid('d60~pent','d60 pentagonal hexecontahedron (chiral)','catalan','I',[.2,.55,1]),
+    solid('d24~triakis','d24 triakis octahedron','catalan','Oh',[-0.69631284,-0.69631284,0.17405996]),
+    solid('d24~tetrakis','d24 tetrakis hexahedron','catalan','Oh',[0,-0.81939181,0.57323386]),
+    solid('d24~pent','d24 pentagonal icositetrahedron (chiral)','catalan','O',[-0.26993564,-0.3782705,0.88546382]),
+    solid('d48','d48 disdyakis dodecahedron','catalan','Oh',[-0.40982761,-0.23532033,0.88128637]),
+    solid('d60','d60 deltoidal hexecontahedron','catalan','Ih',[-0.58312878,0.74878348,-0.31509384]),
+    solid('d60~triakis','d60 triakis icosahedron','catalan','Ih',[0,0.99388466,0.11042318]),
+    solid('d60~pentakis','d60 pentakis dodecahedron','catalan','Ih',[0,0.15689972,0.98761454]),
+    solid('d60~pent','d60 pentagonal hexecontahedron (chiral)','catalan','I',[-0.92823184,0.2222507,0.29831238]),
   ];
   // even N 18-50 by the readable-top rule, skipping the N that already have a better named shape (18, 24, 30, 48)
   for(let N=22;N<=50;N+=2){ if([24,30,48].includes(N)) continue; const h=N/2;

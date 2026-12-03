@@ -385,3 +385,30 @@ Owner: numerals on the sphere dice (d3, d5, d7, d9..d25) still "bump their heads
 - **Face-count hint** counts numbered faces (`numberedFaces`): long dice N (not the 3N facets incl. pointed ends: d3~long was "9f"), prism 7, mapped carriers the numbered faces, sphere dice N sides.
 - The old grouped lists and the variant select are gone. A die that is not currently shown (e.g. d37 picked through Any N) still counts as selected (`selShape` accepts any oddball id).
 - Tests: `tests/oddball-controls.spec.mjs` (registry per N, face-count hints, open/pick/Any N/undo/persistence/ARIA, keyboard, and `@quick` fixed-height test: the panel, columns and description keep identical geometry for every entry, hovered and focused, at 1280 and 390 px, and no description overflows).
+
+
+## Owner pass 2 (2026-12-03)
+
+### Item 1: kis-type dice default to a mostly spherical aspect
+**Method** (`tools/oddball/sphericity.mjs`, table by `tools/oddball/sphericity-table.mjs [--search]`). The face normals are the orbit of a seed, so the free parameters are the seed's position in the fixed space of its stabiliser (a mirror plane gives one parameter, a generic seed two). Sphericity = inradius/circumradius (all faces sit at distance 1, so it is the smallest hull-face distance of the orbit). For each shape a random sweep plus hill-climb maximises it subject to: (1) the orbit keeps its size N and the same combinatorial signature (hull face sizes and face side counts, so a triakis stays a triakis and the variants do not collapse into one solid; the true optimum of several families is the deltoidal solid of the same N); (2) the **rolling-angle threshold**; (3) a tetrahedral or chiral die must not gain an inversion centre (the first d24~hexakis optimum, 0.804, was the d24~tetrakis solid in disguise and read up; the guard keeps it 2.9 deg or more from centrosymmetric, optimum 0.785); (4) every edge at least 0.15 of the circumradius (stay off cell boundaries where an edge shrinks to nothing); faces stay congruent (`testIsohedron`, in the geometry test).
+**Rolling-angle threshold.** theta_min(N) = 0.45 x the nearest-neighbour spacing of N points packed evenly on a sphere, sqrt(8 pi / (sqrt(3) N)) rad: d120 9.0 deg, d60 12.7, d48 14.2, d24 20.0, d12 28.4. It is the smallest angle between ANY two face normals (what `cockFlatFor` in `main.js` measures, so cockFlat = max(.985, cos(theta_min/4)) is valid: a die resting on an edge is theta/2 off both faces, which the cocked test catches because theta/2 > theta/4). The factor 0.45 is the engine-proven one: d120 settles with its angles at 9 deg and up. Numerals: every read-down shape still prints at least 0.87 of its face inradius (antipode fitter, cap >= 0.5 is the rule) and the read-up ones use the fixed face-inradius fit, so the numeral height shrinks with the face but never clips (`oddball-numerals.spec.mjs`).
+**Result** (old = pre-pass-2 seed, new = now; the 0.5 factor binds for hexakis, triakis, tetrakis, d12~triakis, d48 and d60~triakis; for d48 the ceiling of the family is 0.886 whatever the threshold):
+
+| shape | old ratio | new ratio | min / max adjacent angle (deg) | threshold (deg) | cockFlat | numeral cap / face inradius (min) | face inradius / die inradius (min) |
+|---|---|---|---|---|---|---|---|
+| d120 | 0.851 | 0.936 | 11.0 / 23.4 | 9.0 | 0.9989 | std fit | 0.11 |
+| d12~triakis | 0.522 | 0.560 | 28.4 / 68.5 | 28.4 | 0.9924 | 1.07 | 0.37 |
+| d24~hexakis | 0.661 | 0.785 | 20.0 / 50.6 | 20.0 | 0.9962 | 1.04 | 0.29 |
+| d24~triakis | 0.679 | 0.696 | 20.0 / 43.3 | 20.0 | 0.9962 | std fit | 0.22 |
+| d24~tetrakis | 0.775 | 0.804 | 20.0 / 47.8 | 20.0 | 0.9962 | std fit | 0.29 |
+| d24~pent | 0.850 | 0.885 | 38.4 / 53.3 | 20.0 | 0.9860 | 0.87 | 0.37 |
+| d48 | 0.826 | 0.881 | 14.2 / 38.9 | 14.2 | 0.9981 | std fit | 0.18 |
+| d60 | 0.925 | 0.944 | 22.5 / 31.1 | 12.7 | 0.9952 | std fit | 0.22 |
+| d60~triakis | 0.839 | 0.845 | 12.7 / 25.2 | 12.7 | 0.9985 | std fit | 0.12 |
+| d60~pentakis | 0.915 | 0.923 | 18.1 / 26.2 | 12.7 | 0.9969 | std fit | 0.19 |
+| d60~pent | 0.872 | 0.946 | 21.9 / 34.8 | 12.7 | 0.9954 | 0.89 | 0.22 |
+
+d120 keeps the owner-approved seed [0.1574, -0.9976, -0.8023] (0.936; the search would give 0.944 at exactly the threshold, not worth leaving the approved look; its closest pair is 11.0 deg here, the 9.0 in an earlier note was measured a different way). d24 deltoidal, d30 rhombic, d24~dyakis and the trapezohedra, bipyramids, scalenohedra and tetartoid are left alone: d24 and d30 are already at the best point of their one-parameter family, d24~dyakis collapses into the d24 deltoidal solid when pushed, and the others are not kis-type.
+**Bug found and fixed on the way: `d60~triakis` was not a triakis icosahedron.** Its seed [0, 1/phi, 2+phi] is in the wrong frame for the code's icosahedral group (5-fold axis at (0,1,phi)): its hull is a truncated icosahedron, so it was the pentakis dodecahedron family at a different height (vertex degrees 5 and 6, same as `d60~pentakis`). The true triakis icosahedron (vertex degrees 3 and 10) is the seed [0, 2+phi, 1/phi], now `SPIKY_SEEDS` and the base of the search. Shots: `/home/ryan/oddball-screenshots-v7/sheet-item1-before-after.png` (d48, d60~pent, d60, d24~hexakis, full render).
+`orbit()` now snaps a seed that lies within 1e-5 of a mirror plane or axis exactly onto it (`snapSeed`) and dedupes by distance, so a seed stored to 8 digits on a mirror plane still gives exact faces (planar to 1e-9).
+Test: `tests/oddball.spec.mjs` (`@quick` pass 2 test: sphericity at least the old one, rolling angle at or above threshold, congruent, d48 and d60~pent at least 0.05 rounder).

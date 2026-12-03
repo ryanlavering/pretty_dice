@@ -173,3 +173,26 @@ test('oddball d6~trapezohedron keeps its antipode numerals when the d6 style is 
   expect(layout.plain, 'a plain d6 uses pips').toBe('pips');
   expect(layout.trap).toBe('edges');
 });
+
+// Owner pass 2 item 1: the faceted and pushed-out dice default to a mostly spherical aspect, with a minimum rolling angle (docs/design/oddball-dice-design.md, "Owner pass 2").
+test('@quick oddball pass 2: kis-type dice are more spherical than their spiky seed, keep every pair of face normals above the rolling-angle threshold, stay congruent and keep a numberable face', async ({ app }) => {
+  await app.open({ query: 'oddball' });
+  const res = await app.run(async () => {
+    const O = await import('/src/oddball.js'), P = await import('/src/polyhedra.js'), out = {};
+    const sph = (G, seed) => { const orb = O.orbit(G, seed), H = O.hullFast(orb); let mn = 1e9; for (const f of H) mn = Math.min(mn, f.d); let a = 1e9; for (let i = 0; i < orb.length; i++) for (let j = i + 1; j < orb.length; j++) a = Math.min(a, Math.acos(Math.max(-1, Math.min(1, orb[i].dot(orb[j])))) * 180 / Math.PI); return { sph: mn, minA: a, N: orb.length }; };
+    for (const id of O.ROUND_SHAPES) {
+      const o = P.ODDBALLS.find(x => x.id === id), G = O.group(o.pgroup), now = sph(G, o.seed), old = sph(G, O.SPIKY_SEEDS[id]);
+      out[id] = { now, old, iso: !!O.testIsohedron(P.hull, G, o.seed), thr: 0.45 * Math.sqrt(8 * Math.PI / (Math.sqrt(3) * now.N)) * 180 / Math.PI };
+    }
+    return out;
+  });
+  expect(Object.keys(res).length).toBe(11);
+  for (const [id, r] of Object.entries(res)) {
+    expect(r.iso, `${id}: faces congruent and equidistant`).toBe(true);
+    expect(r.now.N, `${id}: orbit size unchanged`).toBe(r.old.N);
+    expect(r.now.sph, `${id}: at least as spherical as the spiky seed`).toBeGreaterThanOrEqual(r.old.sph - 1e-9);
+    expect(r.now.minA, `${id}: minimum rolling angle`).toBeGreaterThanOrEqual(r.thr - 0.05);
+  }
+  for (const id of ['d48', 'd60~pent']) expect(res[id].now.sph, `${id} is clearly rounder`).toBeGreaterThan(res[id].old.sph + 0.05);
+  expect(res.d120.now.sph).toBeGreaterThan(0.93);
+});
