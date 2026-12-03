@@ -460,9 +460,10 @@ const chipThumb=(j,label='20')=>dieChip(j,'d20',label,false,true);
 function chipEl(sides,j,{flat=false,label}={}){ const c=document.createElement('span'); c.className='chip'+(flat?' flat':''); c.style.backgroundImage=dieChip(j,typeof sides==='string'?sides:shapeOfSides(sides),flat?null:(label!==undefined?label:(sides===100?'%':String(sides))),flat); return c; }
 /* Owner 2026-12-02: every oddball die without its own existing chip (d2..d120, variants, mapped) is a generic hexagon with N inside; d12~rhombic, d14 and d16 keep their drawn chips. */
 const HEX_PTS='50,3 91,26.5 91,73.5 50,97 9,73.5 9,26.5';
-function hexChip(j,n){ const cols=(j.colors&&j.colors.length?j.colors:['#444','#666','#888']).map(c=>/^#[0-9a-f]{3,8}$/i.test(c)?c:'#666'), key='hex|'+cols[0]+'|'+n; let u=chipCache.get(key);
+function hexUrl(j,n){ const cols=(j.colors&&j.colors.length?j.colors:['#444','#666','#888']).map(c=>/^#[0-9a-f]{3,8}$/i.test(c)?c:'#666'), key='hex|'+cols[0]+'|'+n; let u=chipCache.get(key);
   if(!u){ const fs=String(n).length>2?31:String(n).length>1?40:46; u=`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient></defs><polygon points="${HEX_PTS}" fill="${cols[0]}" stroke="#000a" stroke-width="5" stroke-linejoin="round"/><polygon points="${HEX_PTS}" fill="url(#g)"/><text x="50" y="${50+fs*.36}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="${fs}" fill="#fff" stroke="#000c" stroke-width="2.4" paint-order="stroke">${n}</text></svg>`)}")`; chipCache.set(key,u); }
-  const c=document.createElement('span'); c.className='chip hexchip'; c.setAttribute('aria-hidden','true'); c.style.backgroundImage=u; return c; }
+  return u; }
+function hexChip(j,n){ const c=document.createElement('span'); c.className='chip hexchip'; c.dataset.hex=n; c.setAttribute('aria-hidden','true'); c.style.backgroundImage=hexUrl(j,n); return c; }
 const liveChipJ=()=>({colors:state.colors,substrate:state.substrate});
 /* ---------- UI ---------- */
 const DBL_MS=250;   // PD-142.38.40: a single tap waits this long for a second click before it acts, so a double-click never flashes the single-die state
@@ -601,7 +602,7 @@ function syncSetDesigns(){
 let chipSig='', stepSig='';
 const stepChipJ=()=>{ const e=stepDesign&&entryOf(stepDesign); return e?(bag.pending[e.id]||e.design):liveChipJ(); };   // the dice-use design (or the live one)
 function refreshChips(){ const sig=state.colors.join()+state.substrate;
-  if(sig!==chipSig){ chipSig=sig; const j=liveChipJ(); document.querySelectorAll('#shapes button[data-id] .chip').forEach(c=>{ c.style.backgroundImage=dieChip(j,c.parentNode.dataset.id,null,true); }); }
+  if(sig!==chipSig){ chipSig=sig; const j=liveChipJ(); document.querySelectorAll('#shapes button[data-id] .chip').forEach(c=>{ const id=c.parentNode.dataset.id; c.style.backgroundImage=c.dataset.hex?hexUrl(j,c.dataset.hex):dieChip(j,id==='d12~rhombic'?'rd12':id,null,true); }); }
   const sj=stepChipJ(), ssig=(stepDesign||'')+'|'+(sj.colors||[]).join()+sj.substrate; if(ssig===stepSig) return; stepSig=ssig;
   document.querySelectorAll('#steppers .step').forEach((d,i)=>{ d.querySelector('.chip').style.backgroundImage=dieChip(sj,shapeOfSides(STEP_TYPES[i]),null,true); }); }
 /* PD-202: a design's stored shape/notation are its suggested dice. The chip exists in the DOM only while it would show something (Design room, a saved design, no game dice on the mat). */

@@ -5,7 +5,7 @@ import { test, expect } from './helpers/app.mjs';
 test.beforeEach(async ({ shared }) => { await shared.reset(1); });
 
 test('dice notation parsing', async ({ shared: app }) => {
-  const P = await app.run(pd => Object.fromEntries(['4d6+2d10+3', 'd20', '3d8 - 2', '2d6+d20-1', 'd%', '1d100', '24d4', '2d7', '25d6', 'garbage', '']
+  const P = await app.run(pd => Object.fromEntries(['4d6+2d10+3', 'd20', '3d8 - 2', '2d6+d20-1', 'd%', '1d100', '24d4', '2d9', '25d6', 'garbage', '']
     .map(s => [s, pd.parseNotation(s)])));
   expect(P['4d6+2d10+3']).toEqual({ terms: [{ count: 4, sides: 6 }, { count: 2, sides: 10 }], mod: 3 });
   expect(P['d20']).toEqual({ terms: [{ count: 1, sides: 20 }], mod: 0 });
@@ -13,7 +13,7 @@ test('dice notation parsing', async ({ shared: app }) => {
   expect(P['2d6+d20-1']).toEqual({ terms: [{ count: 2, sides: 6 }, { count: 1, sides: 20 }], mod: -1 });
   expect(P['d%']).toEqual(P['1d100']);
   expect(P['24d4'].terms[0].count).toBe(24);
-  for (const bad of ['2d7', '25d6', 'garbage', '']) expect(P[bad].error, bad).toBeTruthy();
+  for (const bad of ['2d9', '25d6', 'garbage', '']) expect(P[bad].error, bad).toBeTruthy();
 });
 
 const SIDES = { d6: 6, d8: 8, d10: 10, d100: 10, d12: 12, d20: 20, d14: 14, d16: 16, rd12: 12 };
@@ -63,7 +63,7 @@ test('design JSON keeps a custom set and its name', async ({ shared: app }) => {
 test('loading a bad design clamps ranges and rejects unknown shapes/colours', async ({ shared: app }) => {
   const r = await app.run(async pd => {
     const before = pd.state.shape, d = pd.designToJSON();
-    d.edge_radius = 99; d.pattern.scale = -5; d.colors = ['red', '#zzzzzz', 3]; d.shape = 'd7'; d.substrate = 'cheese';
+    d.edge_radius = 99; d.pattern.scale = -5; d.colors = ['red', '#zzzzzz', 3]; d.shape = 'd9'; d.substrate = 'cheese';
     let err = null; try { await pd.loadDesign(d); } catch (e) { err = e.message; }
     return { err, shape: pd.state.shape, before, sub: pd.state.substrate, scale: pd.state.scale, radius: pd.state.radius,
       colorsOk: pd.state.colors.every(c => /^#[0-9a-f]{6}$/i.test(c)), subOk: !!pd.SUBSTRATES[pd.state.substrate] };

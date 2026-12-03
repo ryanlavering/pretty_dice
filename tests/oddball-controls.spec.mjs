@@ -84,7 +84,7 @@ test('More dice: open, any N with variant select, pick, undo, persistence, descr
   await app.run(pd => pd.undo()); expect(await app.run(pd => pd.state.shape)).not.toBe('d24~hexakis');   // undo steps back (oddPick is a setting, not part of undo)
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('prettydice.v1')).oddPick)).toBe('d24~hexakis');
   await page.reload(); await app.ready();
-  expect(await app.run(pd => pd.state.oddPick)).toBe('d24~hexakis'); await expect(page.locator('#mdbtn')).toContainText('d24~hexakis');   // settings keep the last pick (shape follows the saved look)
+  expect(await app.run(pd => pd.state.oddPick)).toBe('d24~hexakis'); await expect(page.locator('#mdbtn')).toContainText('d7');   // the button shows the current die; the last pick is kept in the settings
 });
 
 test('More dice: keyboard (Enter opens, arrows move, Enter selects, Escape closes and returns focus)', async ({ app }) => {
