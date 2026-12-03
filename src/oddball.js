@@ -94,7 +94,7 @@ export function antipode(faces,i){
   return {q:dir.multiplyScalar(t),hits};
 }
 /** 3D position of a numeral item {x,y} (inradius units) or an old-style edge item {ang,r?} on a face. */
-export const ITEM_AT=.49, ITEM_STAGGER=.4;   // mirror EDGE_AT / EDGE_STAGGER in atlas.js
+export const ITEM_AT=.38, ITEM_STAGGER=.4, ITEM_CAP=.52;   // mirror EDGE_AT / EDGE_STAGGER in atlas.js
 export function itemXY(o){ if(o.x!==undefined) return [o.x,o.y]; const th=o.ang*Math.PI/180, c=o.r===0; return [c?0:ITEM_AT*Math.cos(th), c?0:ITEM_AT*Math.sin(th)+ITEM_STAGGER*(Math.cos(th)>0?1:-1)]; }
 export function itemPoint(f,o){ const fr=faceFrame(f), [x,y]=itemXY(o); return fr.C.clone().addScaledVector(fr.right,x*fr.r).addScaledVector(fr.up,y*fr.r); }
 /* Clip-safe numerals. A numeral is modelled as an oriented box in face-inradius units: cap height `size`, width GLYPH_W per digit, height GLYPH_H caps (digits with a descender), plus the glyph stroke. All constants are measured in Cinzel/Inter/Georgia heavy digits
