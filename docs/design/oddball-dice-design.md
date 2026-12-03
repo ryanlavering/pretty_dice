@@ -701,3 +701,46 @@ Nothing got worse than its earlier number beyond the one-seed noise of chi2 (abo
 | `story-sets-editor` create/edit/save | passes on rerun | | load timeout. |
 | `bagbrowser` x5, `bagsets` thumbnail lab | not rerun | | design-picture (offscreen render) timeouts of 2 to 2.5 min under the full run; same failures appeared in the first, 4-worker full run; NOT checked against main, so unattributed (suspect the software-GL host). |
 None of the failures is in `walls.spec`, `oddball-round.spec`, `oddball-controls.spec`, `oddball-numerals.spec`, `contact-order.spec`, `rest-stability.spec`, `physics.spec`, `golden.spec` or `notation-reroll.spec`, which all pass.
+
+## Owner pass 6a (2026-12-03)
+
+Owner decisions: adopt tray-wide low-apron walls (conditional on a visual and code-path check); investigate and fix the seeded spec failures; recalibrate tuned dice later (`TUNED_ENGINE` stays e2, not in this pass).
+
+### Item 1: tray-wide walls ADOPTED (engine e5)
+`WALLS_DEFAULT = 'all'` in `src/engine-version.js`, `ENGINE_VERSION = 'e5'`. `?walls=coin|off` still switch back (coin = apron for an all-coin tray only).
+**(a) Visual check** (`tools/oddball/apron-shot.mjs OUT [walls=all|off]`, full non-lite render, desktop 1280x800, phone 390x844, top-down; d6, d20, d7 sphere, d2, d48 and a mixed set; screenshots `/home/ryan/oddball-screenshots-v10/apron-all-*.png`, and `apron-off-*.png` for comparison). The tray is not drawn: the mat is a radial-faded circle of radius 7.5 (alpha 0 at the rim), no edge or wall mesh exists, and the shadows are drawn on that mat. A die lying beyond the old tray edge (up to 0.8 units in the shots) therefore looks like a die on the table; nothing in the picture marks where the old wall was. The tray scale grows with the dice count while the apron stays 1.6, so the mat covers the whole hard boundary (corner at (4, 5.2) is inside the 7.5 circle). **One thing did look wrong**: the camera kept only half the apron in view (written for coins), so a d6 or d48 resting near the apron edge was cut off by the screen edge or hid under the dock bar (`apron-all-d6-desktop`, `apron-all-d48-top`). Fix (`src/main.js`, roll camera `rd`): the whole apron is kept in view (`ap = apron` instead of `apron/2`) and the vertical fit uses the full extent (`(halfX + ap) + 2.5` instead of `(halfX + ap) * 0.788 + 1` when the apron is on). Cost: the roll view is about 10 to 15% further out for a d6 tray (dice look that much smaller); after it no die in the screenshots touches the screen edge and the d6 stays above the dock. The mat and shadows were not changed (no drawn wall, nothing to extend).
+**(b) Code paths.** Everything that depends on die positions reads `bodies[i].position`, so it follows the dice: hold rings and lean/reroll rings (`position.x/z` per frame), `bodyScreen`, the stability gate (`bodyStab` already knows the slab and outer plane), throw start positions (`rollHalf - 1.1`, inside the tray) and the camera. Games (farkle, yahtzee, craps), the dice bag, jail, bag browser thumbnails (offscreen d20 on its own scene) and the d100/pair layout do not use tray bounds: no tray constant outside `src/main.js`. Specs run on the e5 build: games-turn-ui, games-ui, hold, oddball (all shapes), physics, flick, gravity, walls, golden, bagbrowser, bagsets, oddball-anyn: see below. Nothing needed to stay coin-only.
+**(c) Specs and goldens.** `physics.spec` "inside tray" tolerances and `flick.spec` "dice stay in the tray" widened by `rollWall.apron`, plus a new hard-boundary check (centre within `halfExtent + apron + 0.02`, in `physics.spec` for every die of every roll and in `flick.spec`; `walls.spec` keeps the 14-family 476-throw no-escape tests for `coin` and `all`, +0.05). `walls.spec` default test now expects the apron for a d6 and `?walls=coin` for the old walls. `gravity.spec` apex lower bound .6 to .55 (the flight is no longer shortened by a bounce off the old edge: ratio 0.586). `physics.spec` "a result read while dice are balanced": the test hook `drift()` steps the world but never ran the app loop's `faceCheck('after settle')`, and it waited a fixed 900 steps; it now waits until every die is at rest and calls `faceCheck` (a die read once then tipped on to another face is corrected by the real loop; the e5 trajectories exposed the gap in the test, not in the app). Goldens re-recorded in their own commit (3aca412): `rolls.json` (24 of 26 entries move, results change where a die met the old wall), `boot-1`, `boot-9-shape_d20`, `boot-17-shape_set7` (first roll and the frame hash).
+**Lean rates** (`rest-probe.mjs`, 300 first settles, seed 11, 2 pages; leaning = flat < 0.99 or negative margin; old = `?walls=off`, new = e5 default):
+
+| die | old | new (at a wall / away) |
+|---|---|---|
+| d2 | 30.0% | 2.3% (2.0 / 0.3) |
+| d6 | 2.3% | 1.7% (1.3 / 0.3) |
+| d12 | 23.7% | 4.3% (2.3 / 2.0) |
+| d20 | 15.3% | 4.0% (2.0 / 2.0) |
+| d7 sphere | 25.3% | 6.7% (4.7 / 2.0) |
+| d9 sphere | 19.7% | 8.0% (4.3 / 3.7) |
+| d13 sphere | 15.3% | 7.0% (2.7 / 4.3) |
+| d24 | 19.0% | 4.7% (1.7 / 3.0) |
+| d48 | 13.0% | 9.3% (3.7 / 5.7) |
+
+("Away from a wall" in the new column is mostly a die touching the hard outer plane or the slab, which the probe does not count as the tray wall.) d48 improves least (13.0 to 9.3%; negative margin 16.3 to 12.7%), its tilted rests are largely end-to-end facets of the near-sphere, not wall props.
+**Fairness (chi2, `engine-bias.mjs`, 2400 throws, limit in brackets), seeds 11 / 12:** d2 0.3 / 0.0 (11.2), d6 1.0 / 2.4 (20.7), d20 19.0 / 14.5 (43.9), d7 sphere 3.3 / 9.4 (22.7), d11 sphere 13.1 / 3.1 (29.8): all pass, nothing got unfair; settle times (first settle simT mean) d2 2.22, d6 2.46, d20 3.38, d7 3.64, d11 4.09 s (not longer than e4).
+**Gate false positives** (does `unstable()` wrongly flag standard dice resting flat? 300 first settles each, flat >= 0.99 but margin < -0.004 away from a wall): d4, d6, d8, d10, d12, d20 all 0 (at a wall: d4 1, d8 5, d12 1 of about 290: a die tilted a few degrees against the wall, which is the intended flag). The gate does not misfire.
+
+### Item 2: the failing specs from pass 5a (classification)
+| spec | on main (49e22fe) | on e5 | class and action |
+|---|---|---|---|
+| farkle (games-turn-ui), yahtzee hold (games-ui), hold rings (hold.spec) | pass | pass, unchanged | (ii) correct behaviour: the seeded roll had a die leaning on a tray wall, flagged by the gate (lean trumps hold). With the apron most wall leans are gone and the same seeds roll clean. No re-seed; the specs are still seed-sensitive and would fail again if a future physics change puts a lean on those seeds (not made robust: the point of those tests is hold/score logic, and a robust version needs a reroll loop in three specs; left for the owner). |
+| oddball d5 "20 seeded rolls settle" | pass | pass, unchanged | (ii), same cause. |
+| oddball-anyn d61 on d120: unresolved rests 1.07% against 1% | pass | failed at first (3.4%), passes with `maxSteps: 3000` (chi2 64.0, none 1 of 1500) | (ii) test budget: a run of void rests (each thrown again at once) plus a gate wait on a die propped at the apron boundary outlasted the 1500-step (25 s) `simRoll` budget in 3 to 4% of throws; measured 18 of 400 at 1500 steps, 0 of 400 at 3000. The rolls finish, they are just slower. |
+| bagbrowser (5), bagsets thumbnail lab | pass (50 of 50 in 1.7 min) | failed (6) | **(i) REAL regression, found and fixed**: `picDie` (design pictures) referenced an undefined `SH` since pass 2 item 3b (48bcb05, sphere edge rounding), so `renderDesignPicture` threw `ReferenceError: SH is not defined` and no design picture, bag-browser thumbnail or thumbnail-lab view was ever produced. Fix: `spec.smooth && spec.sides < 5` (spec = d20). Regression test: `@quick a design picture renders to a data URL without throwing` in `bagbrowser.spec`. Ships to main only with the branch merge: the bug exists nowhere else. |
+| story-sets-editor | | passes | (iii) load timeout (flaky under load) |
+The stability gate itself is not at fault (see the false-positive measurement above).
+
+### Item 3: boot hang `?seed=9&shape=custom&notation=1d48` (not investigated, budget)
+Unchanged: never reaches `__ready` with seed 9, boots with seed 1; present at 45f848c.
+
+### Pending owner decisions
+Recalibrate the tuned dice under e5 (`TUNED_ENGINE` is still e2); whether the roll view being 10 to 15% further out (whole apron in frame) is acceptable, or the apron should be narrower than 1.6 outside coin trays; the seed-9 boot hang.
