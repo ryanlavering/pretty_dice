@@ -19,6 +19,7 @@ try {
       await page.close();
     }));
     const neg = a => a.filter(x => x.margin < 0), pct = (a, f) => (100 * a.filter(f).length / a.length).toFixed(1);
+    console.log(`  first settles: at a wall ${pct(first, x => x.wall)}%, leaning (flat<0.99 or negative margin) ${pct(first, x => x.flat < .99 || x.margin < -0.004)}%, leaning at a wall ${pct(first, x => x.wall && (x.flat < .99 || x.margin < -0.004))}%, leaning away from a wall ${pct(first, x => !x.wall && (x.flat < .99 || x.margin < -0.004))}%`);
     console.log(`  first settles: void ${pct(first, x => x.void)}%, void and at a wall ${pct(first, x => x.void && x.wall)}%, void away from a wall ${pct(first, x => x.void && !x.wall)}%, at a wall ${pct(first, x => x.wall)}%`);
     console.log(`${id}: first settles ${first.length}, negative margin ${pct(first, x => x.margin < 0)}%, void ${pct(first, x => x.void)}%; all settles ${all.length}, negative margin ${pct(all, x => x.margin < 0)}%`);
     const ng = neg(all), q = (a, p) => a.length ? a.sort((x, y) => x - y)[Math.floor(p * (a.length - 1))] : NaN;
