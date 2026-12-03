@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-03T22:28:00Z'
-updated_date: '2026-12-03T22:33:00Z'
+updated_date: '2026-12-03T22:37:00Z'
 labels:
   - oddball
   - v4.3
@@ -28,6 +28,7 @@ Umbrella card for the oddball dice work, owner request 2026-12-02. Branch oddbal
 - [ ] #3 Gum/gem pass: ~barrel rename of the odd truncated spheres, ~gem (tuned polygon) and ~gum (round flats) variants, generic tuned d7, recalibration under the current engine version, fairness slider ('Allow approximate dice with fairness at least X%', default 98%), dN defaults to tuned only when it passes the threshold else exact mapped
 - [ ] #4 Calibration farm for ~gum and ~gem up to N=100 with stored chi2, p-value, samples and TV bound per die, stamped with engine version
 - [ ] #5 Merge to main only on owner go: full npm test, backlog cards moved, worktree cleaned
+- [ ] #6 STL and 3MF export (PD-23, with true relief PD-80): mm size, watertight solid, engraved numerals and underlines, face-panel and filigree insets, fairness/print notes (solid, 100% infill) in the spec sheet
 <!-- AC:END -->
 
 ## Implementation Notes
