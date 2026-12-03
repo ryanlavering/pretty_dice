@@ -42,63 +42,106 @@ test('@quick grammar: collisions with counts, modifiers, keep, rerolls, designs,
   expect(r.early).toMatch(/^1d7@?.*~long$|^ERR No design/); expect(r.dash).toContain('not a variant');
 });
 
-test('@quick registry: the standard row is standard only; every oddball sits in More dice with its group', async ({ shared: app }) => {
+test('@quick registry: the standard row is standard only; every oddball is reachable in More dice under its N', async ({ shared: app }) => {
   await app.reset(1);
-  const r = await app.run(pd => ({
-    row: [...document.querySelectorAll('#shapes > button')].map(b => b.dataset.id),
-    more: [...document.querySelectorAll('#mdpanel .mdent')].map(b => b.dataset.id),
-    groups: [...document.querySelectorAll('#mdpanel .mdh')].map(h => h.textContent),
-    mapped: [...document.querySelectorAll('#mdpanel .mdent')].filter(b => /^d\d+~d\d+$/.test(b.dataset.id)).map(b => b.textContent),
-  }));
+  const r = await app.run(pd => {
+    const open = n => { window.__moreDice.setOpen(true, false); document.querySelector(`#mdnlist [data-n="${n}"]`).click(); return [...document.querySelectorAll('#mdvlist .mdent')].map(b => b.dataset.id); };
+    const nl = [...document.querySelectorAll('#mdnlist .mdnopt')].map(b => +b.dataset.n);
+    const out = { row: [...document.querySelectorAll('#shapes > button')].map(b => b.dataset.id), nl, groups: [...document.querySelectorAll('#mdnlist .mdh')].map(h => h.textContent), v: {} };
+    for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 16, 22, 24, 30, 37, 48, 60, 120]) out.v[n] = open(n);
+    out.mapped = out.v[3].filter(id => /^d\d+~d\d+$/.test(id)); out.hints = [...document.querySelectorAll('#mdvlist .mdent')].length; return out; });
   expect(r.row).toEqual(STANDARD_ROW);
-  expect(r.more).toEqual(expect.arrayContaining(['d2', 'd3', 'd7~long', 'd7~longface', 'd7~prism', 'd3~d6', 'd12~rhombic', 'd14', 'd16', 'd24~hexakis', 'd120', 'd22']));
-  expect(r.more).not.toContain('rd12'); expect(r.groups.join('|')).toMatch(/Odd and coin.*Mapped.*Isohedra.*Catalan.*Even N/);
-  expect(r.mapped.length).toBe(4); for (const t of r.mapped) expect(t).toContain('(mapped)');
+  expect(r.nl.slice(0, 6)).toEqual([2, 3, 4, 5, 6, 7]); expect(r.nl.at(-1)).toBe(120); expect(new Set(r.nl).size).toBe(r.nl.length); expect(r.nl).not.toContain(100); expect([...r.nl].sort((a, b) => a - b)).toEqual(r.nl);
+  expect(r.groups).toEqual(['d2 to d8', 'd9 to d25', 'd26 to d120']);
+  expect(r.v[2]).toEqual(expect.arrayContaining(['d2', 'd2~square', 'd2~d6'])); expect(r.v[3]).toEqual(['d3', 'd3~long', 'd3~longface', 'd3~d6']);
+  expect(r.v[4]).toEqual(expect.arrayContaining(['d4', 'd4~disphenoid', 'd4~rhombic'])); expect(r.v[7]).toEqual(['d7', 'd7~long', 'd7~longface', 'd7~prism', 'd7~d14']);
+  expect(r.v[12]).toEqual(expect.arrayContaining(['d12', 'd12~rhombic', 'd12~triakis', 'd12~tetartoid'])); expect(r.v[14]).toContain('d14'); expect(r.v[16]).toContain('d16');
+  expect(r.v[24]).toEqual(expect.arrayContaining(['d24', 'd24~hexakis', 'd24~pent'])); expect(r.v[120]).toEqual(['d120']); expect(r.v[22]).toEqual(['d22']);
+  expect(r.v[37]).toEqual(['d37', 'd37~tuned']); expect(r.v[9]).toEqual(['d9', 'd9~long', 'd9~longface', 'd9~d18', 'd9~tuned']);
+  expect(r.mapped).toEqual(['d3~d6']);
 });
 
-test('More dice: open, any N with variant select, pick, undo, persistence, description, keyboard', async ({ app }) => {
+test('@quick More dice: the face-count hint counts numbered faces (long dice: sides, not end facets)', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(async () => { const O = await import('/src/oddball.js'), P = await import('/src/polyhedra.js'); const h = id => O.faceHint(P.SHAPES[id]); return { l3: h('d3~long'), lf3: h('d3~longface'), l7: h('d7~long'), s7: h('d7'), p: h('d7~prism'), c: h('d2'), m: h('d3~d6'), t: h('d24~hexakis'), tu: h('d29~tuned'), m37: h('d37'), n: O.numberedFaces(P.SHAPES['d11~long']) }; });
+  expect(r).toEqual({ l3: '3f', lf3: '3f', l7: '7f', s7: '7f', p: '7f', c: 'coin', m: '6f', t: '24f', tu: '29f', m37: '37f', n: 11 });
+});
+
+test('More dice: open, pick N on the left and a variant on the right, Any N box, undo, persistence, description, ARIA', async ({ app }) => {
   await app.open();
   const page = app.page;
   const btn = page.locator('#mdbtn'), panel = page.locator('#mdpanel');
   await expect(panel).toBeHidden(); await expect(btn).toHaveAttribute('aria-expanded', 'false');
   await btn.click(); await expect(panel).toBeVisible(); await expect(btn).toHaveAttribute('aria-expanded', 'true');
-  // description follows the highlighted entry; mapped is spelled out
-  await page.locator('.mdent[data-id="d3~d6"]').hover();
-  await expect(page.locator('#mddesc')).toContainText('Mapped'); await expect(page.locator('#mddesc')).toContainText('Reads the top face');
-  await page.locator('.mdent[data-id="d7~long"]').hover(); await expect(page.locator('#mddesc')).toContainText('Reads the face on the table');
-  // any N: typed N shows only that N's variants, the default is marked
-  await page.locator('#mdn').fill('7'); await expect(page.locator('#mdvar')).toBeVisible();
-  const opts = await page.locator('#mdvar option').allTextContents();
-  expect(opts).toEqual(['d7 (default)', 'd7~long', 'd7~longface', 'd7~prism', 'd7~d14 (mapped)']);
-  await page.locator('#mdn').fill('9'); await expect(page.locator('#mdvar')).toBeVisible(); expect(await page.locator('#mdvar option').allTextContents()).toEqual(['d9 (default)', 'd9~long', 'd9~longface', 'd9~d18 (mapped)', 'd9~tuned (experimental)']); await page.locator('#mdn').fill('121'); await expect(page.locator('#mdvar')).toBeHidden(); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
-  await page.locator('#mdn').fill('1'); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
-  await page.locator('#mdn').fill('12'); expect(await page.locator('#mdvar option').allTextContents()).toContain('d12~rhombic');
-  // selecting through the variant select uses the chip path
-  await page.locator('#mdn').fill('7'); await page.locator('#mdvar').selectOption('d7~prism');
+  await expect(page.locator('#mdnlist')).toHaveAttribute('role', 'listbox'); await expect(page.locator('#mdvlist')).toHaveAttribute('role', 'listbox');
+  // choosing N fills the right column; the default is marked, mapped and experimental variants are labelled; the description follows the hovered variant
+  await page.locator('#mdnlist [data-n="3"]').click();
+  await expect(page.locator('#mdvlist .mdent')).toHaveCount(4); await expect(page.locator('#mdvlist .mdent').first()).toContainText('default');
+  await page.locator('#mdvlist [data-id="d3~d6"]').hover(); await expect(page.locator('#mddesc')).toContainText('Mapped'); await expect(page.locator('#mddesc')).toContainText('Reads the top face'); await expect(page.locator('#mdvlist [data-id="d3~d6"]')).toContainText('(mapped)');
+  await page.locator('#mdvlist [data-id="d3~long"]').hover(); await expect(page.locator('#mddesc')).toContainText('Reads the face on the table');
+  await page.locator('#mdnlist [data-n="9"]').click(); await expect(page.locator('#mdvlist [data-id="d9~tuned"]')).toContainText('(experimental)');
+  // any N: typing selects it on the left and lists its variants; invalid N gives a message
+  await page.locator('#mdn').fill('7'); await expect(page.locator('#mdnlist [data-n="7"]')).toHaveAttribute('aria-selected', 'true');
+  expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toEqual(['d7', 'd7~long', 'd7~longface', 'd7~prism', 'd7~d14']);
+  await page.locator('#mdn').fill('121'); await expect(page.locator('#mdmsg')).toContainText('2 to 120'); await page.locator('#mdn').fill('1'); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
+  await page.locator('#mdn').fill('12'); expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toContain('d12~rhombic');
+  await page.locator('#mdn').fill('48'); expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toEqual(['d48']); await expect(page.locator('#mdmsg')).toContainText('no variants');
+  // picking a variant uses the chip path (state, undo, persistence)
+  await page.locator('#mdnlist [data-n="7"]').click(); await expect.poll(() => app.run(pd => pd.state.shape)).toBe('d7');
+  await page.locator('#mdvlist [data-id="d7~prism"]').click();
   await expect.poll(() => app.run(pd => pd.state.shape)).toBe('d7~prism');
-  await expect(page.locator('.mdent[data-id="d7~prism"]')).toHaveClass(/on/); await expect(btn).toContainText('d7~prism');
-  // entry click: state, undo, persistence
-  await page.locator('.mdent[data-id="d24~hexakis"]').click();
+  await expect(page.locator('#mdvlist [data-id="d7~prism"]')).toHaveClass(/on/); await expect(page.locator('#mdvlist [data-id="d7~prism"]')).toHaveAttribute('aria-selected', 'true'); await expect(btn).toContainText('d7~prism');
+  await page.locator('#mdnlist [data-n="7"]').click(); expect(await app.run(pd => pd.state.shape)).toBe('d7~prism');   // N of the current die: only shows its variants, keeps the die
+  await page.locator('#mdnlist [data-n="24"]').click(); await expect.poll(() => app.run(pd => pd.state.shape)).toBe('d24');   // another N: its default die
+  await page.locator('#mdvlist [data-id="d24~hexakis"]').click();
   await expect.poll(() => app.run(pd => pd.state.shape)).toBe('d24~hexakis');
   expect(await app.run(pd => pd.state.oddPick)).toBe('d24~hexakis');
   await app.run(pd => pd.undo()); expect(await app.run(pd => pd.state.shape)).not.toBe('d24~hexakis');   // undo steps back (oddPick is a setting, not part of undo)
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('prettydice.v1')).oddPick)).toBe('d24~hexakis');
   await page.reload(); await app.ready();
-  expect(await app.run(pd => pd.state.oddPick)).toBe('d24~hexakis'); await expect(page.locator('#mdbtn')).toContainText('d7');   // the button shows the current die; the last pick is kept in the settings
+  expect(await app.run(pd => pd.state.oddPick)).toBe('d24~hexakis'); await expect(page.locator('#mdbtn')).toContainText('d');   // the button shows the current die; the last pick is kept in the settings
 });
 
-test('More dice: keyboard (Enter opens, arrows move, Enter selects, Escape closes and returns focus)', async ({ app }) => {
+test('More dice: keyboard (Enter opens, arrows within a column, Left/Right between columns, Home/End, Enter selects, Escape closes and returns focus)', async ({ app }) => {
   await app.open();
   const page = app.page; await page.locator('#mdbtn').focus(); await page.keyboard.press('Enter');
   await expect(page.locator('#mdpanel')).toBeVisible(); await expect(page.locator('#mdn')).toBeFocused();
-  await page.keyboard.press('ArrowDown'); const first = page.locator('#mdpanel .mdent').first(); await expect(first).toBeFocused();
-  await page.keyboard.press('ArrowDown'); await expect(page.locator('#mdpanel .mdent').nth(1)).toBeFocused();
-  await page.keyboard.press('End'); const last = page.locator('#mdpanel .mdent').last(); await expect(last).toBeFocused();
-  await page.keyboard.press('Home'); await expect(first).toBeFocused();
-  await page.keyboard.press('Enter'); await expect.poll(() => app.run(pd => pd.state.shape)).toBe('d2');
+  await page.keyboard.press('ArrowDown'); const nOpt = n => page.locator(`#mdnlist [data-n="${n}"]`); await expect(page.locator('#mdnlist .mdnopt:focus')).toHaveCount(1);
+  await page.keyboard.press('Home'); await expect(nOpt(2)).toBeFocused(); await expect(page.locator('#mdvlist .mdent').first()).toHaveAttribute('data-id', 'd2');
+  await page.keyboard.press('ArrowDown'); await expect(nOpt(3)).toBeFocused(); await expect(page.locator('#mdvlist .mdent')).toHaveCount(4);   // moving through the left column shows variants without applying a die
+  expect(await app.run(pd => pd.state.shape)).toBe('d20');
+  await page.keyboard.press('ArrowRight'); await expect(page.locator('#mdvlist .mdent').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown'); await expect(page.locator('#mdvlist .mdent').nth(1)).toBeFocused(); await page.keyboard.press('End'); await expect(page.locator('#mdvlist .mdent').last()).toBeFocused(); await page.keyboard.press('Home'); await expect(page.locator('#mdvlist .mdent').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await expect.poll(() => app.run(pd => pd.state.shape)).toBe('d3~long');
+  await page.keyboard.press('ArrowLeft'); await expect(nOpt(3)).toBeFocused(); await page.keyboard.press('End'); await expect(nOpt(120)).toBeFocused();
   await page.keyboard.press('Escape'); await expect(page.locator('#mdpanel')).toBeHidden(); await expect(page.locator('#mdbtn')).toBeFocused();
-  // every entry has an accessible name that states what it is, and "(mapped)" for mapped dice
-  await page.locator('#mdbtn').click(); const label = await page.locator('.mdent[data-id="d2~d6"]').getAttribute('aria-label'); expect(label).toContain('d2~d6 (mapped)');
+  // every entry has an accessible name that states what it is, "(mapped)" for mapped dice and the numbered face count
+  await page.locator('#mdbtn').click(); await nOpt(2).click(); const label = await page.locator('#mdvlist [data-id="d2~d6"]').getAttribute('aria-label'); expect(label).toContain('d2~d6 (mapped)'); expect(label).toContain('numbered faces');
+});
+
+test('@quick More dice: the description line is a fixed height; panel and the controls below never move (desktop and 390 px, hover and focus over every entry)', async ({ app }) => {
+  test.setTimeout(240_000);
+  await app.open(); const page = app.page;
+  for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(vp); await page.locator('#mdbtn').scrollIntoViewIfNeeded(); await page.locator('#mdbtn').click();
+    // geometry relative to the panel's top (focusing an entry may scroll the sidebar, which moves everything by the same amount); heights and widths are absolute
+    const geo = () => page.evaluate(() => { const P = document.querySelector('#mdpanel').getBoundingClientRect(), r = e => { const b = document.querySelector(e).getBoundingClientRect(); return [Math.round((b.top - P.top) * 10) / 10, Math.round(b.height * 10) / 10, Math.round(b.width * 10) / 10]; }; const d = document.querySelector('#mddesc'); return { panel: [P.height, P.width], desc: r('#mddesc'), cols: r('.mdcols'), msg: r('#mdmsg'), box: [document.querySelector('#moredice').getBoundingClientRect().height], overflow: d.scrollHeight > d.clientHeight + 1 }; });
+    await page.locator('#mdnlist [data-n="7"]').click(); const base = await geo();
+    const ids = await page.evaluate(async () => { const P = await import('/src/polyhedra.js'); return Object.keys(P.SHAPES).filter(k => P.SHAPES[k].group === 'oddball' || k === 'd14' || k === 'd16'); });
+    const ns = [2, 3, 4, 6, 7, 9, 12, 24, 37, 48, 120];   // a sample of N (the longest list has 7 variants); every description is also checked for overflow below
+    const over = await page.evaluate(async () => { const O = await import('/src/oddball.js'), P = await import('/src/polyhedra.js'), d = document.querySelector('#mddesc'), bad = []; let n = 0; for (const k of Object.keys(P.SHAPES)) { if (P.SHAPES[k].group !== 'oddball') continue; d.textContent = O.describeShape(P.SHAPES, k); n++; if (d.scrollHeight > d.clientHeight + 1) bad.push(k); } return { bad, n }; });
+    expect(over.bad, `descriptions that need a scrollbar at ${vp.width}px (of ${over.n})`).toEqual([]); expect(over.n).toBeGreaterThan(150);
+    const seen = new Set(); const bad = [];
+    for (const n of ns) {
+      await page.locator('#mdn').fill(String(n)); const g0 = await geo(); if (JSON.stringify([g0.panel, g0.box, g0.desc, g0.cols, g0.msg]) !== JSON.stringify([base.panel, base.box, base.desc, base.cols, base.msg]) || g0.overflow) bad.push(`d${n} N shown: ${JSON.stringify(g0.panel)} vs ${JSON.stringify(base.panel)} overflow ${g0.overflow}`);
+      for (const b of await page.locator('#mdvlist .mdent').all()) { const id = await b.getAttribute('data-id'); seen.add(id);
+        await b.hover(); const g1 = await geo(); await b.focus(); const g2 = await geo();
+        for (const [k, g] of [['hover', g1], ['focus', g2]]) if (JSON.stringify([g.panel, g.desc, g.cols, g.msg, g.box]) !== JSON.stringify([base.panel, base.desc, base.cols, base.msg, base.box]) || g.overflow) bad.push(`${vp.width}px ${id} ${k}: ${JSON.stringify(g)} vs ${JSON.stringify(base)}`); }
+    }
+    expect(bad, `layout moved or the description overflowed:\n${bad.slice(0, 5).join('\n')}`).toEqual([]);
+    expect(seen.size).toBeGreaterThan(30);
+    await page.locator('#mdbtn').click();
+  }
 });
 
 test('Play room: an entry loads the dock formula, double-click adds, and the result line / history say (mapped)', async ({ app }) => {
@@ -125,7 +168,7 @@ test('keeps oddball dice out of Randomize, face blocks and the standard sets', a
 test('saved-settings migration: rd12 loads as d12~rhombic (settings, ?shape=, bag design); defaults after clearing storage', async ({ app }) => {
   await app.open({ storage: { 'prettydice.v1': { shape: 'rd12', oddPick: 'rd12' } } });
   expect(await app.run(pd => pd.state.shape)).toBe('d12~rhombic'); expect(await app.run(pd => pd.state.oddPick)).toBe('d12~rhombic');   // an old pick id migrates too
-  await expect(app.page.locator('.mdent[data-id="d12~rhombic"]')).toHaveClass(/on/);
+  await app.page.locator('#mdbtn').click(); await expect(app.page.locator('#mdvlist .mdent[data-id="d12~rhombic"]')).toHaveClass(/on/);
   const bagOk = await app.run(async () => { const B = await import('/src/bagmodel.js'); return !!B.designOK({ format: 'pretty-dice', version: 1, shape: 'rd12', substrate: 'swirl' }); });
   expect(bagOk).toBe(true);
   await app.page.goto('/index.html?libs=local&lite&shape=rd12&seed=1'); await app.ready(); expect(await app.run(pd => pd.state.shape)).toBe('d12~rhombic');

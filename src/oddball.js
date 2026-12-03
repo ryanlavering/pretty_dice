@@ -279,7 +279,7 @@ const isCarrier=o=>/^d\d+$/.test(o.id)&&(o.family==='even'||o.family==='catalan'
 /** Smallest carrier with at least N faces (highest numbered share N/M): the even N 6..50 readable-top shapes, d60 and d120 (read up). */
 export function carrierFor(list,N){ let best=null; for(const o of list){ if(!isCarrier(o)||o.sides<N) continue; if(!best||o.sides<best.sides) best=o; } return best; }
 /** Mapped carrier die for N: the carrier's faces, the first N (face order) numbered 1..N (twice over when M = 2N), the rest blank and void (re-rolled). Exact by symmetry because every carrier face is equivalent. */
-function mappedCarrier(id,N,c){ const M=c.sides, mult=Math.floor(M/N), used=N*mult, [base,v]=id.split('~'), o={id,sides:N,label:`d${N} on d${M} (mapped)`,family:'mapped',read:'up',carrier:'d'+M,voids:M-used,mult,
+function mappedCarrier(id,N,c){ const M=c.sides, mult=Math.floor(M/N), used=N*mult, [base,v]=id.split('~'), o={id,sides:N,label:`d${N} on d${M} (mapped)`,family:'mapped',read:'up',carrier:'d'+M,voids:M-used,mult,nfaces:used,
     verts:c.verts,labels:range(1,M),labelFaces:faces=>faces.map((f,i)=>i<used?i%N+1:null)};
   return v?Object.defineProperties({id,sides:N,variantOf:base,variant:v},Object.getOwnPropertyDescriptors(o)):o; }
 export function makeOddballs(hull, trapezohedron, dipyramid){
@@ -292,14 +292,14 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
       get read(){ if(!rd){ const orb=orbit(group(G),seed); rd=orb.every(a=>orb.some(b=>a.dot(b)<-.999999))?'up':'down'; } return rd; }};
     return id.includes('~')?variant(id,o):Object.defineProperties({id},Object.getOwnPropertyDescriptors(o)); };
   // long dice: a prism with pointed (void) ends, numbers near the long edges
-  const long=n=>variant('d'+n+'~long',{label:'d'+n+' long',family:'long',read:'down',layout:'edges',verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:f=>longEdges(f)});
+  const long=n=>variant('d'+n+'~long',{label:'d'+n+' long',family:'long',read:'down',layout:'edges',nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:f=>longEdges(f)});
   // long die, face numbering: the same body, each value printed once on a side face at the antipode of the face that gives it (clip-safe, see antipodeItems); the staggered-edge layout stays the default of ~long
-  const longface=n=>variant('d'+n+'~longface',{label:'d'+n+' long, face numbers',family:'long',read:'down',layout:'edges',faceNumbers:true,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:antipodeItems});
+  const longface=n=>variant('d'+n+'~longface',{label:'d'+n+' long, face numbers',family:'long',read:'down',layout:'edges',faceNumbers:true,nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:antipodeItems});
   // default odd N: a sphere cut by the planes of an N-gonal prism; numbers on the N side planes, caps and the sphere between are void
   const sphere=n=>{ const {ds}=sphereDiePlanes(n,SPHERE_DEFAULTS.e,SPHERE_DEFAULTS.dc), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
-    return {id:'d'+n,sides:n,label:'d'+n+' sphere',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:f=>longEdges(f,pred)}; };
+    return {id:'d'+n,sides:n,label:'d'+n+' sphere',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,nfaces:n,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:f=>longEdges(f,pred)}; };
   const mapped=(id,verts,labels,mult)=>variant(id,{label:id.split('~')[0]+' on '+id.split('~')[1]+' (mapped)',family:'mapped',read:'up',verts:keep(verts),labels,mult});
-  const prism=variant('d7~prism',{label:'d7 pentagonal prism',family:'odd',read:'down',layout:'edges',unequal:true,verts:keep(()=>prismVerts(5,PRISM_HH)),labels:range(1,7),labelFaces:prismLabels,edgeNumbers:prismEdges});
+  const prism=variant('d7~prism',{label:'d7 pentagonal prism',family:'odd',read:'down',layout:'edges',unequal:true,nfaces:7,verts:keep(()=>prismVerts(5,PRISM_HH)),labels:range(1,7),labelFaces:prismLabels,edgeNumbers:prismEdges});
   const list=[
     {id:'d2',sides:2,label:'d2 coin',family:'odd',read:'up',verts:keep(()=>coin()),labels:range(1,50),labelFaces:coinLabels},
     {id:'d2~square',variantOf:'d2',variant:'square',sides:2,label:'d2 coin, square edge',family:'odd',read:'up',verts:keep(()=>coin({bevelDeg:90})),labels:range(1,26),labelFaces:coinLabels},
@@ -416,5 +416,7 @@ export function describeShape(shapes,id){
   const how=o.family==='mapped'||o.read==='up'?'Reads the top face.':'Reads the face on the table; the numeral on top is its antipode.';
   return `${o.label}. ${kind} ${how}`;
 }
-/** Tiny face-count hint for a list entry. */
-export const faceHint=o=>o.curved?o.sides+'+':(o.id==='d2'||o.id==='d2~square')?'coin':(o.labels.length+'f');
+/** Numbered faces of an entry (long dice: the N side faces, not the end facets; mapped carriers: the faces that carry a number). */
+export const numberedFaces=o=>o.nfaces!=null?o.nfaces:o.labels.length;
+/** Tiny face-count hint for a list entry: numbered faces ("7f"); the coin says "coin". */
+export const faceHint=o=>(o.id==='d2'||o.id==='d2~square')?'coin':(numberedFaces(o)+'f');

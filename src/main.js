@@ -477,10 +477,7 @@ function tapOrAdd(b,{single,add,canAdd=()=>true,snap=null,restore=null,slow=true
   for(const ev of ['pointerup','pointercancel','pointerleave']) b.addEventListener(ev,()=>clearTimeout(lp));
   b.addEventListener('contextmenu',e=>{ if(canAdd()) e.preventDefault(); }); return ()=>{ clearTimeout(t); t=0; }; }   // returns a cancel for a pending single
 /* Which dice are "More dice": every oddball shape plus the d14 and d16 chips that used to sit in the standard row. The standard row keeps the standard shapes only. */
-const MORE_GROUPS=[['odd','Odd and coin',['odd','long']],['mapped','Mapped (numbers repeat on a bigger die)',['mapped']],['isohedra','Isohedra and Platonic variants',['isohedra']],['catalan','Catalan',['catalan']],['even','Even N',['even']]];
-const moreFam=id=>id==='d14'||id==='d16'?'even':SHAPES[id].family;
 const isOddId=id=>id==='d14'||id==='d16'||(SHAPES[id]&&SHAPES[id].group==='oddball');
-const isMore=id=>id==='d14'||id==='d16'||(SHAPES[id]&&SHAPES[id].group==='oddball'&&!SHAPES[id].generated);   // generated entries (d15 up, ~long of those, every mapped carrier) are reached through the Any N box, not the lists
 const dieOfId=id=>{ const m=/^d(\d+)(?:~([a-z0-9]+))?$/.exec(id); return m?{sides:+m[1],variant:m[2]||null}:{sides:0,variant:null}; };
 /* PD-142.38.34/.40: the same semantics in Play and Design. Tap = ONE die of that shape, that shape selected, Custom collapsed (after a short wait for a double-click). Double-click / long press = ADD one die to the formula and select Custom with the full formula showing. Never rolls. Standard chips and More dice entries share this path (undo, persistence). */
 function chooseMoreDie(id,addOne){ const {sides,variant}=dieOfId(id);
@@ -506,41 +503,64 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
   const nrow=document.createElement('div'); nrow.className='mdnrow';
   const nl=document.createElement('label'); nl.htmlFor='mdn'; nl.textContent='Any N (2 to 120)';
   const nin=document.createElement('input'); nin.id='mdn'; nin.type='number'; nin.min=2; nin.max=120; nin.step=1; nin.inputMode='numeric'; nin.placeholder='N'; nin.setAttribute('aria-describedby','mdmsg');
-  const vsel=document.createElement('select'); vsel.id='mdvar'; vsel.hidden=true; vsel.title='Variant of this N (the default is marked)'; vsel.setAttribute('aria-label','Variant');
-  nrow.append(nl,nin,vsel);
+  nrow.append(nl,nin);
   const msg=document.createElement('div'); msg.id='mdmsg'; msg.setAttribute('aria-live','polite');
-  panel.append(desc,nrow,msg);
-  const entries=[], hint=id=>id==='d14'||id==='d16'?'14f,16f'.split(',')[id==='d14'?0:1]:faceHint(SHAPES[id]);
-  const DEFAULT_DESC='Move over a die for a description. Tap to select; double-click or long press adds one to the formula.';
-  for(const [fam,title,fams] of MORE_GROUPS){ const ids=Object.keys(SHAPES).filter(id=>isMore(id)&&fams.includes(moreFam(id))).sort((a,b)=>(SHAPES[a].sides-SHAPES[b].sides)||(a<b?-1:1)); if(!ids.length) continue;
-    const g=document.createElement('div'); g.className='mdgroup'; g.setAttribute('role','group'); const h=document.createElement('div'); h.className='mdh'; h.id='mdh-'+fam; h.textContent=title; g.setAttribute('aria-labelledby',h.id);
-    const gr=document.createElement('div'); gr.className='mdgrid';
-    for(const id of ids){ const s=SHAPES[id], b=dieChoiceBtn(id,s), mp=mappedTag(SHAPES,id), full=id+mp;
-      b.className='mdent'; b.tabIndex=-1; b.title=describeShape(SHAPES,id)||s.label; b.setAttribute('aria-label',`${full}, ${hint(id)==='coin'?'coin':hint(id).replace('f',' faces').replace('+',' numbered sides')}. ${describeShape(SHAPES,id)||s.label}`);
+  const DEFAULT_DESC='Pick the number of sides on the left, then its variant on the right. Tap selects; double-click or long press adds one to the formula.';
+  const descOf=id=>SHAPES[id]?(isOddId(id)?describeShape(SHAPES,id):`${SHAPES[id].label}. Standard die. Reads the top face.`)||SHAPES[id].label:'';
+  const hint=id=>id==='d14'||id==='d16'?(id==='d14'?'14f':'16f'):isOddId(id)?faceHint(SHAPES[id]):(dieOfId(id).sides+'f');
+  const facesWord=h=>h==='coin'?'coin':h.replace('f',' numbered faces');
+  const allN=supportedSides(SHAPES), nrange=n=>n<=8?'d2 to d8':n<=25?'d9 to d25':'d26 to d120';
+  const cols=document.createElement('div'); cols.className='mdcols';
+  const lcol=document.createElement('div'); lcol.id='mdnlist'; lcol.className='mdcol'; lcol.setAttribute('role','listbox'); lcol.setAttribute('aria-label','Number of sides');
+  const rcol=document.createElement('div'); rcol.id='mdvlist'; rcol.className='mdcol'; rcol.setAttribute('role','listbox');
+  const nopts=[]; let lastRange='';
+  for(const n of allN){ const rg=nrange(n); if(rg!==lastRange){ lastRange=rg; const h=document.createElement('div'); h.className='mdh'; h.setAttribute('role','presentation'); h.textContent=rg; lcol.append(h); }
+    const b=document.createElement('button'); b.type='button'; b.className='mdnopt'; b.dataset.n=n; b.setAttribute('role','option'); b.tabIndex=-1; b.setAttribute('aria-selected','false');
+    const nv=variantList(SHAPES,n).length-1; b.textContent='d'+n; if(nv>0){ const sm=document.createElement('small'); sm.textContent='+'+nv; b.append(sm); } b.setAttribute('aria-label',`d${n}${nv>0?`, ${nv} variant${nv>1?'s':''}`:', no variants'}`);
+    lcol.append(b); nopts.push(b); }
+  cols.append(lcol,rcol);
+  panel.append(nrow,msg,cols,desc);
+  let entries=[], shownN=0;
+  const curId=()=>selShape();
+  const curDesc=()=>{ const c=curId(); return c&&isOddId(c)&&SHAPES[c]?descOf(c):DEFAULT_DESC; };
+  const focusOpt=(b,list)=>{ list.forEach(x=>x.tabIndex=x===b?0:-1); b.focus(); };
+  const markSel=()=>{ const c=curId(); entries.forEach(b=>{ b.classList.toggle('on',b.dataset.id===c); b.setAttribute('aria-selected',String(b.dataset.id===c)); }); };
+  /* the right column: the variants of N (default first, marked) */
+  const showN=(n,scroll)=>{ shownN=n; nopts.forEach(b=>{ const on=+b.dataset.n===n; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); b.tabIndex=on?0:-1; if(on&&scroll) b.scrollIntoView({block:'nearest'}); });
+    const vs=n===100?[]:variantList(SHAPES,n); rcol.replaceChildren(); entries=[]; rcol.setAttribute('aria-label',`Variants of d${n}`);
+    for(const v of vs){ const id=v.id, s=SHAPES[id], b=dieChoiceBtn(id,s), mp=mappedTag(SHAPES,id), ex=v.tuned?' (experimental)':'', hn=hint(id);
+      b.className='mdent'; b.tabIndex=-1; b.setAttribute('role','option'); b.title=descOf(id); b.setAttribute('aria-label',`${id}${mp}${ex}${v.variant?'':', default'}, ${facesWord(hn)}. ${descOf(id)}`);
       const chipN=(DIE_CHIP[id]||DIE_CHIP[id==='d12~rhombic'?'rd12':id])?chipEl(id==='d12~rhombic'?'rd12':id,liveChipJ(),{flat:true}):hexChip(liveChipJ(),s.sides||dieOfId(id).sides); chipN.classList.add('mdchip');
-      const n=document.createElement('span'); n.className='mdn'; n.textContent=id; if(mp){ const t=document.createElement('em'); t.textContent=' (mapped)'; n.append(t); }
-      const f=document.createElement('small'); f.textContent=hint(id); b.append(chipN,n,f); gr.append(b); entries.push(b);
-      const show=()=>{ desc.textContent=describeShape(SHAPES,id)||s.label; }; b.addEventListener('mouseenter',show); b.addEventListener('focus',show); b.addEventListener('mouseleave',()=>{ desc.textContent=curDesc(); }); }
-    g.append(h,gr); panel.append(g); }
-  const curDesc=()=>{ const cur=entries.find(b=>b.classList.contains('on')); return cur?describeShape(SHAPES,cur.dataset.id):DEFAULT_DESC; };
-  const focusEntry=b=>{ entries.forEach(x=>x.tabIndex=x===b?0:-1); b.focus(); };
-  const setOpen=(on,focus=true)=>{ panel.hidden=!on; btn.setAttribute('aria-expanded',String(on)); wrap.classList.toggle('open',on); if(on){ const cur=entries.find(b=>b.classList.contains('on'))||entries.find(b=>b.dataset.id===state.oddPick)||entries[0]; entries.forEach(x=>x.tabIndex=x===cur?0:-1); desc.textContent=curDesc(); if(focus) nin.focus(); } else if(focus) btn.focus(); };
+      const nm=document.createElement('span'); nm.className='mdn'; nm.textContent=id; const tag=(v.variant?'':' default')+mp+ex; if(tag){ const t=document.createElement('em'); t.textContent=tag; nm.append(t); }
+      const f=document.createElement('small'); f.textContent=hn; b.append(chipN,nm,f); rcol.append(b); entries.push(b);
+      b.addEventListener('mouseenter',()=>{ desc.textContent=descOf(id); }); b.addEventListener('focus',()=>{ desc.textContent=descOf(id); }); b.addEventListener('mouseleave',()=>{ desc.textContent=curDesc(); }); }
+    const c=curId(); const cur=entries.find(b=>b.dataset.id===c)||entries[0]; entries.forEach(x=>x.tabIndex=x===cur?0:-1); markSel(); };
+  const chooseN=n=>{ showN(n,false); if(dieOfId(curId()).sides!==n) chooseMoreDie('d'+n,false); };   // a click picks the default die of N unless the current die already has N sides (then it only shows the variants)
+  nopts.forEach(b=>{ b.addEventListener('click',()=>chooseN(+b.dataset.n)); });
+  const setOpen=(on,focus=true)=>{ panel.hidden=!on; btn.setAttribute('aria-expanded',String(on)); wrap.classList.toggle('open',on); if(on){ const cs=dieOfId(curId()).sides||dieOfId(state.oddPick||'').sides, n=allN.includes(cs)?cs:(shownN||allN[0]); showN(n,true); desc.textContent=curDesc(); if(focus) nin.focus(); } else if(focus) btn.focus(); };
   btn.onclick=()=>setOpen(panel.hidden);
   panel.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.preventDefault(); setOpen(false); return; }
-    const i=entries.indexOf(document.activeElement); if(i<0) { if(e.key==='ArrowDown'&&document.activeElement===nin||e.key==='ArrowDown'&&document.activeElement===vsel&&false){ e.preventDefault(); focusEntry(entries.find(x=>x.tabIndex===0)||entries[0]); } return; }
-    const k={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key]; if(k){ e.preventDefault(); focusEntry(entries[Math.min(entries.length-1,Math.max(0,i+k))]); } else if(e.key==='Home'){ e.preventDefault(); focusEntry(entries[0]); } else if(e.key==='End'){ e.preventDefault(); focusEntry(entries[entries.length-1]); } });
-  /* any N: valid N shows the variants that exist for it; the die is applied on change (Enter / leaving the box / picking a variant), not on every digit */
+    const a=document.activeElement, li=nopts.indexOf(a), ri=entries.indexOf(a);
+    if(a===nin){ if(e.key==='ArrowDown'){ e.preventDefault(); focusOpt(nopts.find(x=>+x.dataset.n===shownN)||nopts[0],nopts); } return; }
+    const step=(list,i,k)=>Math.min(list.length-1,Math.max(0,i+k));
+    if(li>=0){ let j=-1; if(e.key==='ArrowDown') j=step(nopts,li,1); else if(e.key==='ArrowUp') j=step(nopts,li,-1); else if(e.key==='Home') j=0; else if(e.key==='End') j=nopts.length-1;
+      if(j>=0){ e.preventDefault(); showN(+nopts[j].dataset.n,false); focusOpt(nopts[j],nopts); } else if(e.key==='ArrowRight'){ e.preventDefault(); focusOpt(entries.find(x=>x.tabIndex===0)||entries[0],entries); } return; }
+    if(ri>=0){ let j=-1; if(e.key==='ArrowDown') j=step(entries,ri,1); else if(e.key==='ArrowUp') j=step(entries,ri,-1); else if(e.key==='Home') j=0; else if(e.key==='End') j=entries.length-1;
+      if(j>=0){ e.preventDefault(); focusOpt(entries[j],entries); } else if(e.key==='ArrowLeft'){ e.preventDefault(); focusOpt(nopts.find(x=>+x.dataset.n===shownN)||nopts[0],nopts); } } });
+  /* any N: a valid N selects it in the left column (its variants appear on the right); the default die is applied on change (Enter / leaving the box), not on every digit */
   const nVal=()=>{ const v=nin.value.trim(); return /^\d+$/.test(v)?+v:NaN; };
-  const syncN=()=>{ const n=nVal(); msg.textContent=''; msg.classList.remove('bad'); vsel.hidden=true; vsel.replaceChildren(); if(nin.value.trim()==='') return;
+  const syncN=()=>{ const n=nVal(); msg.textContent=''; msg.classList.remove('bad'); if(nin.value.trim()==='') return;
     if(!(n>=2&&n<=120)){ msg.textContent='N is 2 to 120.'; msg.classList.add('bad'); return; }
     const vs=n===100?[]:variantList(SHAPES,n); if(!vs.length){ msg.textContent=`No d${n} die. Nearest: ${nearSides(n)}.`; msg.classList.add('bad'); return; }
-    for(const v of vs){ const tag=v.mapped?' (mapped)':v.tuned?' (experimental)':'', o=new Option(v.variant?`d${n}~${v.variant}${tag}`:`d${n} (default)${tag}`,v.id); vsel.append(o); }
-    const pick=vs.find(v=>v.id===state.oddPick)||vs[0]; vsel.value=pick.id; vsel.hidden=false; msg.textContent=vs.length>1?`${vs.length-1} variant${vs.length>2?'s':''} of d${n}; the default is marked.`:`d${n} has no variants.`; desc.textContent=describeShape(SHAPES,vsel.value); };
+    showN(n,true); msg.textContent=vs.length>1?`${vs.length-1} variant${vs.length>2?'s':''} of d${n}; the default is marked.`:`d${n} has no variants.`; desc.textContent=descOf('d'+n); };
   nin.addEventListener('input',syncN);
-  nin.addEventListener('change',()=>{ syncN(); if(!vsel.hidden){ vsel.value=vsel.options[0].value; chooseMoreDie(vsel.value,false); } });
-  vsel.addEventListener('change',()=>{ desc.textContent=describeShape(SHAPES,vsel.value); chooseMoreDie(vsel.value,false); });
+  const applyN=()=>{ const n=nVal(); if(n>=2&&n<=120&&n!==100&&variantList(SHAPES,n).length) chooseN(n); };
+  nin.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); applyN(); } });
+  nin.addEventListener('change',()=>{ setTimeout(()=>{ if(!panel.hidden&&!panel.contains(document.activeElement)) applyN(); },0); });   // leaving the box applies the default die, unless focus went to a list in the panel (a click there decides)
   wrap.append(btn,panel); $('shapes').append(wrap);
-  window.__moreDice={setOpen,syncN,refresh:()=>{ const cur0=entries.find(b=>b.classList.contains('on')), cur=cur0||(state.oddPick&&state.shape===state.oddPick&&SHAPES[state.oddPick]?{dataset:{id:state.oddPick}}:null); btn.classList.toggle('on',!!cur); btn.replaceChildren(document.createTextNode('More dice'),...(cur?[Object.assign(document.createElement('small'),{textContent:' '+cur.dataset.id+(mappedTag(SHAPES,cur.dataset.id))})]:state.oddPick&&SHAPES[state.oddPick]?[Object.assign(document.createElement('small'),{textContent:' (last: '+state.oddPick+')'})]:[]),Object.assign(document.createElement('span'),{className:'mdcaret',textContent:panel.hidden?'▾':'▴'})); btn.setAttribute('aria-label','More dice'+(cur?', selected '+cur.dataset.id+mappedTag(SHAPES,cur.dataset.id):'')); if(!panel.hidden) desc.textContent=curDesc(); entries.forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('on')))); }};
+  let lastCur=null;
+  window.__moreDice={setOpen,syncN,refresh:()=>{ const c=curId(), cur=isOddId(c)&&SHAPES[c]?{dataset:{id:c}}:(state.oddPick&&state.shape===state.oddPick&&SHAPES[state.oddPick]?{dataset:{id:state.oddPick}}:null); btn.classList.toggle('on',!!cur); btn.replaceChildren(document.createTextNode('More dice'),...(cur?[Object.assign(document.createElement('small'),{textContent:' '+cur.dataset.id+(mappedTag(SHAPES,cur.dataset.id))})]:state.oddPick&&SHAPES[state.oddPick]?[Object.assign(document.createElement('small'),{textContent:' (last: '+state.oddPick+')'})]:[]),Object.assign(document.createElement('span'),{className:'mdcaret',textContent:panel.hidden?'▾':'▴'})); btn.setAttribute('aria-label','More dice'+(cur?', selected '+cur.dataset.id+mappedTag(SHAPES,cur.dataset.id):''));
+    if(!panel.hidden){ const cs=dieOfId(c).sides; if(c!==lastCur&&cs&&allN.includes(cs)&&cs!==shownN&&!panel.contains(document.activeElement)) showN(cs,true); else markSel(); if(!entries.some(b=>b===document.activeElement)&&!nopts.some(b=>b===document.activeElement)&&!entries.some(b=>b.matches(':hover'))) desc.textContent=curDesc(); } lastCur=c; }};
   btn.addEventListener('click',()=>setTimeout(()=>window.__moreDice.refresh(),0)); }
 document.addEventListener('input',e=>{ if(e.target&&e.target.id==='rollbox'&&typeof formulaSync==='function') formulaSync(); });
 
@@ -552,7 +572,7 @@ const STEP_TYPES=[4,6,8,10,100,12,14,16,20];
 const playRoom=()=>!document.body.classList.contains('design')&&!!$('rollbox');   // PD-142.38.23: in Play the Custom set control and the dock formula box are two views of one formula
 let forceCustom=null;   // PD-142.38.34: after a double-click / long press the Custom set stays selected for as long as the formula is the one it produced
 const selShape=()=>{ if(playRoom()){ const v=$('rollbox').value.trim(); if(forceCustom!==null&&v===forceCustom.trim()) return 'custom';
-    if(v){ const p=parseNotation(v,true); if(!p.error&&p.terms.length===1&&!p.mod&&!(p.group>1)){ const t=p.terms[0]; const sid='d'+t.sides+(t.variant?'~'+t.variant:''); if(t.count===1&&!t.keep&&!t.reroll&&!t.design&&!t.faces&&document.querySelector(`#shapes [data-id="${sid}"]`)) return sid; } return 'custom'; } }
+    if(v){ const p=parseNotation(v,true); if(!p.error&&p.terms.length===1&&!p.mod&&!(p.group>1)){ const t=p.terms[0]; const sid='d'+t.sides+(t.variant?'~'+t.variant:''); if(t.count===1&&!t.keep&&!t.reroll&&!t.design&&!t.faces&&(document.querySelector(`#shapes [data-id="${sid}"]`)||(SHAPES[sid]&&isOddId(sid)))) return sid; /* oddball dice count even when their button is not in the DOM (More dice shows only the picked N's variants) */ } return 'custom'; } }
   return state.shape; };
 function shapeSelSync(){ const sel=selShape(); document.querySelectorAll('#shapes button[data-id]').forEach(b=>b.classList.toggle('on',b.dataset.id===sel)); $('customctl').hidden=sel!=='custom'; if(window.__moreDice) window.__moreDice.refresh(); }
 const curNotation=()=>{ if(playRoom()){ const v=$('rollbox').value.trim(); if(v&&!parseNotation(v,true).error) return v; } return state.notation; };

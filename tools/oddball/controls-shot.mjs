@@ -11,11 +11,11 @@ try {
     page.on('pageerror', e => console.error('[pageerror]', e.message));
     await page.goto(`${base}/index.html?libs=local&multipoop&seed=1&lite`); await page.waitForFunction(() => window.__ready === true, null, { timeout: 120_000 });
     const shot = async n => page.screenshot({ path: `${out}/${name}-${n}.png` });
+    const view = async () => { await page.locator('#mdbtn').scrollIntoViewIfNeeded(); await page.evaluate(() => { const e = document.querySelector('#mdpanel:not([hidden])') || document.querySelector('#mdbtn'); e.scrollIntoView({ block: 'center' }); }); };
     await page.locator('#mdbtn').scrollIntoViewIfNeeded(); await shot('1-closed');
-    await page.locator('#mdbtn').click(); await page.locator('.mdent[data-id="d3~d6"]').hover(); await page.locator('#mdbtn').scrollIntoViewIfNeeded(); await shot('2-open');
-    await page.locator('#mdn').fill('7'); await page.locator('.mdent[data-id="d7~long"]').hover(); await page.locator('#mdn').scrollIntoViewIfNeeded(); await shot('3-N7-variants');
-    await page.locator('#mdvar').selectOption('d7~long'); await page.locator('#mdn').scrollIntoViewIfNeeded(); await shot('4-picked');
-    await page.locator('.mdent[data-id="d120"]').scrollIntoViewIfNeeded(); await page.locator('.mdent[data-id="d120"]').hover(); await shot('5-d120');
+    await page.locator('#mdbtn').click(); await view(); await shot('2-open');
+    await page.locator('#mdn').fill('7'); await page.locator('.mdent[data-id="d7~long"]').hover(); await view(); await shot('3-N7-variants');
+    await page.locator('#mdn').fill('48'); await view(); await shot('4-N48');
     await ctx.close();
   }
 } finally { await browser.close(); server.kill(); }
