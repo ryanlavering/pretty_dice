@@ -293,6 +293,8 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
     return id.includes('~')?variant(id,o):Object.defineProperties({id},Object.getOwnPropertyDescriptors(o)); };
   // long dice: a prism with pointed (void) ends, numbers near the long edges
   const long=n=>variant('d'+n+'~long',{label:'d'+n+' long',family:'long',read:'down',layout:'edges',verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:f=>longEdges(f)});
+  // long die, face numbering: the same body, each value printed once on a side face at the antipode of the face that gives it (clip-safe, see antipodeItems); the staggered-edge layout stays the default of ~long
+  const longface=n=>variant('d'+n+'~longface',{label:'d'+n+' long, face numbers',family:'long',read:'down',layout:'edges',faceNumbers:true,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:antipodeItems});
   // default odd N: a sphere cut by the planes of an N-gonal prism; numbers on the N side planes, caps and the sphere between are void
   const sphere=n=>{ const {ds}=sphereDiePlanes(n,SPHERE_DEFAULTS.e,SPHERE_DEFAULTS.dc), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
     return {id:'d'+n,sides:n,label:'d'+n+' sphere',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:f=>longEdges(f,pred)}; };
@@ -302,9 +304,9 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
     {id:'d2',sides:2,label:'d2 coin',family:'odd',read:'up',verts:keep(()=>coin()),labels:range(1,50),labelFaces:coinLabels},
     {id:'d2~square',variantOf:'d2',variant:'square',sides:2,label:'d2 coin, square edge',family:'odd',read:'up',verts:keep(()=>coin({bevelDeg:90})),labels:range(1,26),labelFaces:coinLabels},
     mapped('d2~d6',()=>signs(1,1,1),[1,1,1,2,2,2],3),
-    sphere(3), long(3), mapped('d3~d6',()=>signs(1,1,1),[1,2,3,3,2,1],2),
-    sphere(5), long(5), mapped('d5~d10',()=>trapezohedron(5),[1,2,3,4,5,1,2,3,4,5],2),
-    sphere(7), long(7), prism, mapped('d7~d14',()=>trapezohedron(7),[1,2,3,4,5,6,7,1,2,3,4,5,6,7],2),
+    sphere(3), long(3), longface(3), mapped('d3~d6',()=>signs(1,1,1),[1,2,3,3,2,1],2),
+    sphere(5), long(5), longface(5), mapped('d5~d10',()=>trapezohedron(5),[1,2,3,4,5,1,2,3,4,5],2),
+    sphere(7), long(7), longface(7), prism, mapped('d7~d14',()=>trapezohedron(7),[1,2,3,4,5,6,7,1,2,3,4,5,6,7],2),
     {id:'d18',sides:18,label:'d18 trapezohedron',family:'even',read:'up',verts:keep(()=>trapezohedron(9)),labels:range(1,18)},
     solid('d24','d24 deltoidal','catalan','Oh',[1,1,1+Math.SQRT2]),
     solid('d30','d30 rhombic','catalan','Ih',[0,0,1]),
@@ -338,7 +340,7 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
     return asVariant?variant('d'+N+'~tuned',o):Object.defineProperties({id:'d'+N},Object.getOwnPropertyDescriptors(o)); };
   // Phase 2: odd N 9..25 (sphere default, ~long, mapped ~d2N) and a mapped carrier for every other N in 2..120 (docs/design/oddball-dice-design.md, "Phase 2 results")
   const nativeFor=n=>list.find(o=>o.id==='d'+n);
-  for(let n=9;n<=25;n+=2){ const gen=n>13, sp=sphere(n), lg=long(n); if(gen){ sp.generated=true; lg.generated=true; } list.push(sp,lg);
+  for(let n=9;n<=25;n+=2){ const gen=n>13, sp=sphere(n), lg=long(n), lf=longface(n); if(gen){ sp.generated=true; lg.generated=true; lf.generated=true; } list.push(sp,lg,lf);
     const c=nativeFor(2*n); if(c){ const m=mappedCarrier('d'+n+'~d'+2*n,n,c); m.generated=true; list.push(m); } }
   for(let N=9;N<=120;N++){ if(N===100||[10,12,14,16,20].includes(N)||list.some(o=>o.id==='d'+N)) continue;
     const c=carrierFor(list,N); if(!c) continue;
@@ -375,7 +377,7 @@ export const tunedSides=()=>Object.keys(TUNED).map(Number);
 /** Aliases for the text after "~". '' = the default die of that N (the canonical form drops it). */
 export const VARIANT_ALIASES={sphere:'',round:'',plain:'',default:'',standard:'',std:'',bevel:'',beveled:'',bevelled:'',
   rhomb:'rhombic',rhombus:'rhombic',pentagonal:'pent',pentagon:'pent',scalene:'scalenohedron',scal:'scalenohedron',trap:'trapezohedron',rhombo:'rhombohedron',
-  deltoid:'deltoidal',squared:'square',flat:'square',pointed:'long',stick:'long',prismatic:'prism',tune:'tuned',fitted:'tuned',map:'mapped',carrier:'mapped'};
+  deltoid:'deltoidal',squared:'square',flat:'square',pointed:'long',stick:'long',faced:'longface',faceted:'longface',facelong:'longface',longfaces:'longface',prismatic:'prism',tune:'tuned',fitted:'tuned',map:'mapped',carrier:'mapped'};
 export const N_MIN=2, N_MAX=120;
 /** The variants a die of N sides has: [{variant, id, mapped, label}] (default first, as variant ''). shapes = the SHAPES registry. */
 export function variantList(shapes,N){
@@ -405,6 +407,7 @@ export function describeShape(shapes,id){
   const o=shapes[id]; if(!o) return '';
   const nfaces=o.curved?null:o.labels.length, kind=o.carrier?`Mapped: a ${o.carrier} carrier with ${o.sides*(o.mult||1)} numbered faces${o.voids?` and ${o.voids} blank void face${o.voids>1?'s':''} (re-rolled, about ${(o.sides*o.mult/(o.sides*o.mult+o.voids)*100).toFixed(0)}% of throws count)`:' (every value twice)'}; exact, but not a true d${o.sides}.`:o.family==='mapped'?`Mapped: a ${o.labels.length}-faced die whose numbers repeat, so every value stays equally likely (a stand-in, not a true d${o.sides}).`
     :o.tuned?`Experimental: tuned truncated sphere: ${o.sides} flat faces cut from a sphere, the planes tuned (by a resting model) so every face is about equally likely${tunedMeta(o.sides)?` (model deviation under ${Math.max(2,Math.ceil(tunedMeta(o.sides).maxRel*100))}%)`:''}; no void faces, not symmetric.`
+    :o.faceNumbers?`Long die with face numbers: a prism with pointed ends, fair by symmetry; each number sits on a side face, clear of its edges (the default ~long prints two numbers per face near the long edges).`
     :o.family==='long'?`Long die: a prism with pointed ends, fair by symmetry; the numbers sit near the long edges.`
     :o.curved?`Native: fair sphere-like die: ${o.sides} numbered sides, the rounded ends are re-rolled.`
     :o.unequal?`Prism with caps: tuned so every value is equally likely.`

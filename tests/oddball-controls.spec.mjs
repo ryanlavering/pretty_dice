@@ -8,7 +8,7 @@ test('@quick grammar: canonical form, aliases, case and spacing', async ({ share
   const r = await app.run(pd => {
     const f = s => { const p = pd.parseNotation(s, true); return p.error ? 'ERR ' + p.error : pd.fmtNotation(p.terms, p.mod, p.group); };
     const o = {}; for (const s of ['d7~long', '3d7~long', ' 3 D7 ~ LONG ', 'd7~sphere', 'd7~round', 'd7', 'rd12', '2rd12', 'RD12', 'd12~rhombic', 'd12~rhomb', 'd12~RHOMBIC', 'd14', 'd16', 'd3~d6', 'd2~square', 'd2~flat', 'd2~bevel',
-      'd12~pentagonal', 'd24~pentagonal', 'd24~pent', 'd24~scal', 'd8~scal', 'd6~trap', 'd7~pointed', 'd7~prism', 'd7~prismatic', 'd5~d10', 'd7~d14']) o[s] = f(s);
+      'd12~pentagonal', 'd24~pentagonal', 'd24~pent', 'd24~scal', 'd8~scal', 'd6~trap', 'd7~pointed', 'd7~prism', 'd7~prismatic', 'd7~longface', 'd7~faced', 'd5~faceted', 'd5~d10', 'd7~d14']) o[s] = f(s);
     return o;
   });
   expect(r['d7~long']).toBe('1d7~long'); expect(r['3d7~long']).toBe('3d7~long'); expect(r[' 3 D7 ~ LONG ']).toBe('3d7~long');
@@ -16,7 +16,7 @@ test('@quick grammar: canonical form, aliases, case and spacing', async ({ share
   for (const s of ['rd12', 'RD12', 'd12~rhombic', 'd12~rhomb', 'd12~RHOMBIC']) expect(r[s], s).toBe('1d12~rhombic');
   expect(r['2rd12']).toBe('2d12~rhombic'); expect(r['d14']).toBe('1d14'); expect(r['d16']).toBe('1d16'); expect(r['d3~d6']).toBe('1d3~d6'); expect(r['d2~flat']).toBe('1d2~square');
   expect(r['d24~pentagonal']).toBe('1d24~pent'); expect(r['d24~scal']).toMatch(/^ERR/);   // d24 has no scalenohedron
-  expect(r['d8~scal']).toBe('1d8~scalenohedron'); expect(r['d6~trap']).toBe('1d6~trapezohedron'); expect(r['d7~pointed']).toBe('1d7~long'); expect(r['d7~prismatic']).toBe('1d7~prism');
+  expect(r['d8~scal']).toBe('1d8~scalenohedron'); expect(r['d6~trap']).toBe('1d6~trapezohedron'); expect(r['d7~pointed']).toBe('1d7~long'); expect(r['d7~prismatic']).toBe('1d7~prism'); expect(r['d7~longface']).toBe('1d7~longface'); expect(r['d7~faced']).toBe('1d7~longface'); expect(r['d5~faceted']).toBe('1d5~longface');
   expect(r['d12~pentagonal']).toMatch(/^ERR/); expect(r['d5~d10']).toBe('1d5~d10'); expect(r['d7~d14']).toBe('1d7~d14');
 });
 
@@ -51,7 +51,7 @@ test('@quick registry: the standard row is standard only; every oddball sits in 
     mapped: [...document.querySelectorAll('#mdpanel .mdent')].filter(b => /^d\d+~d\d+$/.test(b.dataset.id)).map(b => b.textContent),
   }));
   expect(r.row).toEqual(STANDARD_ROW);
-  expect(r.more).toEqual(expect.arrayContaining(['d2', 'd3', 'd7~long', 'd7~prism', 'd3~d6', 'd12~rhombic', 'd14', 'd16', 'd24~hexakis', 'd120', 'd22']));
+  expect(r.more).toEqual(expect.arrayContaining(['d2', 'd3', 'd7~long', 'd7~longface', 'd7~prism', 'd3~d6', 'd12~rhombic', 'd14', 'd16', 'd24~hexakis', 'd120', 'd22']));
   expect(r.more).not.toContain('rd12'); expect(r.groups.join('|')).toMatch(/Odd and coin.*Mapped.*Isohedra.*Catalan.*Even N/);
   expect(r.mapped.length).toBe(4); for (const t of r.mapped) expect(t).toContain('(mapped)');
 });
@@ -69,8 +69,8 @@ test('More dice: open, any N with variant select, pick, undo, persistence, descr
   // any N: typed N shows only that N's variants, the default is marked
   await page.locator('#mdn').fill('7'); await expect(page.locator('#mdvar')).toBeVisible();
   const opts = await page.locator('#mdvar option').allTextContents();
-  expect(opts).toEqual(['d7 (default)', 'd7~long', 'd7~prism', 'd7~d14 (mapped)']);
-  await page.locator('#mdn').fill('9'); await expect(page.locator('#mdvar')).toBeVisible(); expect(await page.locator('#mdvar option').allTextContents()).toEqual(['d9 (default)', 'd9~long', 'd9~d18 (mapped)', 'd9~tuned (experimental)']); await page.locator('#mdn').fill('121'); await expect(page.locator('#mdvar')).toBeHidden(); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
+  expect(opts).toEqual(['d7 (default)', 'd7~long', 'd7~longface', 'd7~prism', 'd7~d14 (mapped)']);
+  await page.locator('#mdn').fill('9'); await expect(page.locator('#mdvar')).toBeVisible(); expect(await page.locator('#mdvar option').allTextContents()).toEqual(['d9 (default)', 'd9~long', 'd9~longface', 'd9~d18 (mapped)', 'd9~tuned (experimental)']); await page.locator('#mdn').fill('121'); await expect(page.locator('#mdvar')).toBeHidden(); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
   await page.locator('#mdn').fill('1'); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
   await page.locator('#mdn').fill('12'); expect(await page.locator('#mdvar option').allTextContents()).toContain('d12~rhombic');
   // selecting through the variant select uses the chip path

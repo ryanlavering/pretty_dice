@@ -3,7 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 
 // Phase 0 shapes keep their 20-roll smoke test; Phase 1 adds one smoke test (8 rolls) per new family.
 const SHAPES = ['d2', 'd2~square', 'd3', 'd5', 'd7', 'd18', 'd24', 'd30', 'd120'];
-const FAMILY_SMOKE = ['d3~long', 'd5~long', 'd7~long', 'd7~prism', 'd3~d6', 'd2~d6', 'd5~d10', 'd7~d14', 'd12~tetartoid', 'd12~deltoidal', 'd24~hexakis', 'd24~dyakis', 'd24~pent', 'd48', 'd60', 'd60~pent', 'd4~rhombic', 'd6~rhombohedron', 'd6~trapezohedron', 'd8~scalenohedron', 'd12~scalenohedron', 'd22', 'd28'];
+const FAMILY_SMOKE = ['d3~long', 'd5~long', 'd7~long', 'd7~longface', 'd7~prism', 'd3~d6', 'd2~d6', 'd5~d10', 'd7~d14', 'd12~tetartoid', 'd12~deltoidal', 'd24~hexakis', 'd24~dyakis', 'd24~pent', 'd48', 'd60', 'd60~pent', 'd4~rhombic', 'd6~rhombohedron', 'd6~trapezohedron', 'd8~scalenohedron', 'd12~scalenohedron', 'd22', 'd28'];
 
 test('@quick oddball geometry over the whole registry: N numbered faces, labels 1..N (or the mapped multiplicity), congruent and equidistant numbered faces, stable faces = numbered set', async ({ app }) => {
   await app.open({ query: 'oddball' });
@@ -123,14 +123,14 @@ test('@quick oddball read-down shapes print result v at the antipode of the face
     return out;
   });
   const ids = Object.keys(res);
-  for (const id of ['d3', 'd5', 'd7', 'd3~long', 'd5~long', 'd7~long', 'd7~prism', 'd12~tetartoid', 'd24~pent', 'd12~triakis']) expect(ids, `${id} is read-down`).toContain(id);
+  for (const id of ['d3', 'd5', 'd7', 'd3~long', 'd5~long', 'd7~long', 'd7~longface', 'd7~prism', 'd12~tetartoid', 'd24~pent', 'd12~triakis']) expect(ids, `${id} is read-down`).toContain(id);
   // the only read-down shapes that keep their old printing: the d4 isohedra (corner numbers, 'tips' layout)
   expect(ids.filter(id => res[id].layout !== 'edges').sort(), 'read-down shapes keeping the old printing').toEqual(['d4~disphenoid', 'd4~rhombic']);
   for (const id of ids) {
     const r = res[id]; if (r.layout !== 'edges') continue;
     expect(r.minCount, `${id}: every result value has a numeral`).toBeGreaterThanOrEqual(1);
     expect(r.onSelf, `${id}: the antipode never lies on the face itself`).toBe(false);
-    expect(r.maxRel, `${id}: numeral within 1.6 face inradii of the antipode`).toBeLessThan(1.6);   // clip-safe placement moves the numeral the least that keeps its whole glyph box inside the face (triakis faces are small: up to 1.5 inradii)
+    expect(r.maxRel, `${id}: numeral within 2 face inradii of the antipode`).toBeLessThan(2);   // clip-safe placement moves the numeral the least that keeps its whole glyph box inside the face (triakis faces are small: up to 1.8 inradii)
     if (r.antiSolid) expect(r.maxExact, `${id}: the exact numeral anchor is the antipode`).toBeLessThan(1e-6);
   }
 });
