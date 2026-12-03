@@ -371,7 +371,7 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
 
 /** d7~gum (pass 3 item 3): 7 planes with three-fold symmetry (C3v), the directions are the 7-point Tammes packing (1 axis face + 3 + 3, minimum separation 77.87 deg), the depths equalise the modelled resting probability. Dual points like TUNED. Written by tools/oddball/gum.mjs. */
 export const GUM={gum7:'AAAAAF0Z2xoAAMYFk/JCF8YFk/K+6MYFkg2AFwvv3eQAAAvvkg2A6Avv'};
-export const GUM_META={model:0.0084,passed:false,chi2:'14.3 to 17.5 per seed of 4900 throws, one face about 10% high pooled'};   // [max |p_i*7-1| by the resting model, measured chi2 in the engine]; filled with GUM
+export const GUM_META={model:0.0084,passed:false,chi2:'3.3 to 15.5 per seed of 4900 throws (8 seeds), pooled chi2 61.4 over 39 200 throws, face 3 about 10% high'};   // [max |p_i*7-1| by the resting model, measured chi2 in the engine]; filled with GUM
 /* ---------- tuned truncated spheres: N planes tuned so every face is equally likely to be the resting face (docs/design/oddball-dice-design.md, "Tuned truncated spheres") ---------- */
 /** Dual points q_i = n_i/d_i of the planes of dN~tuned (decoded on first use), or null. */
 export function tunedDual(N){
