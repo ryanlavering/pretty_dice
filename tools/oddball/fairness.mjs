@@ -32,9 +32,11 @@ try {
       first += r.voidFirst; other += r.leanFirst; left += r.leans; dice += r.labels.length;
       r.labels.forEach(l => { if (l != null) counts[l]++; });
     }
+    const vlog = await page.evaluate(() => [...window.__pd.voidLog]), capN = vlog.filter(z => z > 0.5).length, settles = dice + vlog.length;   // clean void rests thrown again by finishRoll: facets that face an end (|n.z| > 0.5: the flat cap, a fan facet or the polar sphere patch) and the other void facets, per settle
+    const capRate = capN / settles, voidRate = (vlog.length - capN) / settles;
     const n = counts.reduce((a, b) => a + b, 0) - counts[0], exp = n / N; let chi = 0; for (let k = 1; k <= N; k++) chi += (counts[k] - exp) ** 2 / exp;
     const c = crit(N - 1), rate = first / dice, ok = chi < c && (perThrow > 1 || rate < 0.02); allOk &&= ok;
-    console.log(`${id}: samples ${n} (${throws} throws, ${((Date.now() - t0) / 1000).toFixed(0)} s) chi2 ${chi.toFixed(1)} < ${c.toFixed(1)} (df ${N - 1}) void rate ${(rate * 100).toFixed(2)}% (all leans on first settle ${(other / dice * 100).toFixed(1)}%) final leans ${left} -> ${ok ? 'PASS' : 'FAIL'}`);
+    console.log(`${id}: samples ${n} (${throws} throws, ${((Date.now() - t0) / 1000).toFixed(0)} s) chi2 ${chi.toFixed(1)} < ${c.toFixed(1)} (df ${N - 1}) void rate ${(rate * 100).toFixed(2)}% (all leans on first settle ${(other / dice * 100).toFixed(1)}%) end rests ${(capRate * 100).toFixed(2)}% side-band void rests ${(voidRate * 100).toFixed(2)}% (per settle) final leans ${left} -> ${ok ? 'PASS' : 'FAIL'}`);
     console.log(`   counts ${counts.slice(1).join(' ')}`);
     await page.close();
   }

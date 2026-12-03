@@ -206,15 +206,20 @@ export function truncatedSphere(planes,K=32){
     pts.push(...poly); });
   return pts;
 }
-/** N-gonal prism planes with side planes at e*cos(pi/N) (e < 1: the vertical edge where neighbours meet lies inside the sphere) and caps at +-dc. */
-export function sphereDiePlanes(n,e,dc){
+/** N-gonal prism planes with side planes at e*cos(pi/N) (e < 1: the vertical edge where neighbours meet lies inside the sphere) and, at each end, either one flat cap at +-dc (fan = 0) or a fan of N cap facets
+ *  (fan > 0): facet k at the azimuth of side plane k, tilted by alpha = asin(fan * ds / dc) from the axis, at distance dc. A facet is a resting face only if the foot of the centre of mass lies inside it; the foot of a fan facet
+ *  lies beyond the side plane next to it when dc sin(alpha) > ds, so (fan just above 1) the fan facets are unstable and the ends hold the die far less than a flat cap (Owner pass 2 item 3a). */
+export function sphereDiePlanes(n,e,dc,fan=0){
   const ds=e*Math.cos(Math.PI/n), planes=[];
   for(let k=0;k<n;k++){ const t=TWO_PI*k/n; planes.push({n:V(Math.cos(t),Math.sin(t),0),d:ds,u:V(0,0,1)}); }
-  planes.push({n:V(0,0,1),d:dc,u:V(1,0,0)},{n:V(0,0,-1),d:dc,u:V(1,0,0)});
+  if(fan>0){ const a=Math.asin(Math.min(.97,fan*ds/dc)); for(const sg of [1,-1]) for(let k=0;k<n;k++){ const ph=TWO_PI*k/n; planes.push({n:V(Math.sin(a)*Math.cos(ph),Math.sin(a)*Math.sin(ph),sg*Math.cos(a)),d:dc,u:V(Math.cos(a)*Math.cos(ph),Math.cos(a)*Math.sin(ph),-sg*Math.sin(a))}); } }
+  else planes.push({n:V(0,0,1),d:dc,u:V(1,0,0)},{n:V(0,0,-1),d:dc,u:V(1,0,0)});
   return {planes,ds};
 }
-export const SPHERE_DEFAULTS={ e:0.75, dc:0.9, K:24 };
-export function sphereDie(n,opts={}){ const {e,dc,K}={...SPHERE_DEFAULTS,...opts}; return truncatedSphere(sphereDiePlanes(n,e,dc).planes,K); }
+export const SPHERE_DEFAULTS={ e:0.75, dc:0.86, fan:1.03, K:24, poles:true };
+/** d3 keeps the flat cap (dc 0.9): its fan facets give a degenerate hull the physics engine rejects (cannon: face normals pointing into the shape). */
+export const sphereParams=n=>n<5?{dc:0.9,fan:0}:{dc:SPHERE_DEFAULTS.dc,fan:SPHERE_DEFAULTS.fan};
+export function sphereDie(n,opts={}){ const {e,dc,fan,K,poles}={...SPHERE_DEFAULTS,...sphereParams(n),...opts}; const pts=truncatedSphere(sphereDiePlanes(n,e,dc,fan).planes,K); if(poles&&fan>0&&n>=5) pts.push(V(0,0,1),V(0,0,-1)); return pts; }   // poles: a sphere vertex at each end turns the flat polygon where the fan facets meet into a low cone of N triangles
 
 /* ---------- prism die (d7~prism): numbered caps and sides, read face-down ---------- */
 export function prismVerts(n,hh){ const v=[]; for(const z of [hh,-hh]) for(let k=0;k<n;k++){ const t=TWO_PI*k/n; v.push(V(Math.cos(t),Math.sin(t),z)); } return v; }
@@ -304,7 +309,7 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
   // long die, face numbering: the same body, each value printed once on a side face at the antipode of the face that gives it (clip-safe, see antipodeItems); the staggered-edge layout stays the default of ~long
   const longface=n=>variant('d'+n+'~longface',{label:'d'+n+' long, face numbers',family:'long',read:'down',layout:'edges',faceNumbers:true,nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:antipodeItems});
   // default odd N: a sphere cut by the planes of an N-gonal prism; numbers on the N side planes, caps and the sphere between are void
-  const sphere=n=>{ const {ds}=sphereDiePlanes(n,SPHERE_DEFAULTS.e,SPHERE_DEFAULTS.dc), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
+  const sphere=n=>{ const {ds}=sphereDiePlanes(n,SPHERE_DEFAULTS.e,sphereParams(n).dc,sphereParams(n).fan), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
     return {id:'d'+n,sides:n,label:'d'+n+' sphere',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,nfaces:n,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:f=>longEdges(f,pred)}; };
   const mapped=(id,verts,labels,mult)=>variant(id,{label:id.split('~')[0]+' on '+id.split('~')[1]+' (mapped)',family:'mapped',read:'up',verts:keep(verts),labels,mult});
   const prism=variant('d7~prism',{label:'d7 pentagonal prism',family:'odd',read:'down',layout:'edges',unequal:true,nfaces:7,verts:keep(()=>prismVerts(5,PRISM_HH)),labels:range(1,7),labelFaces:prismLabels,edgeNumbers:prismEdges});

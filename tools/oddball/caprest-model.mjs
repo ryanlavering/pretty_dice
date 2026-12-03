@@ -7,7 +7,7 @@ const args = process.argv.slice(2), i = args.indexOf('--dc'), dcs = i >= 0 ? arg
 const ns = args.length ? args.map(Number) : [3, 5, 7];
 const S = +process.env.S || 60000, samples = T.sampleDirs(S);
 for (const n of ns) for (const dc of dcs) {
-  const cloud = O.dedupe(O.sphereDie(n, { dc })), H = O.hullFast(cloud), { ds } = O.sphereDiePlanes(n, O.SPHERE_DEFAULTS.e, dc);
+  const cloud = O.dedupe(O.sphereDie(n, { dc, fan: +(process.env.FAN ?? O.SPHERE_DEFAULTS.fan) })), H = O.hullFast(cloud), { ds } = O.sphereDiePlanes(n, O.SPHERE_DEFAULTS.e, dc, 0);
   const planes = H.map(f => ({ n: [f.n.x, f.n.y, f.n.z], d: f.d })), r = T.evaluate(planes, samples);
   if (!r || !r.ok) { console.log(`d${n} dc=${dc}: model failed`, r && r.absent); continue; }
   let side = 0, cap = 0, other = 0, nSide = 0;
