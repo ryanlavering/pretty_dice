@@ -364,24 +364,28 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
   // tuned truncated spheres (docs/design/oddball-dice-design.md, "Tuned truncated spheres"): native, N flat faces, no void faces, read the face down, numeral at its antipode.
   // Default for N 26..120 that used a mapped carrier (the carrier becomes dN~mapped); a ~tuned variant of the odd spheres 9..25.
   for(const N of tunedSides()) if(N<TUNED_DEFAULT_FROM||!list.some(o=>o.id==='d'+N&&o.family==='tuned')) list.push(tunedDie(N,true));
+  list.push(variant('d7~gum',{label:'d7 gum (three-fold)',family:'tuned',read:'down',layout:'edges',tuned:true,gum:true,unequal:true,nfaces:7,verts:keep(()=>tunedVerts(7,'gum7')),labels:range(1,7),edgeNumbers:antipodeItems}));
   list.forEach(o=>{ const dsc=Object.getOwnPropertyDescriptor(o,'labels'); if(!dsc||(!dsc.get&&!dsc.value)) o.labels=range(1,o.sides); });
   return list;
 }
 
+/** d7~gum (pass 3 item 3): 7 planes with three-fold symmetry (C3v), the directions are the 7-point Tammes packing (1 axis face + 3 + 3, minimum separation 77.87 deg), the depths equalise the modelled resting probability. Dual points like TUNED. Written by tools/oddball/gum.mjs. */
+export const GUM={gum7:''};
+export const GUM_META={model:0,measured:0};   // [max |p_i*7-1| by the resting model, measured chi2 in the engine]; filled with GUM
 /* ---------- tuned truncated spheres: N planes tuned so every face is equally likely to be the resting face (docs/design/oddball-dice-design.md, "Tuned truncated spheres") ---------- */
 /** Dual points q_i = n_i/d_i of the planes of dN~tuned (decoded on first use), or null. */
 export function tunedDual(N){
-  const b64=(globalThis.__TUNED_OVERRIDE&&globalThis.__TUNED_OVERRIDE[N])||TUNED[N]; if(!b64) return null;   // __TUNED_OVERRIDE: tools/oddball/calibrate.mjs tries candidate planes without rebuilding the table
+  const b64=(globalThis.__TUNED_OVERRIDE&&globalThis.__TUNED_OVERRIDE[N])||TUNED[N]||GUM[N]; if(!b64) return null;   // N is a number (dN~tuned) or a key of GUM ('gum7')   // __TUNED_OVERRIDE: tools/oddball/calibrate.mjs tries candidate planes without rebuilding the table
   const bin=atob(b64), a=new Int16Array(bin.length/2); for(let i=0;i<a.length;i++){ const lo=bin.charCodeAt(2*i), hi=bin.charCodeAt(2*i+1); a[i]=((hi<<8)|lo)<<16>>16; }
   const out=[]; for(let i=0;i<a.length;i+=3) out.push(V(a[i]/TUNED_Q,a[i+1]/TUNED_Q,a[i+2]/TUNED_Q));
   return out;
 }
 /** Vertices of the tuned solid {n_i.x <= d_i}: the polar dual of the hull of the dual points (every plane contributes a face). */
 /** The engine takes the body origin as the centre of mass, so the solid is translated until its (homogeneous) centroid is the origin: a near-sphere is very sensitive to a small offset. */
-export function tunedVerts(N){
-  const vs=hullFast(tunedDual(N)).map(f=>f.n.clone().multiplyScalar(1/f.d)), faces=hullFast(vs), com=new THREE.Vector3(); let W=0;
+export function tunedVerts(N,key=N){
+  const vs=hullFast(tunedDual(key)).map(f=>f.n.clone().multiplyScalar(1/f.d)), faces=hullFast(vs), com=new THREE.Vector3(); let W=0;
   for(const f of faces){ const p0=f.pts[0]; for(let k=1;k<f.pts.length-1;k++){ const a=f.pts[k], b=f.pts[k+1], vol=Math.abs(p0.dot(new THREE.Vector3().crossVectors(a,b)))/6; com.add(p0.clone().add(a).add(b).multiplyScalar(vol/4)); W+=vol; } }
-  com.multiplyScalar(1/W); const out=vs.map(v=>v.sub(com)); let a=N*7919+1; for(let i=out.length-1;i>0;i--){ a=(Math.imul(a,1664525)+1013904223)>>>0; const j=a%(i+1); [out[i],out[j]]=[out[j],out[i]]; } return out;   // vertex order shuffled (see the design doc: the contact solver is order-sensitive)
+  com.multiplyScalar(1/W); const out=vs.map(v=>v.sub(com)); let a=(+N||7)*7919+1; for(let i=out.length-1;i>0;i--){ a=(Math.imul(a,1664525)+1013904223)>>>0; const j=a%(i+1); [out[i],out[j]]=[out[j],out[i]]; } return out;   // vertex order shuffled (see the design doc: the contact solver is order-sensitive)
 }
 /** First N whose default die is the tuned one (a mapped carrier is dN~mapped there). 999 = never: the engine harness measures the tuned dice biased (chi2 FAIL for N 37..113, design doc), so the exact mapped carriers stay the default and `dN~tuned` is an experimental opt-in. Lower it (26 was the spike's value) once the engine bias is fixed. */
 export const TUNED_DEFAULT_FROM=999;
@@ -420,6 +424,7 @@ export function resolveVariant(shapes,N,raw){
 export function describeShape(shapes,id){
   const o=shapes[id]; if(!o) return '';
   const nfaces=o.curved?null:o.labels.length, kind=o.carrier?`Mapped: a ${o.carrier} carrier with ${o.sides*(o.mult||1)} numbered faces${o.voids?` and ${o.voids} blank void face${o.voids>1?'s':''} (re-rolled, about ${(o.sides*o.mult/(o.sides*o.mult+o.voids)*100).toFixed(0)}% of throws count)`:' (every value twice)'}; exact, but not a true d${o.sides}.`:o.family==='mapped'?`Mapped: a ${o.labels.length}-faced die whose numbers repeat, so every value stays equally likely (a stand-in, not a true d${o.sides}).`
+    :o.gum?`Chewing-gum d7: ${GUM_META.passed?`fair by tuning, measured chi2 ${GUM_META.chi2} in the engine`:'experimental'}. Seven flat faces cut from a sphere with three-fold symmetry (one face on the axis, three and three around it, no parallel faces), the directions the best packing of seven circles, the depths tuned so the faces of different sizes are equally likely; no void faces.`
     :o.tuned?`Experimental: tuned truncated sphere: ${o.sides} flat faces cut from a sphere, the planes tuned (by a resting model) so every face is about equally likely${tunedMeta(o.sides)?` (model deviation under ${Math.max(2,Math.ceil(tunedMeta(o.sides).maxRel*100))}%)`:''}; no void faces, not symmetric.`
     :o.faceNumbers?`Long die with face numbers: a prism with pointed ends, fair by symmetry; each number sits on a side face, clear of its edges (the default ~long prints two numbers per face near the long edges).`
     :o.family==='long'?`Long die: a prism with pointed ends, fair by symmetry; the numbers sit near the long edges.`
