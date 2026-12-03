@@ -381,3 +381,11 @@ The real costs are feature size and triangle count on small faces, so it gets it
 3. Omitted, with a spec-sheet note.
 
 A heightfield fallback is rejected: it produces more triangles, it is less exact at the numeral keep-outs, and it gains nothing on manifoldness. Numerals and underlines stay the guaranteed core: always engraved, and a hard failure if any numbered face ends up without ink.
+
+## Owner answers (2026-12-03)
+
+- Export scope in 4.3: the current set (dice currently in play), not the whole bag.
+- Filigree paint bodies: yes (included in the 3MF as paint bodies).
+- Process presets: PLA (FDM) is the default and most likely use; resin is the second preset. Size limits and minimum feature sizes default to the PLA preset.
+- `size_mm` is stored in the design JSON; designs without it are backfilled from defaults on load.
+- Owner will run the d6, d20 and d120 test prints.
