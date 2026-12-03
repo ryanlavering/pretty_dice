@@ -97,3 +97,39 @@ test('oddball grammar: d5 and d120 parse in a formula, ~variant is kept and chec
   expect(v.ok).toEqual([[1, 7, 'long'], [2, 3, 'd6'], [1, 5, 'd10'], [1, 12, 'tetartoid']]);
   expect(v.bad).toMatch(/~long/);
 });
+
+test('@quick oddball read-down shapes print result v at the antipode of the face that gives v (visible on top)', async ({ app }) => {
+  await app.open({ query: 'oddball' });
+  const res = await app.run(async () => {
+    const O = await import('/src/oddball.js'), P = await import('/src/polyhedra.js'), out = {};
+    for (const o of P.ODDBALLS) {
+      if (o.read !== 'down') continue;
+      const v = o.verts(), R = Math.max(...v.map(x => x.length())); v.forEach(x => x.multiplyScalar(1 / R));
+      const faces = P.hull(v), labs = o.labelFaces ? o.labelFaces(faces) : P.assignLabels(faces, o.labels);
+      if (o.layout !== 'edges') { out[o.id] = { layout: o.layout || null, sides: o.sides }; continue; }
+      const items = o.edgeNumbers(faces, labs), fr = faces.map(O.faceFrame), rows = [];
+      faces.forEach((f, i) => {
+        if (labs[i] == null) return;
+        const { q, hits } = O.antipode(faces, i);
+        let best = Infinity, bestRel = Infinity, exactErr = null, count = 0;
+        items.forEach((arr, j) => (arr || []).forEach(it => { if (it.txt !== labs[i]) return; count++;
+          const d = O.itemPoint(faces[j], it).distanceTo(q); best = Math.min(best, d); bestRel = Math.min(bestRel, d / fr[j].r);
+          if (it.exact && it.src === i) { const e = fr[j].C.clone().addScaledVector(fr[j].right, it.exact[0] * fr[j].r).addScaledVector(fr[j].up, it.exact[1] * fr[j].r); exactErr = e.distanceTo(q); } }));
+        rows.push({ v: labs[i], bestRel, exactErr, count, hits: hits.length, onSelf: hits.includes(i) });
+      });
+      out[o.id] = { layout: 'edges', n: rows.length, maxRel: Math.max(...rows.map(r => r.bestRel)), maxExact: Math.max(...rows.map(r => r.exactErr ?? 0)), minCount: Math.min(...rows.map(r => r.count)), antiSolid: rows.every(r => r.exactErr != null), onSelf: rows.some(r => r.onSelf) };
+    }
+    return out;
+  });
+  const ids = Object.keys(res);
+  for (const id of ['d3', 'd5', 'd7', 'd3~long', 'd5~long', 'd7~long', 'd7~prism', 'd12~tetartoid', 'd24~pent', 'd12~triakis']) expect(ids, `${id} is read-down`).toContain(id);
+  // the only read-down shapes that keep their old printing: the d4 isohedra (corner numbers, 'tips' layout)
+  expect(ids.filter(id => res[id].layout !== 'edges').sort(), 'read-down shapes keeping the old printing').toEqual(['d4~disphenoid', 'd4~rhombic']);
+  for (const id of ids) {
+    const r = res[id]; if (r.layout !== 'edges') continue;
+    expect(r.minCount, `${id}: every result value has a numeral`).toBeGreaterThanOrEqual(1);
+    expect(r.onSelf, `${id}: the antipode never lies on the face itself`).toBe(false);
+    expect(r.maxRel, `${id}: numeral within 0.75 face inradii of the antipode`).toBeLessThan(0.75);
+    if (r.antiSolid) expect(r.maxExact, `${id}: the exact numeral anchor is the antipode`).toBeLessThan(1e-6);
+  }
+});

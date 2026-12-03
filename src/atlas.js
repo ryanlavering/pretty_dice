@@ -30,7 +30,7 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
       for(const [g,fill,blur] of [[bg,'#000',soft],[mg,'#fff',0.6]]){
         g.fillStyle=fill; g.filter=blur?`blur(${blur}px)`:'none';
         if(opts.layout==='edges'){ for(const o of (opts.edges&&opts.edges[i])||[]){ const {txt,ang}=o;   // chunky: heavy weight, cap height EDGE_CAP of the face inradius (D px), a stroke on top for weight, centred EDGE_AT of the way to the edge so its outer end stays about 0.22 inradius inside the face edge (room for the stroke and the rounded rim); the two numerals of a face are staggered EDGE_STAGGER inradii along the long axis, one each way; o.r overrides EDGE_AT (0 = centred, no stagger)
-          const th=ang*Math.PI/180, centred=o.r===0, Dn=D*(centred?0:EDGE_AT), st=centred?0:D*EDGE_STAGGER*(Math.cos(th)>0?1:-1), t=String(txt); g.save(); g.translate(cx+Dn*Math.cos(th),cy-Dn*Math.sin(th)-st); g.rotate(-(th-Math.PI/2));
+          const th=ang*Math.PI/180, centred=o.r===0, Dn=D*(centred?0:EDGE_AT), st=centred?0:D*EDGE_STAGGER*(Math.cos(th)>0?1:-1), t=String(txt); g.save(); if(o.x!==undefined) g.translate(cx+D*o.x,cy-D*o.y); else g.translate(cx+Dn*Math.cos(th),cy-Dn*Math.sin(th)-st); g.rotate(-(th-Math.PI/2));
           g.font=`${edgeWeight} ${edgePx}px ${F.css}`; g.textAlign='center'; const m=g.measureText(t);
           g.lineJoin='round'; g.lineWidth=edgePx*.07; g.strokeStyle=fill;
           const ox=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2, oy=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;

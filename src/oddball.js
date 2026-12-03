@@ -75,6 +75,47 @@ export function longEdges(faces,pred=isSide,base=1){
   return out;
 }
 
+/* ---------- antipode printing for read-down shapes ---------- */
+/** Face frame exactly as buildGeometry makes it for layout 'edges': centroid C, up (the z axis projected on the face; x for caps), right = up x n, inradius r (in-plane). */
+export function faceFrame(f){
+  const P=f.pts, n=f.n, p0=P[0], C=new THREE.Vector3(), m=P.length; let A=0;
+  for(let k=1;k<m-1;k++){ const a=new THREE.Vector3().subVectors(P[k],p0).cross(new THREE.Vector3().subVectors(P[k+1],p0)).length(); C.add(new THREE.Vector3().add(p0).add(P[k]).add(P[k+1]).multiplyScalar(a/3)); A+=a; }
+  C.multiplyScalar(1/A);
+  const up=Math.abs(n.z)>.999?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize(), right=new THREE.Vector3().crossVectors(up,n);
+  let r=1e9; for(let k=0;k<m;k++){ const a=P[k], b=P[(k+1)%m], o=new THREE.Vector3().subVectors(b,a).cross(n).normalize(); r=Math.min(r,-new THREE.Vector3().subVectors(C,a).dot(o)); }
+  return {C,up,right,r};
+}
+/** Where the ray from the centre of mass (origin) in direction -n_i leaves the surface: {q, hits} (hits = every face the point lies on: 1 = inside a face, 2+ = edge or vertex). */
+export function antipode(faces,i){
+  const dir=faces[i].n.clone().negate(); let t=Infinity;
+  faces.forEach(f=>{ const c=dir.dot(f.n); if(c>1e-9) t=Math.min(t,f.d/c); });
+  const hits=[]; faces.forEach((f,j)=>{ const c=dir.dot(f.n); if(c>1e-9&&Math.abs(f.d/c-t)<1e-6) hits.push(j); });
+  return {q:dir.multiplyScalar(t),hits};
+}
+/** 3D position of a numeral item {x,y} (inradius units) or an old-style edge item {ang,r?} on a face. */
+export const ITEM_AT=.49, ITEM_STAGGER=.4;   // mirror EDGE_AT / EDGE_STAGGER in atlas.js
+export function itemXY(o){ if(o.x!==undefined) return [o.x,o.y]; const th=o.ang*Math.PI/180, c=o.r===0; return [c?0:ITEM_AT*Math.cos(th), c?0:ITEM_AT*Math.sin(th)+ITEM_STAGGER*(Math.cos(th)>0?1:-1)]; }
+export function itemPoint(f,o){ const fr=faceFrame(f), [x,y]=itemXY(o); return fr.C.clone().addScaledVector(fr.right,x*fr.r).addScaledVector(fr.up,y*fr.r); }
+/** Read-down shape without edge layout: result v is printed where the ray from the centre through the far side of the face that gives v leaves the body (face centre of gravity assumed at the origin).
+ *  Items {txt,x,y,ang,exact:[x,y]}: x,y in face-inradius units (right, up); ang = direction of the numeral's top (up-slope of the face: -n_i projected on it; flat faces use the frame up).
+ *  The numeral is kept NUM_INSET inradii inside the face edges and pushed apart from neighbours on the same face; `exact` is the unclamped antipode. */
+export const NUM_INSET=.5, NUM_SEP=.8;
+export function antipodeItems(faces,labs){
+  const out=faces.map(()=>[]), fr=faces.map(faceFrame);
+  faces.forEach((f,i)=>{ if(labs[i]==null) return;
+    const {q,hits}=antipode(faces,i), j=hits.reduce((a,b)=>fr[b].r>fr[a].r?b:a), F=fr[j], d=q.clone().sub(F.C), nj=faces[j].n;
+    const u=faces[i].n.clone().negate(); u.addScaledVector(nj,-u.dot(nj));
+    const ang=u.length()<.25?90:Math.atan2(u.dot(F.up),u.dot(F.right))*180/Math.PI;
+    out[j].push({txt:labs[i],x:d.dot(F.right)/F.r,y:d.dot(F.up)/F.r,ang,src:i,exact:[d.dot(F.right)/F.r,d.dot(F.up)/F.r]}); });
+  faces.forEach((f,j)=>{ const items=out[j]; if(!items.length) return; const F=fr[j], P=f.pts, m=P.length;
+    const edges=P.map((a,k)=>{ const b=P[(k+1)%m], o=new THREE.Vector3().subVectors(b,a).cross(f.n).normalize(); return [o.dot(F.right),o.dot(F.up),-new THREE.Vector3().subVectors(F.C,a).dot(o)/F.r]; });   // outward normal in (right,up) and the edge's distance from the centre
+    const clamp=it=>{ for(const [ox,oy,dist] of edges){ const over=it.x*ox+it.y*oy-(dist-NUM_INSET); if(over>0){ it.x-=over*ox; it.y-=over*oy; } } };
+    for(let pass=0;pass<12;pass++){ items.forEach(clamp);
+      for(let a=0;a<items.length;a++) for(let b=a+1;b<items.length;b++){ const A=items[a], B=items[b], dx=B.x-A.x, dy=B.y-A.y, dd=Math.hypot(dx,dy); if(dd<NUM_SEP){ const ux=dd>1e-6?dx/dd:1, uy=dd>1e-6?dy/dd:0, k=(NUM_SEP-dd)/2; A.x-=ux*k; A.y-=uy*k; B.x+=ux*k; B.y+=uy*k; } } }
+    items.forEach(clamp); });
+  return out;
+}
+
 /* ---------- fast hull for the big point clouds of truncated spheres (hull() in polyhedra.js is O(n^4)) ---------- */
 /** Incremental convex hull; returns faces in hull()'s format {n,d,idx,pts} (coplanar points merged, vertices ordered counter-clockwise seen from outside). */
 export function hullFast(P0){
@@ -191,16 +232,19 @@ export function sweepIsohedra(hull,groups=['T','Th','Td','D2d','D3d','D4d']){
 /** hull, trapezohedron and dipyramid come from polyhedra.js (passed in: the src/ bundler allows no import cycles).
  *  Entry fields: id, sides (N), label, family (picker group), read 'up'|'down', verts(), labels (full length, or a getter), labelFaces, edgeNumbers, mult (mapped: every value appears mult times),
  *  variantOf/variant (grammar dN~variant), curved (sphere zone triangles are stable but void), unequal (numbered faces not congruent), smooth (void faces get sphere normals). */
+/** Read-down shapes that keep the old printing (numeral on the face that is down): listed in the design doc. */
+export const ANTI_KEEP=new Set([]);
 export function makeOddballs(hull, trapezohedron, dipyramid){
   const keep=f=>{ let c; return ()=>(c||(c=f())).map(v=>v.clone()); };   // main scales vertices in place: hand out copies
   const faceCount=f=>{ let c; return ()=>c??(c=f()); };
   const variant=(id,o)=>{ const [base,v]=id.split('~'); return Object.defineProperties({id,sides:+base.slice(1),variantOf:base,variant:v},Object.getOwnPropertyDescriptors(o)); };
   // read direction from the orbit itself: every plane has a parallel opposite -> a face is on top, read up; otherwise read the face down
   const solid=(id,label,family,G,seed)=>{ let rd; const o={sides:+id.split('~')[0].slice(1),label,family,pgroup:G,seed,verts:keep(()=>orbitSolid(hull,group(G),seed)),labels:null,
+      get layout(){ return this.sides>4&&this.read==='down'&&!ANTI_KEEP.has(id)?'edges':undefined; }, edgeNumbers:antipodeItems,
       get read(){ if(!rd){ const orb=orbit(group(G),seed); rd=orb.every(a=>orb.some(b=>a.dot(b)<-.999999))?'up':'down'; } return rd; }};
     return id.includes('~')?variant(id,o):Object.defineProperties({id},Object.getOwnPropertyDescriptors(o)); };
   // long dice: a prism with pointed (void) ends, numbers near the long edges
-  const long=n=>variant('d'+n+'~long',{label:'d'+n+' long',family:'long',read:'down',layout:'edges',verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:longEdges});
+  const long=n=>variant('d'+n+'~long',{label:'d'+n+' long',family:'long',read:'down',layout:'edges',verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:f=>longEdges(f)});
   // default odd N: a sphere cut by the planes of an N-gonal prism; numbers on the N side planes, caps and the sphere between are void
   const sphere=n=>{ const {ds}=sphereDiePlanes(n,SPHERE_DEFAULTS.e,SPHERE_DEFAULTS.dc), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
     return {id:'d'+n,sides:n,label:'d'+n+' sphere',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:f=>longEdges(f,pred)}; };
