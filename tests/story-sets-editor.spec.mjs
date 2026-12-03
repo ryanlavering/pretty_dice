@@ -18,7 +18,7 @@ test('create, edit, save, reload, delete a Story Dice set; the set text is the g
   await page.fill('.sename', 'Fairy tales');
   await page.locator('.sspacks input').nth(3).check();
   await page.click('.sssides button:has-text("d8")');
-  await page.click('[aria-label="More dice"]'); await page.click('[aria-label="More dice"]');
+  await page.click('.sseditor [aria-label="More dice"]'); await page.click('.sseditor [aria-label="More dice"]');   // scoped: the oddball "More dice" button (#mdbtn, hidden here) and its panel carry the same aria-label
   await expect(page.locator('.sscount')).toHaveText('7');
   await page.fill('.ssseed', '42'); await page.locator('.ssseed').dispatchEvent('change');
   const f1 = await formula(page);
