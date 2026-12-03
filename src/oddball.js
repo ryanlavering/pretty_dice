@@ -370,8 +370,8 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
 }
 
 /** d7~gum (pass 3 item 3): 7 planes with three-fold symmetry (C3v), the directions are the 7-point Tammes packing (1 axis face + 3 + 3, minimum separation 77.87 deg), the depths equalise the modelled resting probability. Dual points like TUNED. Written by tools/oddball/gum.mjs. */
-export const GUM={gum7:''};
-export const GUM_META={model:0,measured:0};   // [max |p_i*7-1| by the resting model, measured chi2 in the engine]; filled with GUM
+export const GUM={gum7:'AAAAAF0Z2xoAAMYFk/JCF8YFk/K+6MYFkg2AFwvv3eQAAAvvkg2A6Avv'};
+export const GUM_META={model:0.0084,passed:false,chi2:'14.3 to 17.5 per seed of 4900 throws, one face about 10% high pooled'};   // [max |p_i*7-1| by the resting model, measured chi2 in the engine]; filled with GUM
 /* ---------- tuned truncated spheres: N planes tuned so every face is equally likely to be the resting face (docs/design/oddball-dice-design.md, "Tuned truncated spheres") ---------- */
 /** Dual points q_i = n_i/d_i of the planes of dN~tuned (decoded on first use), or null. */
 export function tunedDual(N){
@@ -424,7 +424,7 @@ export function resolveVariant(shapes,N,raw){
 export function describeShape(shapes,id){
   const o=shapes[id]; if(!o) return '';
   const nfaces=o.curved?null:o.labels.length, kind=o.carrier?`Mapped: a ${o.carrier} carrier with ${o.sides*(o.mult||1)} numbered faces${o.voids?` and ${o.voids} blank void face${o.voids>1?'s':''} (re-rolled, about ${(o.sides*o.mult/(o.sides*o.mult+o.voids)*100).toFixed(0)}% of throws count)`:' (every value twice)'}; exact, but not a true d${o.sides}.`:o.family==='mapped'?`Mapped: a ${o.labels.length}-faced die whose numbers repeat, so every value stays equally likely (a stand-in, not a true d${o.sides}).`
-    :o.gum?`Chewing-gum d7: ${GUM_META.passed?`fair by tuning, measured chi2 ${GUM_META.chi2} in the engine`:'experimental'}. Seven flat faces cut from a sphere with three-fold symmetry (one face on the axis, three and three around it, no parallel faces), the directions the best packing of seven circles, the depths tuned so the faces of different sizes are equally likely; no void faces.`
+    :o.gum?`Three-fold d7, ${GUM_META.passed?'fair by tuning':'experimental'}: seven flat faces cut from a sphere (one on the axis, three and three around it, no parallel faces), depths tuned so the unequal faces are about equally likely.`
     :o.tuned?`Experimental: tuned truncated sphere: ${o.sides} flat faces cut from a sphere, the planes tuned (by a resting model) so every face is about equally likely${tunedMeta(o.sides)?` (model deviation under ${Math.max(2,Math.ceil(tunedMeta(o.sides).maxRel*100))}%)`:''}; no void faces, not symmetric.`
     :o.faceNumbers?`Long die with face numbers: a prism with pointed ends, fair by symmetry; each number sits on a side face, clear of its edges (the default ~long prints two numbers per face near the long edges).`
     :o.family==='long'?`Long die: a prism with pointed ends, fair by symmetry; the numbers sit near the long edges.`

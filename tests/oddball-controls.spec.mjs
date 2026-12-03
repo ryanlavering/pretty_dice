@@ -55,7 +55,7 @@ test('@quick registry: the standard row is standard only; every oddball is reach
   expect(r.nl.slice(0, 6)).toEqual([2, 3, 4, 5, 6, 7]); expect(r.nl.at(-1)).toBe(120); expect(new Set(r.nl).size).toBe(r.nl.length); expect(r.nl).not.toContain(100); expect([...r.nl].sort((a, b) => a - b)).toEqual(r.nl);
   expect(r.groups).toEqual(['d2 to d8', 'd9 to d25', 'd26 to d120']);
   expect(r.v[2]).toEqual(expect.arrayContaining(['d2', 'd2~square', 'd2~d6'])); expect(r.v[3]).toEqual(['d3', 'd3~long', 'd3~longface', 'd3~d6']);
-  expect(r.v[4]).toEqual(expect.arrayContaining(['d4', 'd4~disphenoid', 'd4~rhombic'])); expect(r.v[7]).toEqual(['d7', 'd7~long', 'd7~longface', 'd7~prism', 'd7~d14']);
+  expect(r.v[4]).toEqual(expect.arrayContaining(['d4', 'd4~disphenoid', 'd4~rhombic'])); expect(r.v[7]).toEqual(['d7', 'd7~long', 'd7~longface', 'd7~prism', 'd7~d14', 'd7~gum']);
   expect(r.v[12]).toEqual(expect.arrayContaining(['d12', 'd12~rhombic', 'd12~triakis', 'd12~tetartoid'])); expect(r.v[14]).toContain('d14'); expect(r.v[16]).toContain('d16');
   expect(r.v[24]).toEqual(expect.arrayContaining(['d24', 'd24~hexakis', 'd24~pent'])); expect(r.v[120]).toEqual(['d120']); expect(r.v[22]).toEqual(['d22']);
   expect(r.v[37]).toEqual(['d37', 'd37~tuned']); expect(r.v[9]).toEqual(['d9', 'd9~long', 'd9~longface', 'd9~d18', 'd9~tuned']);
@@ -83,7 +83,7 @@ test('More dice: open, pick N on the left and a variant on the right, Any N box,
   await page.locator('#mdnlist [data-n="9"]').click(); await expect(page.locator('#mdvlist [data-id="d9~tuned"]')).toContainText('(experimental)');
   // any N: typing selects it on the left and lists its variants; invalid N gives a message
   await page.locator('#mdn').fill('7'); await expect(page.locator('#mdnlist [data-n="7"]')).toHaveAttribute('aria-selected', 'true');
-  expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toEqual(['d7', 'd7~long', 'd7~longface', 'd7~prism', 'd7~d14']);
+  expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toEqual(['d7', 'd7~long', 'd7~longface', 'd7~prism', 'd7~d14', 'd7~gum']);
   await page.locator('#mdn').fill('121'); await expect(page.locator('#mdmsg')).toContainText('2 to 120'); await page.locator('#mdn').fill('1'); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
   await page.locator('#mdn').fill('12'); expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toContain('d12~rhombic');
   await page.locator('#mdn').fill('48'); expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toEqual(['d48']); await expect(page.locator('#mdmsg')).toContainText('no variants');

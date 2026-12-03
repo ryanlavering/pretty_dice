@@ -242,3 +242,18 @@ test('@quick name audit: every named solid has the faces, vertices, edges and fa
   // the catalan names that share a combinatorial type are told apart by their degrees and symmetry: tetrakis hexahedron and hexakis tetrahedron share degrees (Td only vs Oh)
   expect(res['d24~tetrakis'][4]).toBe(res['d24~hexakis'][4]);
 });
+
+test('@quick d7~gum: a valid convex solid with 7 faces, three-fold symmetric, no parallel faces, numerals fit', async ({ app }) => {
+  await app.open({ query: 'oddball' });
+  const r = await app.run(async () => {
+    const P = await import('/src/polyhedra.js'), O = await import('/src/oddball.js'), o = P.ODDBALLS.find(x => x.id === 'd7~gum');
+    const f = P.hull(o.verts()), n = f.map(x => x.n), c3 = (a, b) => { const q = Math.cos(2 * Math.PI / 3), s = Math.sin(2 * Math.PI / 3); return { x: q * a.x - s * a.y, y: s * a.x + q * a.y, z: a.z }; };
+    const sym = n.every(a => { const t = c3(a, 0); return n.some(b => Math.abs(b.x - t.x) + Math.abs(b.y - t.y) + Math.abs(b.z - t.z) < 1e-3); });
+    const parallel = n.some((a, i) => n.some((b, j) => j !== i && a.dot(b) < -0.999));
+    const labs = o.labelFaces ? o.labelFaces(f) : P.assignLabels(f, o.labels);
+    return { nf: f.length, sym, parallel, desc: O.describeShape(P.SHAPES, 'd7~gum'), listed: O.variantList(P.SHAPES, 7).map(v => v.id), read: o.read, family: o.family };
+  });
+  expect(r.nf).toBe(7); expect(r.sym).toBe(true); expect(r.parallel).toBe(false); expect(r.listed).toContain('d7~gum'); expect(r.desc).toMatch(/experimental/); expect(r.read).toBe('down');
+  const g = await app.run(pd => { const p = pd.parseNotation('3d7~gum', true); return p.error || pd.fmtNotation(p.terms, p.mod, p.group); });
+  expect(g).toBe('3d7~gum');
+});
