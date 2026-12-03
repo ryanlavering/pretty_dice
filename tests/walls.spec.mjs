@@ -1,0 +1,39 @@
+// Tray walls (docs/design/oddball-dice-design.md, "Owner pass 5a"): the coin (and, with ?walls=all, any die) settles flat near the tray edge because the true wall only exists above a height and the hard outer boundary sits an apron further out. Dice must never leave the tray.
+import { test, expect } from './helpers/app.mjs';
+
+test('@quick engine version is exposed and the wall layout is what the constants say', async ({ app }) => {
+  await app.open({ query: 'oddball&shape=custom&notation=1d2', seed: 3 });
+  const r = await app.run(pd => { const o = pd.simRoll({ rerolls: 0 }); return { v: pd.engineVersion, w: o.rollWall }; });
+  expect(r.v).toMatch(/^e\d+$/);
+  expect(r.w.apron).toBeGreaterThan(0);   // all-coin tray: the apron is on
+  await app.open({ query: 'oddball&shape=custom&notation=1d6', seed: 3 });
+  const s = await app.run(pd => pd.simRoll({ rerolls: 0 }).rollWall);
+  expect(s.apron).toBe(0);                // another die: the old walls (coin-only default)
+});
+
+for (const id of ['d2', 'd2~square']) {
+  test(`@slow coin ${id}: at most 8% of 300 seeded first settles lean (was 30 to 35% with the old walls)`, async ({ app }) => {
+    await app.open({ query: `oddball&shape=custom&notation=1${id}`, seed: 41 });
+    const r = await app.run((pd, n) => { window.__restLog = true; let lean = 0; for (let t = 0; t < n; t++) { const n0 = pd.restLog.length; pd.simRoll({ rerolls: 0 }); const L = pd.restLog.slice(n0).filter(x => x.kick == null)[0]; if (L.flat < .99 || L.margin < -0.004) lean++; } return { lean, n }; }, 300);
+    expect(r.lean / r.n, JSON.stringify(r)).toBeLessThan(0.08);
+  });
+}
+
+// no escape: strong flicks of every shape family, with the walls at their widest setting (?walls=all), stay inside the hard outer boundary
+const FAMILIES = ['d2', 'd2~square', 'd4', 'd6', 'd8', 'd12', 'd20', 'd7', 'd13', 'd24', 'd30', 'd48', 'd29', 'd6~long'];
+for (const walls of ['coin', 'all']) {
+  test(`@slow walls=${walls}: ${FAMILIES.length} shape families, 476 seeded throws and strong flicks never leave the tray`, async ({ app }) => {
+    test.setTimeout(540_000);
+    const bad = [];
+    for (const id of FAMILIES) {
+      await app.open({ query: `oddball&walls=${walls}&shape=custom&notation=1${id}`, seed: 51 });
+      const r = await app.run((pd, n) => { const out = []; for (let t = 0; t < n; t++) {
+        const a = t * 2.399, o = pd.simRoll({ rerolls: 0, flick: t % 2 ? { dx: 900 * Math.cos(a), dy: 900 * Math.sin(a), ms: 40 } : null });
+        const A = o.rollWall.apron, hx = o.rollHalf.x + A, hz = o.rollHalf.z + A;
+        pd.bodies.forEach((b, i) => { const r = pd.dice[i].r || 1.6; if (Math.abs(b.position.x) > hx + .05 || Math.abs(b.position.z) > hz + .05 || b.position.y < o.tableY - .5 || b.position.y > o.tableY + 6) out.push({ t, p: [b.position.x, b.position.y, b.position.z].map(v => +v.toFixed(2)), hx, hz, r }); }); }
+        return out; }, 34);
+      bad.push(...r.map(x => ({ id, ...x })));
+    }
+    expect(bad).toEqual([]);
+  });
+}

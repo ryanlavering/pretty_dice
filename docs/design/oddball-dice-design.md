@@ -616,3 +616,39 @@ The owner rejected any physics nudge ("cheat-like"). The wall hop and the toppli
 Measured with the no-nudge build (`fairness.mjs --dice 1 --min 80`, first-settle void / end rest rate, all of them now flagged and rerolled, so the final result is always a numbered face): d3 15.2%, d5 17.0%, d7 19.3%, d9 18.3%, d13 13.0% + 5.3% side band: back at the pass 2 levels, because without the nudge a wall-propped or end rest stays a rest; it is no longer silent. The earlier 3 to 7% figures belonged to the nudge and are withdrawn. `rest-probe.mjs` first settles with the gate (d7): 22% have a negative margin (about half at a wall).
 **Coin and the walls (finding, not implemented).** `rest-probe.mjs d2 d2~square d6 d20 --throws 400`, first settles, share leaning (flat below 0.99 or negative margin), all of which touch a tray wall (vertex within 0.02 R): d2 35.0% (31.0% with the gate off), d2~square 30.3% (30.8%), d6 2.5% (7.3%), d20 15.8% (17.8%); leaning away from a wall is 0.0% to 1.0% in every case. 31 to 37% of coin rests end with the coin touching a wall (tray half extents 2.4 x 3.6, coin radius about 1). So every coin lean is a wall lean, and the gate does not change it (the wall holds the coin tilted). Walls are infinite planes (`plane()` in the physics setup, friction as the mat); a height-limited wall needs box colliders (or planes moved out for coins only, which would draw the coin through the visible wall). Not built this pass (budget); proposal: coin-only wall planes moved out by about 0.9 R while the coin is below 0.3 R above the mat, restored above, with a hard stop box at the true boundary; then re-measure with `rest-probe.mjs` and check d20/d6 controls, goldens and `physics.spec.mjs`.
 Full `npm test` was started once and stopped when the owner decision arrived; it was not completed. `npm run test:quick`: 188 passed.
+
+## Owner pass 5a (2026-12-03)
+
+### Item 1: walls (coin: done; tray-wide: measured, NOT adopted)
+**Engine version.** `src/engine-version.js` exports `ENGINE_VERSION` (now `e4`; e1 = main, e2 contact-order, e3 stability gate, e4 low apron walls), `WALLS_DEFAULT`, `APRON_DEFAULT`, `WALLH_DEFAULT`. Bump it with any change that alters throw statistics. Exposed as `window.__pd.engineVersion`; `src/oddball-tuned.js` carries `TUNED_ENGINE` (`e2`: the calibration rounds were measured before the stability gate and the walls, so they are stale; `tools/oddball/calibrate.mjs` stamps the current version when it writes, `tune-all` keeps the stamp).
+**Mechanism.** `wallLayout()` in `src/main.js`. The infinite wall planes of the tray are replaced (when the layout is on) by: a hard outer boundary (four planes) `apron` further out than the tray edge, and the true wall at `halfX / halfZ` only as a slab (static box) that starts `wallh` above the mat and goes up. Below that height the floor simply continues to the outer planes, so a flat coin or low die can lie past the old edge instead of leaning on it. Query switches: `?walls=off|coin|all` (default `coin`: only when every die in the tray is a coin), `?apron=`, `?wallh=`. The camera framing keeps half the apron in view when it is on (`rd` in the loop). Nothing is nudged; the only change is where the colliders are.
+**Why it is a slab and why the numbers.** Leaning coins touch the wall with their raised rim, so the slab has to start above the highest raised point of a leaning coin or it simply props it (coin diameter 2, radius 1 world units). `rest-probe.mjs d2`, 240 to 360 first settles, share leaning (flat < 0.99 or negative margin):
+
+| apron / wallh | leaning | | apron / wallh | leaning |
+|---|---|---|---|---|
+| old walls | 32.1% | | 0.9 / 1.9 | 17.5% |
+| 0.9 / 0.3 | 30.0% | | 2 / 1.9 | 2.1% |
+| 0.9 / 0.6, 1.5 / 0.6 | 30.4% | | 1.2 / 1.9 | 9.4% |
+| 0.9 / 1.0, 2 / 1.0 | 21.3% | | **1.6 / 1.9** | **2.2%** |
+| 0.9 / 1.6 | 14.2% | | 2 / 1.7 | 6.1% |
+| 2 / 0.3, 4 / 0.3 | 30.0% | | 2 / 2.1, 2 / 2.5 | 13.3% |
+
+The apron width alone does nothing (0.9, 2 and 4 are identical at wallh 0.3) because a leaning coin props on the slab, not on the outer plane; the slab bottom alone is not enough either (0.9 / 1.9 is still 17.5%) because the coin then rolls to the near outer plane. Both together work. Chosen: apron 1.6, wallh 1.9 (the slab starts just under a coin's diameter).
+**Before / after** (`rest-probe.mjs` first settles, 360 throws, and `engine-bias.mjs --min-throws 2400 --pages 12`, host under load so absolute times vary between runs):
+
+| die | walls | leaning at a wall | first-settle lean | settle simT mean (p10 / p90) | chi2 (limit) |
+|---|---|---|---|---|---|
+| d2 | old | 32.1% | 32.1% | 3.18 (1.53 / 5.92) | 2.9 (11.2) |
+| d2 | coin walls | 1.9% | 2.2% | 2.22 (1.58 / 3.02) | 0.5 |
+| d2~square | old | 30.6% | 30.6% | 3.15 (1.47 / 5.87) | 2.6 (11.2) |
+| d2~square | coin walls | 1.1% | 2.5% | 2.26 (1.50 / 3.35) | 0.1 |
+| d6 | old | 1.9% | 1.9% | 2.43 (1.78 / 2.98) | 6.4 (20.7) |
+| d6 | tray-wide | 1.7% | 2.2% | 2.46 (1.87 / 3.05) | 3.6 |
+| d20 | old | 18.6% | 18.6% | 3.68 (2.38 / 6.63) | 17.9 (43.9) |
+| d20 | tray-wide | 2.5% | 3.1% | 3.36 (2.42 / 4.45) | 18.6 |
+| d7 (sphere) | old | 21.9% | 21.9% | 3.99 (2.38 / 6.77) | 5.6 (22.7) |
+| d7 (sphere) | tray-wide | 3.9% | 5.0% | 3.60 (2.45 / 5.27) | 3.9 |
+
+(The stall-and-reroll path gives coin and wall-propped rests a long tail of settle times; without the wall propping the mean drops by about a second.)
+**Tray-wide is NOT adopted (default `coin`), though the physics is better.** Reasons: (1) the existing physics specs state that dice rest inside the tray (`physics.spec.mjs` "inside tray x/z" with 0.25 tolerance, `flick.spec.mjs` "dice stay in the tray", the 24-dice settle test, the gravity arc spec): run with `?walls=all` six of them fail (d6 and d12 at x = 3.03 and 2.69 against a limit of 2.65), because dice now legitimately rest up to the apron beyond the old edge; those specs would have to be reinterpreted, which is a decision for the owner, not a side effect; (2) the tray is invisible (a faded mat), so nothing looks wrong, but the camera framing and every layout that assumes the tray edge would change for all dice. The numbers above show what it would buy: d20 first-settle lean 18.6 to 3.1%, d7 21.9 to 5.0%, no chi2 or settle-time penalty, and the no-escape test passes with `?walls=all` as well (476 throws, 14 families). To adopt it: set `WALLS_DEFAULT = 'all'`, widen the two spec tolerances by `rollWall.apron`, re-record the goldens in a separate commit. Screenshots: `/home/ryan/oddball-screenshots-v9/walls-d20-off.png`, `walls-d20-all.png` (dice near the edge look the same; the mat fades before the apron ends).
+**Tests.** `tests/walls.spec.mjs`: `@quick` engine version exposed and layout on for an all-coin tray only; `@slow` d2 and d2~square: under 8% of 300 seeded first settles lean (was 30 to 35%); `@slow` 14 shape families (coin, d4, d6, d8, d12, d20, sphere d7 and d13, d24, d30, d48, mapped d29, long d6) with 34 seeded throws each, every second one a strong flick, never leave the hard boundary or fall through the mat, once with the default and once with `?walls=all`. `rest-probe.mjs` honours `XQ="walls=..."`. Goldens: unchanged by this commit (`rolls.json`, boot goldens pass); the screens goldens fail only because of item 3.

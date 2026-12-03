@@ -2,6 +2,7 @@
 // Each round: measure face frequencies in the engine (per = throws per face), nudge every plane depth by the measured excess, repeat; keeps the best round. Writes src/oddball-tuned.js.
 import { measure, chi2, crit, ensureServer, stopServer, launch } from './engine-measure.mjs';
 import { unpack, pack, assess, readTable, writeTable } from './tuned-model.mjs';
+import { ENGINE_VERSION } from '../../src/engine-version.js';
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? +args.splice(i, 2)[1] : d; };
 const rounds = opt('--rounds', 4), per = opt('--per', 1200), pages = opt('--pages', 8), gain0 = opt('--gain', 1), Ns = args.map(Number);
 await ensureServer(); const browser = await launch(); const { table, meta } = await readTable();
@@ -23,6 +24,6 @@ try {
     }
     table[N] = pack(best.planes); const a = assess(unpack(table[N]), 100000); meta[N] = [Math.round(a.maxRel * 1000), Math.round(a.minInr * 1000), Date.now() - t0, done, Math.round(best.maxRel * 1000)];
     console.log(`d${N}: kept round ${best.round}, chi2 ${best.c.toFixed(1)}, ${((Date.now() - t0) / 1000).toFixed(0)} s total, model maxRel ${(a.maxRel * 100).toFixed(1)}%`);
-    writeTable(table, meta);
+    writeTable(table, meta, undefined, ENGINE_VERSION);
   }
 } finally { await browser.close(); stopServer(); }
