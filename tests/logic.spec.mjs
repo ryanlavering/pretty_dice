@@ -5,7 +5,7 @@ import { test, expect } from './helpers/app.mjs';
 test.beforeEach(async ({ shared }) => { await shared.reset(1); });
 
 test('dice notation parsing', async ({ shared: app }) => {
-  const P = await app.run(pd => Object.fromEntries(['4d6+2d10+3', 'd20', '3d8 - 2', '2d6+d20-1', 'd%', '1d100', '24d4', '2d9', '25d6', 'garbage', '']
+  const P = await app.run(pd => Object.fromEntries(['4d6+2d10+3', 'd20', '3d8 - 2', '2d6+d20-1', 'd%', '1d100', '24d4', '2d121', '25d6', 'garbage', '']
     .map(s => [s, pd.parseNotation(s)])));
   expect(P['4d6+2d10+3']).toEqual({ terms: [{ count: 4, sides: 6 }, { count: 2, sides: 10 }], mod: 3 });
   expect(P['d20']).toEqual({ terms: [{ count: 1, sides: 20 }], mod: 0 });
@@ -13,7 +13,7 @@ test('dice notation parsing', async ({ shared: app }) => {
   expect(P['2d6+d20-1']).toEqual({ terms: [{ count: 2, sides: 6 }, { count: 1, sides: 20 }], mod: -1 });
   expect(P['d%']).toEqual(P['1d100']);
   expect(P['24d4'].terms[0].count).toBe(24);
-  for (const bad of ['2d9', '25d6', 'garbage', '']) expect(P[bad].error, bad).toBeTruthy();
+  for (const bad of ['2d121', '25d6', 'garbage', '']) expect(P[bad].error, bad).toBeTruthy();
 });
 
 const SIDES = { d6: 6, d8: 8, d10: 10, d100: 10, d12: 12, d20: 20, d14: 14, d16: 16, rd12: 12 };

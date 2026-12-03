@@ -69,7 +69,7 @@ test('a single design file loads as a bag of one named after the design', async 
 test('invalid designs and dangling references are dropped and reported', async ({ shared: app }) => {
   const r = await app.run(pd => {
     const ok = pd.designToJSON();
-    return pd.parseBag({ format: 'pretty-dice-bag', version: 1, designs: [{ id: 'good', name: 'Good', design: ok }, { id: 'bad', name: 'Bad', design: { ...ok, shape: 'd99' } }],
+    return pd.parseBag({ format: 'pretty-dice-bag', version: 1, designs: [{ id: 'good', name: 'Good', design: ok }, { id: 'bad', name: 'Bad', design: { ...ok, shape: 'd121' } }],
       sets: [{ id: 's', name: 'S', terms: [{ count: 1, sides: 20, design: 'bad' }] }], active: { design: 'bad', set: 'nope' } });
   });
   expect(r.bag.designs.map(d => d.id)).toEqual(['good']);
