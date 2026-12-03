@@ -500,7 +500,7 @@ const dieChoiceBtn=(id,s)=>{ const b=document.createElement('button'); b.type='b
 for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=dieChoiceBtn(id,s); if(id==='set7') b.style.gridColumn='span 2'; if(DIE_CHIP[id]||id==='d100') b.append(chipEl(id,liveChipJ(),{flat:true})); b.append(s.label); $('shapes').append(b); }
 { /* the one extra control: a disclosure button and an inline panel (no popover, so it works at 390 px) */
   const wrap=document.createElement('div'); wrap.id='moredice'; wrap.style.gridColumn='1 / -1';
-  const btn=document.createElement('button'); btn.type='button'; btn.id='mdbtn'; btn.setAttribute('aria-expanded','false'); btn.setAttribute('aria-controls','mdpanel'); btn.title='Oddball dice: coin, d3, d5, d7, long dice, mapped dice, isohedra, Catalan solids and any N from 2 to 120';
+  const btn=document.createElement('button'); btn.type='button'; btn.id='mdbtn'; btn.setAttribute('aria-expanded','false'); btn.setAttribute('aria-controls','mdpanel'); btn.title='Oddball dice: coin, d3, d5, d7, long dice, tuned and mapped dice, isohedra, Catalan solids and any N from 2 to 120';
   const panel=document.createElement('div'); panel.id='mdpanel'; panel.hidden=true; panel.setAttribute('role','group'); panel.setAttribute('aria-label','More dice');
   const desc=document.createElement('div'); desc.id='mddesc'; desc.setAttribute('aria-live','polite');
   const nrow=document.createElement('div'); nrow.className='mdnrow';
@@ -534,7 +534,7 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
   const syncN=()=>{ const n=nVal(); msg.textContent=''; msg.classList.remove('bad'); vsel.hidden=true; vsel.replaceChildren(); if(nin.value.trim()==='') return;
     if(!(n>=2&&n<=120)){ msg.textContent='N is 2 to 120.'; msg.classList.add('bad'); return; }
     const vs=n===100?[]:variantList(SHAPES,n); if(!vs.length){ msg.textContent=`No d${n} die. Nearest: ${nearSides(n)}.`; msg.classList.add('bad'); return; }
-    for(const v of vs){ const o=new Option(v.variant?`d${n}~${v.variant}${v.mapped?' (mapped)':''}`:`d${n} (default)${v.mapped?' (mapped)':''}`,v.id); vsel.append(o); }
+    for(const v of vs){ const tag=v.mapped?' (mapped)':v.tuned&&!v.variant?' (tuned)':'', o=new Option(v.variant?`d${n}~${v.variant}${tag}`:`d${n} (default)${tag}`,v.id); vsel.append(o); }
     const pick=vs.find(v=>v.id===state.oddPick)||vs[0]; vsel.value=pick.id; vsel.hidden=false; msg.textContent=vs.length>1?`${vs.length-1} variant${vs.length>2?'s':''} of d${n}; the default is marked.`:`d${n} has no variants.`; desc.textContent=describeShape(SHAPES,vsel.value); };
   nin.addEventListener('input',syncN);
   nin.addEventListener('change',()=>{ syncN(); if(!vsel.hidden){ vsel.value=vsel.options[0].value; chooseMoreDie(vsel.value,false); } });

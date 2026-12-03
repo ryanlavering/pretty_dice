@@ -21,8 +21,9 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
     cell=Math.min(Math.floor(4096/cols), 768, Math.max(384, Math.ceil(need/32)*32)); }
   const ks=opts.shrink||1; if(ks!==1&&!opts.layout) cell=Math.round(cell*ks);   // many-faced oddballs (d120): a smaller cell and print keep the atlas texture small (software GL needed ~40 s for a 2816 px atlas)
   if(opts.layout){
+    const kS=opts.layout==='edges'&&opts.shrink||1; if(kS!==1) cell=Math.round(cell*kS);   // many-faced read-down dice (tuned d61 and up): half-size cells, numerals and unit scaled to match (a 2560 px atlas took 49 s to boot on software GL)
     const mk=bgc=>{const c=document.createElement('canvas'); c.width=cols*cell; c.height=rows*cell; const g=c.getContext('2d'); g.fillStyle=bgc; g.fillRect(0,0,c.width,c.height); return [c,g];};
-    const [bc,bg]=mk('#fff'), [mc,mg]=mk('#000'), weight=fontKey==='inter'?800:fontKey==='cinzel'?700:600, px=72, D=LAYOUT_UNIT.tips, info=[];
+    const [bc,bg]=mk('#fff'), [mc,mg]=mk('#000'), weight=fontKey==='inter'?800:fontKey==='cinzel'?700:600, px=72, D=LAYOUT_UNIT.tips*kS, info=[];
     const edgeWeight=fontKey==='inter'?900:fontKey==='cinzel'?900:800; let edgePx=px;
     if(opts.layout==='edges'){ bg.font=`${edgeWeight} 100px ${F.css}`; const m8=bg.measureText('8'); edgePx=100*(EDGE_CAP*D)/(m8.actualBoundingBoxAscent+m8.actualBoundingBoxDescent); }
     labels.forEach((lab,i)=>{
@@ -45,7 +46,7 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
       }
     });
     const tex=c=>{const t=new THREE.CanvasTexture(c); t.anisotropy=8; return t;};
-    return {bump:tex(bc), mask:tex(mc), cols, rows, cell, info, layout:opts.layout};
+    return {bump:tex(bc), mask:tex(mc), cols, rows, cell, info, layout:opts.layout, unit:D};
   }
   const mk=(bg)=>{const c=document.createElement('canvas'); c.width=cols*cell; c.height=rows*cell; const g=c.getContext('2d'); g.fillStyle=bg; g.fillRect(0,0,c.width,c.height); return [c,g];};
   const [bc,bg]=mk('#fff'), [mc,mg]=mk('#000'), info=[];

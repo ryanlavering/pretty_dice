@@ -77,7 +77,7 @@ export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
     let r=1e9; for(let k=0;k<m;k++){const a=P[k],b=P[(k+1)%m],o=new THREE.Vector3().subVectors(b,a).cross(n).normalize();
       r=Math.min(r,-new THREE.Vector3().subVectors(C,a).dot(o));}
     const ic=opts.cellCap!=null?Math.min(i,opts.cellCap):i, col=ic%atlas.cols, row=Math.floor(ic/atlas.cols), cu=(col+.5)/atlas.cols, cv=1-(row+.5)/atlas.rows;
-    const opx=atlas.layout?(numSize/.65)*r/LAYOUT_UNIT[atlas.layout]:atlas.shrink?SMALL_FACE_FILL*numSize*r/(atlas.info[ic].halfDiag||maxHD):numSize*r/maxHD;                      // object units per atlas pixel: text box fits numSize * inradius
+    const opx=atlas.layout?(numSize/.65)*r/(atlas.unit||LAYOUT_UNIT[atlas.layout]):atlas.shrink?SMALL_FACE_FILL*numSize*r/(atlas.info[ic].halfDiag||maxHD):numSize*r/maxHD;                      // object units per atlas pixel: text box fits numSize * inradius
     curCell=[col/atlas.cols,1-(row+1)/atlas.rows,(col+1)/atlas.cols,1-row/atlas.rows];
     const put=(p,nn=n,rcv=0)=>{const d=new THREE.Vector3().subVectors(p,C); curRC=rcv; if(f.smooth) nn=p.clone().normalize(); push(p,nn,cu+d.dot(right)/opx/(atlas.cols*atlas.cell), cv+d.dot(up)/opx/(atlas.rows*atlas.cell));};
     if(opts.filigree&&opts.filigree!=='none'&&atlas.layout!=='tips'&&!f.smooth){

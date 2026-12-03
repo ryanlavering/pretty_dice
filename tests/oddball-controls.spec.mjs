@@ -70,7 +70,7 @@ test('More dice: open, any N with variant select, pick, undo, persistence, descr
   await page.locator('#mdn').fill('7'); await expect(page.locator('#mdvar')).toBeVisible();
   const opts = await page.locator('#mdvar option').allTextContents();
   expect(opts).toEqual(['d7 (default)', 'd7~long', 'd7~prism', 'd7~d14 (mapped)']);
-  await page.locator('#mdn').fill('9'); await expect(page.locator('#mdvar')).toBeVisible(); expect(await page.locator('#mdvar option').allTextContents()).toEqual(['d9 (default)', 'd9~long', 'd9~d18 (mapped)']); await page.locator('#mdn').fill('121'); await expect(page.locator('#mdvar')).toBeHidden(); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
+  await page.locator('#mdn').fill('9'); await expect(page.locator('#mdvar')).toBeVisible(); expect(await page.locator('#mdvar option').allTextContents()).toEqual(['d9 (default)', 'd9~long', 'd9~d18 (mapped)', 'd9~tuned']); await page.locator('#mdn').fill('121'); await expect(page.locator('#mdvar')).toBeHidden(); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
   await page.locator('#mdn').fill('1'); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
   await page.locator('#mdn').fill('12'); expect(await page.locator('#mdvar option').allTextContents()).toContain('d12~rhombic');
   // selecting through the variant select uses the chip path

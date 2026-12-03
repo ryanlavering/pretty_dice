@@ -8,13 +8,14 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export function seedDirs(N, iters = 0) {
   let P = []; const ga = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < N; i++) { const z = 1 - (2 * i + 1) / N, r = Math.sqrt(1 - z * z); P.push([r * Math.cos(ga * i), r * Math.sin(ga * i), z]); }
+  const sp = Math.sqrt(4 * Math.PI / N);
   for (let it = 0; it < iters; it++) {
     const F = P.map(() => [0, 0, 0]);
     for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
-      const d = [P[i][0] - P[j][0], P[i][1] - P[j][1], P[i][2] - P[j][2]], l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + 1e-9, k = 1 / (l2 * Math.sqrt(l2));
+      const d = [P[i][0] - P[j][0], P[i][1] - P[j][1], P[i][2] - P[j][2]], l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + 1e-9, k = 1 / (l2 * l2);   // 1/r^3 repulsion
       for (let a = 0; a < 3; a++) { F[i][a] += d[a] * k; F[j][a] -= d[a] * k; } }
-    const step = 0.15 / Math.sqrt(N);
-    P = P.map((p, i) => { const f = F[i], dot = f[0] * p[0] + f[1] * p[1] + f[2] * p[2], t = [p[0] + step * (f[0] - dot * p[0]) / (1 + Math.hypot(...f) * 0 ), p[1] + step * (f[1] - dot * p[1]), p[2] + step * (f[2] - dot * p[2])], l = Math.hypot(...t); return [t[0] / l, t[1] / l, t[2] / l]; });
+    const fm = Math.max(...F.map(f => Math.hypot(...f))) || 1, step = 0.25 * sp * (1 - it / iters) + 0.01 * sp;
+    P = P.map((p, i) => { const f = F[i], dt = f[0] * p[0] + f[1] * p[1] + f[2] * p[2], t = [p[0] + step * (f[0] - dt * p[0]) / fm, p[1] + step * (f[1] - dt * p[1]) / fm, p[2] + step * (f[2] - dt * p[2]) / fm], l = Math.hypot(...t); return [t[0] / l, t[1] / l, t[2] / l]; });
   }
   return P;
 }
@@ -106,7 +107,7 @@ export function evaluate(planes, samples) {
 
 /** Tune plane depths (and optionally directions) so every p_i -> 1/N. Deterministic; returns {planes, maxRel, iters}. */
 export function tune(N, o = {}) {
-  const { S = 20000, iters = 120, target = 0.02, eta = 0.6, nudge = 0, seedIters = 40, d0 = 0.85 } = o;
+  const { S = Math.max(20000, 300 * N), iters = 120, target = 0.02, eta = 0.6, seedIters = 150, d0 = 0.85 } = o;
   const samples = sampleDirs(S);
   let dirs = seedDirs(N, seedIters), d = dirs.map(() => d0), best = null;
   const mk = () => dirs.map((n, i) => ({ n, d: d[i] }));

@@ -33,7 +33,7 @@ test('@quick any N 2..120: every N has a die that builds, labels exactly 1..N, c
     expect(r.sides).toBe(N);
     if (!r.curved && r.family !== 'long') expect(r.faces, `d${N}: hull face count`).toBeGreaterThanOrEqual(r.numbered);
     expect(r.labels, `d${N}: labels exactly 1..N${r.mult > 1 ? ' x' + r.mult : ''}`).toEqual(Array.from({ length: N * r.mult }, (_, i) => (i % N) + 1).sort((a, b) => a - b));
-    expect(r.dA, `d${N}: numbered faces congruent`).toBeLessThan(1e-6); expect(r.dD, `d${N}: numbered faces equidistant`).toBeLessThan(1e-6);
+    if (!r.unequal) { expect(r.dA, `d${N}: numbered faces congruent`).toBeLessThan(1e-6); expect(r.dD, `d${N}: numbered faces equidistant`).toBeLessThan(1e-6); }   // tuned dice are not symmetric: tests/oddball-tuned.spec.mjs covers them
     expect(r.stableNumbered, `d${N}: every numbered face is stable`).toBe(true);
     if (r.carrier) { expect(r.desc, `d${N} description`).toContain('Mapped'); expect(r.desc).toContain(r.carrier); if (r.voids) { expect(r.stableAll, `d${N}: void faces are stable rests that are re-rolled`).toBe(true); const rate = r.voids / r.faces; table.push(`d${N}:${r.carrier}:${r.voids}`); if (rate > worst.rate) worst = { rate, N }; } }
     else if (!r.curved && r.family !== 'long' && r.family !== 'mapped') expect(r.stableIsNumbered || r.unequal, `d${N}: stable faces = numbered set`).toBeTruthy();
@@ -69,7 +69,7 @@ test('More dice: typing any N gives a variant select (default marked) and a desc
   const typed = async n => { await page.locator('#mdn').fill(String(n)); await page.locator('#mdn').press('Enter'); await page.waitForTimeout(100);
     return { opts: await page.locator('#mdvar option').allTextContents(), desc: await page.locator('.mddesc, #mddesc').first().textContent().catch(() => ''), shape: await app.run(pd => pd.state.shape), msg: await page.locator('#mdmsg').textContent() }; };
   const a = await typed(11); expect(a.opts[0]).toBe('d11 (default)'); expect(a.opts).toContain('d11~long'); expect(a.opts.join()).toContain('d11~d22 (mapped)');
-  const b = await typed(37); expect(b.opts).toEqual(['d37 (default) (mapped)']); expect(b.msg).toContain('no variants');
+  const b = await typed(37); expect(b.opts).toEqual(['d37 (default) (tuned)', 'd37~mapped (mapped)']); expect(b.msg).toContain('1 variant');
   const c = await typed(121); expect(c.msg).toContain('2 to 120'); const d = await typed(1); expect(d.msg).toContain('2 to 120');
 });
 
