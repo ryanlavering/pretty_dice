@@ -20,7 +20,7 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
   if(opts.big&&opts.numSize&&!opts.layout){      // PD-142.38.16: the filigree reaches the face corners (triangle circumradius = 2 x inradius); small print makes the face large in atlas px, so grow the cell until the corner fits
     const m=document.createElement('canvas').getContext('2d'), pxm=labels.some(l=>l!=null&&(pad2?String(l).padStart(2,'0'):String(l)).length>1)?112:136, wt=fontKey==='inter'?800:fontKey==='cinzel'?700:600;
     m.font=`${wt} ${pxm}px ${F.css}`; m.textAlign='center';
-    let hd=1; for(const l of labels){ if(l==null) continue; if(l&&typeof l==='object'){ hd=Math.max(hd,80); continue; } const t=(pad2?String(l).padStart(2,'0'):String(l))+(mark==='dot'&&amb.has(pad2?String(l).padStart(2,'0'):String(l))?'.':''), b=m.measureText(t); hd=Math.max(hd,Math.hypot(b.actualBoundingBoxLeft+b.actualBoundingBoxRight,b.actualBoundingBoxAscent+b.actualBoundingBoxDescent)/2); }
+    let hd=1; for(const l of labels){ if(l==null) continue; if(l&&typeof l==='object'){ hd=Math.max(hd,80); continue; } const t=(pad2?String(l).padStart(2,'0'):String(l))+(mark==='dot'&&amb.has(pad2?String(l).padStart(2,'0'):String(l))&&(pad2?String(l).padStart(2,'0'):String(l)).length===1?'.':''), b=m.measureText(t); hd=Math.max(hd,Math.hypot(b.actualBoundingBoxLeft+b.actualBoundingBoxRight,b.actualBoundingBoxAscent+b.actualBoundingBoxDescent)/2); }
     const need=2*2.1*hd/opts.numSize;                       // cell side so the farthest corner (2.1 x inradius, a little margin) stays inside
     cell=Math.min(Math.floor(4096/cols), 768, Math.max(384, Math.ceil(need/32)*32)); }
   const ks=opts.shrink||1; if(ks!==1&&!opts.layout) cell=Math.round(cell*ks);   // many-faced oddballs (d120): a smaller cell and print keep the atlas texture small (software GL needed ~40 s for a 2816 px atlas)
@@ -63,11 +63,11 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
       /* the stroke after the fill adds a little weight: thin outline glyphs have to read at phone size */ const [vx,vy,gw,gh]=(lab.vb||'0 0 100 100').split(/[ ,]+/).map(Number), side=px*1.5, kk=side/Math.max(gw,gh), p2=lab._p2||(lab._p2=new Path2D(lab.path)); info.push({halfDiag:Math.hypot(side,side)/2});
       for(const [g,fill,blur] of [[bg,'#000',soft],[mg,'#fff',0.6]]){ g.save(); if(LITE_CLIP){ g.beginPath(); g.rect(cx-cell/2-8,cy-cell/2-8,cell+16,cell+16); g.clip(); } /* ?lite only (test-only profile): clipped to its cell, the blur's temporary layer is cell-sized instead of atlas-sized (seconds per build in software rendering). Not for production: it changes a few blur-edge values by 1 level, so the real render path is untouched */ g.fillStyle=fill; g.filter=blur?`blur(${blur}px)`:'none'; g.translate(cx-side/2+(side-gw*kk)/2,cy-side/2+(side-gh*kk)/2); g.scale(kk,kk); g.translate(-vx,-vy); g.fill(p2,'nonzero'); g.lineJoin='round'; g.lineWidth=Math.max(gw,gh)*.035; g.strokeStyle=fill; g.stroke(p2); g.restore(); g.filter='none'; }
       return; }
-    const isA=amb.has(show(lab)), txt=show(lab)+(mark==='dot'&&isA?'.':'');
+    const isA=amb.has(show(lab)), one=show(lab).length===1, ulA=isA&&(ul||(mark==='dot'&&!one)), txt=show(lab)+(mark==='dot'&&isA&&one?'.':'');   // dot mode: a one-digit 6/9 gets the dot, a longer label (18/81, 69/96) gets the underline
     mg.font=`${weight} ${px}px ${F.css}`; mg.textAlign='center'; const m=mg.measureText(txt);   // align must be set before measuring or the first label is off-centre
-    const w=m.actualBoundingBoxLeft+m.actualBoundingBoxRight, h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent, hu=h/2+(ul&&isA?(UL_GAP+UL_THICK)*h:0);
+    const w=m.actualBoundingBoxLeft+m.actualBoundingBoxRight, h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent, hu=h/2+(ulA?(UL_GAP+UL_THICK)*h:0);
     const inf={halfDiag:Math.hypot(w/2,hu),keep:[]}; info.push(inf);            // text box half-diagonal in atlas px (underline included), used to fit it inside the face
-    const items=[{txt,x:0,y:0,rot:0,css:F.css,weight,px,stroke:0,underline:ul&&isA}];
+    const items=[{txt,x:0,y:0,rot:0,css:F.css,weight,px,stroke:0,underline:ulA}];
     for(const [pass,[g,fill,blur]] of [[bg,'#000',soft],[mg,'#fff',0.6]].entries()){
       g.filter=blur?`blur(${blur}px)`:'none'; const keep=drawFaceInk(g,cx,cy,items,fill,cell); if(pass===0) inf.keep=keep;
       g.filter='none';

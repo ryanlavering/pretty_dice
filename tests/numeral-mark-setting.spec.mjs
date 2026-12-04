@@ -35,3 +35,14 @@ test('@quick 6/9 mark: dotSupported rule; a chosen dot is drawn as the underline
   expect(r.d20.dot, 'd20: dot draws "6." (not the underline)').not.toBe(r.d20.ul); expect(r.d20.dot).not.toBe(r.d20.none); expect(r.d20.ul).not.toBe(r.d20.none);
   for (const id of ['d9', 'd11~gem']) { expect(r[id].dot, `${id}: dot is drawn as the underline`).toBe(r[id].ul); expect(r[id].none, `${id}: none draws less`).toBeLessThan(r[id].ul); }
 });
+
+test('@quick 6/9 mark: in dot mode a two-digit ambiguous label (18/81) gets the underline, not a dot; a single 6 still gets the dot', async ({ app }) => {
+  await app.open({ query: 'oddball' });
+  const r = await app.run(async pd => {
+    const A = await import('/src/atlas.js'), F = await import('/src/faceink.js');
+    const ink = (labs, mark) => { const a = A.makeAtlas(labs.length, labs, 'cinzel', 0, false, { mark }), c = a.mask.image, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 0; i < d.length; i += 4) k += d[i]; return k; };
+    return { amb: [...F.ambiguousLabels([18, 81, 2, 3, 6, 9], false)].sort(), two: { none: ink([18, 81, 2, 3], 'none'), ul: ink([18, 81, 2, 3], 'underline'), dot: ink([18, 81, 2, 3], 'dot') }, one: { ul: ink([6, 9, 2, 3], 'underline'), dot: ink([6, 9, 2, 3], 'dot') } }; });
+  expect(r.amb).toEqual(['18', '6', '81', '9']);
+  expect(r.two.dot, 'dot mode draws 18/81 underlined').toBe(r.two.ul); expect(r.two.ul).toBeGreaterThan(r.two.none);
+  expect(r.one.dot, 'a single 6/9 still gets the dot').not.toBe(r.one.ul);
+});
