@@ -85,7 +85,7 @@ export async function exportSolid(entry, o={}){
       down=frames[b].n.clone(); note='Flat face down (no supports needed).'; }
     const q=new THREE.Quaternion().setFromUnitVectors(down,new THREE.Vector3(0,0,-1)), Mx=new THREE.Matrix4().makeRotationFromQuaternion(q);
     let placed=T(die.transform(Array.from(Mx.elements))); let bb=placed.boundingBox();
-    placed=T(placed.translate([-(bb.min[0]+bb.max[0])/2,-(bb.min[1]+bb.max[1])/2,-bb.min[2]]));
+    const shift=[-(bb.min[0]+bb.max[0])/2,-(bb.min[1]+bb.max[1])/2,-bb.min[2]]; placed=T(placed.translate(shift));
     let tipFlatDia=0;
     if(orient==='tip'&&o.tipFlat){ let lo=0, hi=size/3; const dia=h=>{ const cs=T(placed.slice(h)); return 2*Math.sqrt(Math.max(0,cs.area())/Math.PI); };
       for(let it=0;it<16;it++){ const mid=(lo+hi)/2; if(dia(mid)<1) lo=mid; else hi=mid; }
@@ -102,7 +102,7 @@ export async function exportSolid(entry, o={}){
     const stl=stlBytes(mesh,`Pretty Dice ${entry.name} ${size.toFixed(1)}mm units=mm ${orient==='tip'?'tip down':'flat down'}`);
     const bbs=val.bbox, stats={name:entry.name, sizeMm:size, autoSize:auto, restHeight, k, depthMm:Math.min(depth0,.25*minR*k), orient, orientNote:note, tipFlat:!!(orient==='tip'&&o.tipFlat), tipFlatDia,
       triangles:val.triangles, vertices:val.vertices, bytes:stl.length, watertight:val.watertight, volume:val.volume, bodyVolume, cutVolume, bbox:bbs, dims:[bbs[1][0]-bbs[0][0],bbs[1][1]-bbs[0][1],bbs[1][2]-bbs[0][2]],
-      minZ:bbs[0][2], bottomArea, lowestVertexCount:lowest, inradiusMm, cutters:cutters.length, clipLoss, ms:Math.round(performance.now()-t0), faces:nF};
+      minZ:bbs[0][2], bottomArea, lowestVertexCount:lowest, inradiusMm, cutters:cutters.length, place:{rot:Array.from(Mx.elements),shift,tipFlatCut:!!(orient==='tip'&&o.tipFlat)}, clipLoss, ms:Math.round(performance.now()-t0), faces:nF};
     return {stl, mesh, stats, warnings, filename, note};
   } finally { for(const g of garbage){ try{ g.delete(); }catch{} } }
 }
