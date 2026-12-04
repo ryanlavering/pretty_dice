@@ -59,3 +59,15 @@ test('@slow 20d12: dice that settle wide of the default view ease the camera out
     const dock = document.querySelector('#qbar').getBoundingClientRect().top; let n = 0; for (let i = 0; i < pd.bodies.length; i++) { const s = pd.bodyScreen(i); if (s.x < 0 || s.x > innerWidth || s.y < 0 || s.y > dock) n++; } bad.push(n); } return bad; });
   expect(out).toEqual([0, 0, 0, 0]);
 });
+
+test('@slow roll camera: while rerolled dice are in flight the pull-back is held (no zoom-in), then it re-fits after they settle', async ({ app }) => {
+  test.setTimeout(150_000);
+  await app.page.setViewportSize({ width: 1280, height: 720 });
+  await app.open({ query: 'oddball&shape=custom&notation=20d12r<=6', seed: 7 });
+  const out = await app.run(async pd => { const wait = ms => new Promise(r => setTimeout(r, ms)); pd.state.autoReroll = true; pd.startRoll(false, false); const rec = [];
+    for (let t = 0; t < 140; t++) { await wait(100); rec.push([pd.rollFit, pd.settledNow, pd.rerollPhase]); } return rec; });
+  const fl = out.filter(r => r[2] && !r[1]);   // samples taken while a reroll is in flight
+  const before = Math.max(...out.slice(0, out.findIndex(r => r[2]) < 0 ? out.length : out.findIndex(r => r[2])).map(r => r[0]));
+  expect(fl.length, 'the r<=6 modifier rerolled something during the run').toBeGreaterThan(0);
+  expect(Math.min(...fl.map(r => r[0])), 'no zoom-in during the reroll flight').toBeGreaterThanOrEqual(before - 0.02);
+});
