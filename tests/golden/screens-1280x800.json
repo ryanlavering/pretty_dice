@@ -2152,7 +2152,7 @@
      140,
      33
     ],
-    "value": "dot"
+    "value": "underline"
    },
    "numstraddle": {
     "tag": "input",
@@ -3742,7 +3742,7 @@
      140,
      33
     ],
-    "value": "dot"
+    "value": "underline"
    },
    "numstraddle": {
     "tag": "input",

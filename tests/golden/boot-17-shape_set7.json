@@ -28,7 +28,7 @@
    "d6_style": "numbers",
    "depth": 3.3,
    "font": "uncial",
-   "mark": "dot",
+   "mark": "underline",
    "rotation_deg": 0,
    "size": 0.77,
    "softness": 1.6,
@@ -242,7 +242,7 @@
   "settled": true,
   "simT": 4.35
  },
- "frame1": "650x600:21f2f97d",
+ "frame1": "650x600:6719c9fa",
  "memory": {
   "geometries": 21,
   "textures": 19
