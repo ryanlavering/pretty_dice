@@ -60,14 +60,15 @@ test('@slow 20d12: dice that settle wide of the default view ease the camera out
   expect(out).toEqual([0, 0, 0, 0]);
 });
 
-test('@slow roll camera: while rerolled dice are in flight the pull-back is held (no zoom-in), then it re-fits after they settle', async ({ app }) => {
+test('@slow roll camera (owner): no creep while the dice roll, one fit once every die has stopped moving, no auto zoom after a manual camera move', async ({ app }) => {
   test.setTimeout(150_000);
   await app.page.setViewportSize({ width: 1280, height: 720 });
-  await app.open({ query: 'oddball&shape=custom&notation=20d12r<=6', seed: 7 });
-  const out = await app.run(async pd => { const wait = ms => new Promise(r => setTimeout(r, ms)); pd.state.autoReroll = true; pd.startRoll(false, false); const rec = [];
-    for (let t = 0; t < 140; t++) { await wait(100); rec.push([pd.rollFit, pd.settledNow, pd.rerollPhase]); } return rec; });
-  const fl = out.filter(r => r[2] && !r[1]);   // samples taken while a reroll is in flight
-  const before = Math.max(...out.slice(0, out.findIndex(r => r[2]) < 0 ? out.length : out.findIndex(r => r[2])).map(r => r[0]));
-  expect(fl.length, 'the r<=6 modifier rerolled something during the run').toBeGreaterThan(0);
-  expect(Math.min(...fl.map(r => r[0])), 'no zoom-in during the reroll flight').toBeGreaterThanOrEqual(before - 0.02);
+  await app.open({ query: 'oddball&shape=custom&notation=6d6', seed: 7 });
+  const out = await app.run(async pd => { const wait = ms => new Promise(r => setTimeout(r, ms)), o = {};
+    pd.rollFit = 1.3; pd.startRoll(false, false); const mid = []; for (let t = 0; t < 5; t++) { await wait(100); mid.push(pd.rollFit); } o.mid = mid;   // dice still moving: the fit must not creep toward 1
+    await wait(9000); o.after = pd.rollFit;   // settled: the one fit has run (eases in to the tight fit for where the dice landed)
+    pd.rollFit = 1.3; pd.startRoll(false, false); pd.camManual = true; await wait(9000); o.manual = pd.rollFit; return o; });
+  for (const v of out.mid) expect(v, 'no slow creep while rolling').toBeCloseTo(1.3, 3);
+  expect(out.after, 'one fit after the dice stop (in toward the tight fit, never below 1)').toBeLessThan(1.29); expect(out.after).toBeGreaterThanOrEqual(1);
+  expect(out.manual, 'a manual camera move switches the auto fit off for this throw').toBeCloseTo(1.3, 3);
 });

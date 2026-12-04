@@ -1545,7 +1545,7 @@ const orbit={ get az(){return (rolling?views.roll:views.show).az;}, set az(v){(r
 const getZoom=()=>rolling?state.rollZoom:state.zoom, setZoom=z=>{ if(rolling) state.rollZoom=z; else state.zoom=z; };
 if(new URLSearchParams(location.search).get('zoom')) state.zoom=state.rollZoom=+new URLSearchParams(location.search).get('zoom'); let orbiting=false;      // right-drag orbits the camera; left-drag turns the dice
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-function resetView(){ orbit.az=0; orbit.el=0; setZoom(1);
+function resetView(){ camManual=false; orbit.az=0; orbit.el=0; setZoom(1);
   if(!rolling){ rig.quaternion.identity(); dice.forEach(d=>d.mesh.quaternion.identity()); angVel.set(0,0,0); }   // PD-142.38.39: in the Design showcase Reset view also brings every die back to face-on (a die turned by hand or by the spin, or one carried over a rebuild, stayed cocked); in Play the dice lie as thrown
   save(); }
 cv.addEventListener('dblclick',resetView);   // resets the view you are in
@@ -1594,15 +1594,15 @@ cv.addEventListener('pointerup',endPtr); cv.addEventListener('pointercancel',end
 cv.addEventListener('pointermove',e=>{
   if(ptrs.has(e.pointerId)) ptrs.set(e.pointerId,[e.clientX,e.clientY]);
   if(ptrs.size>=2&&pinch){ const p=pinchState();
-    setZoom(THREE.MathUtils.clamp(getZoom()*pinch.d/p.d,.35,2.4));                       // fingers apart -> closer
+    if(rolling) camManual=true; setZoom(THREE.MathUtils.clamp(getZoom()*pinch.d/p.d,.35,2.4));                       // fingers apart -> closer
     orbit.az-=(p.m[0]-pinch.m[0])*.006; orbit.el=THREE.MathUtils.clamp(orbit.el+(p.m[1]-pinch.m[1])*.006,-1.4,1.4); pinch=p; save(); return; }
-  if(orbiting){ const dx=e.clientX-last[0], dy=e.clientY-last[1]; last=[e.clientX,e.clientY]; orbit.az-=dx*.006; orbit.el=THREE.MathUtils.clamp(orbit.el+dy*.006,-1.4,1.4); return; }
+  if(orbiting){ if(rolling) camManual=true; const dx=e.clientX-last[0], dy=e.clientY-last[1]; last=[e.clientX,e.clientY]; orbit.az-=dx*.006; orbit.el=THREE.MathUtils.clamp(orbit.el+dy*.006,-1.4,1.4); return; }
   if(!dragging) return;
   const dx=e.clientX-last[0], dy=e.clientY-last[1]; last=[e.clientX,e.clientY];
   const ax=new THREE.Vector3(dy,dx,0), len=ax.length(); if(!len) return;
   spinBy(new THREE.Quaternion().setFromAxisAngle(ax.normalize(),len*.012));
   angVel.copy(ax).multiplyScalar(len*.9); });
-cv.addEventListener('wheel',e=>{e.preventDefault(); setZoom(THREE.MathUtils.clamp(getZoom()*(1+e.deltaY*.001),.35,2.4)); save();},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault(); if(rolling) camManual=true; setZoom(THREE.MathUtils.clamp(getZoom()*(1+e.deltaY*.001),.35,2.4)); save();},{passive:false});
 function spinBy(q){ if(isMulti()) dice.forEach(d=>d.mesh.quaternion.premultiply(q)); else rig.quaternion.premultiply(q); }
 const randQuat=()=>{ const u=rng(), v=rng()*2*Math.PI, w=rng()*2*Math.PI, a=Math.sqrt(1-u), b=Math.sqrt(u); return new THREE.Quaternion(a*Math.sin(v),a*Math.cos(v),b*Math.sin(w),b*Math.cos(w)); };   // uniform random orientation (Shoemake) from the app RNG, so seeded rolls repeat
 
@@ -1618,6 +1618,7 @@ let topHold=false, topBlend=0;     // hold the total (or the t key) in the roll 
 function holdTop(on){ topHold=!!on&&rolling; $('result').classList.toggle('peek',topHold); document.body.classList.toggle('peek',topHold); }
 let placed=false, placing=false;   // placed: the dice are set out on the mat at rest, no roll yet (the next roll throws them from where they lie)
 let world=null, bodies=[], rolling=false, rollT=0, restT=0, settled=false, retries=0, freeTries=0, camBlend=0;
+let fitArmed=false, fitTarget=null, camManual=false;   // roll camera: one fit per throw, taken when every die has stopped moving (owner: no slow creep while the dice roll; no auto zoom after a manual camera move, the next roll sorts it out)
 let rerollPhase=false;   // a reroll (lean or r modifier) is in flight: the camera keeps its pull-back instead of zooming in while the rerolled dice fly (owner), and re-fits once they settle
 let rollFit=1;   // temporary camera pull-back (1 = the default roll view): dice that settle wide of the view ease it out until they are all in, and it eases back at the next throw
 const ROLL_DIR={y:.788,z:.615}, ROLL_AZ=-Math.PI/2;   // roll view: camera 90° to the left, higher up (the tray is wide along z, which is screen-horizontal from there)
@@ -1696,7 +1697,7 @@ function startRoll(launch=false,place=false,vel=null){        // launch: re-roll
   if(!dice.length) return; if(game&&!place&&!gameBeforeRoll()) return; if(state.sound) audioInit();
   if(rrPend&&rrPend.manual&&settled&&rolling){ rrAccept=true; rrQuiet=true; try{ finishRoll(); }finally{ rrAccept=false; rrQuiet=false; } }   /* PD-212: a new roll while a manual reroll is waiting: the first values stand and are logged (quietly), the reroll is dropped */
   const prev=launch&&rolling&&bodies.length===dice.length?bodies.map(b=>({p:b.position.clone(),q:b.quaternion.clone()})):null;
-  gameCallout=null; placed=false; rollKey=state.shape+'|'+state.notation; clearFx(); clearLeans(); const wasRolling=rolling; rolling=true; settled=false; rerollPhase=false; document.body.classList.add('throwing'); rollT=0; restT=0; retries=0; freeTries=0; clearReroll(); $('result').classList.remove('on'); designRoom=false; syncMode(); syncDock();
+  gameCallout=null; placed=false; rollKey=state.shape+'|'+state.notation; clearFx(); clearLeans(); const wasRolling=rolling; rolling=true; settled=false; rerollPhase=false; fitArmed=true; fitTarget=null; camManual=false; document.body.classList.add('throwing'); rollT=0; restT=0; retries=0; freeTries=0; clearReroll(); $('result').classList.remove('on'); designRoom=false; syncMode(); syncDock();
   const poses=dice.map(d=>{const p=new THREE.Vector3(),q=new THREE.Quaternion(); d.mesh.getWorldPosition(p); d.mesh.getWorldQuaternion(q); return {p,q};});
   rig.position.set(0,0,0); rig.quaternion.identity();
   const dieR=d=>d.r||(d.r=Math.max(...d.verts.map(v=>Math.hypot(v.x,v.y,v.z)))), foot=dice.reduce((a,d)=>a+(2*dieR(d))**2,0);
@@ -1849,7 +1850,7 @@ function pulseReroll(dt){ const o=.8+.2*Math.sin(performance.now()/1000*4.5); fo
 function fireReroll(){ if(!rrPend||!rolling||!world||!settled) return; const {idx,vals}=rrPend; rrPend=null; dropRrRings(); for(const i of idx) rrOrig.set(i,vals.get(i));
   rrKeep={}; bodies.forEach((b,i)=>{ if(idx.includes(i)) return; const q=new THREE.Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w); rrKeep[i]={q,y:b.position.y,label:faceLabel(i,q)}; }); restoreTries=0;   /* PD-212: every die not thrown is held in place: if the thrown dice bump it, it is put back on its face (the hold routine) and it never rings or rerolls */
 
-  const R=$('result'); R.querySelectorAll('.relean').forEach(e=>e.remove()); clearFx(); R.classList.remove('on'); settled=false; rerollPhase=true; rollT=0; restT=0; freeTries=0; document.body.classList.add('throwing'); dropIn(idx); }
+  const R=$('result'); R.querySelectorAll('.relean').forEach(e=>e.remove()); clearFx(); R.classList.remove('on'); settled=false; rerollPhase=true; fitArmed=true; fitTarget=null; rollT=0; restT=0; freeTries=0; document.body.classList.add('throwing'); dropIn(idx); }
 
 function finishRoll(){ restT=0; if(placing){ settled=true; return; }
   if(restoring) return;   // a held die is being put back: finishRoll runs again when it is down
@@ -1971,7 +1972,7 @@ function autoLeans(dt){ if(!state.autoReroll||!leanDice.some(Boolean)){ leanT=0;
 function rKey(){ if(settled&&rolling){ if(rrPend&&rrPend.manual){ fireReroll(); return; } if(leanDice.some(Boolean)){ rerollLeans(); return; } } dockRoll(true); }
 function rerollLeans(){                       // the leaning dice vanish from the mat and drop in again from above; the others stay where they are
   if(!rolling||!world||!settled||!leanDice.some(Boolean)) return;
-  const idx=leanDice.map((l,i)=>l?i:-1).filter(i=>i>=0); clearFx(); clearLeans(); $('result').classList.remove('on'); settled=false; rerollPhase=true; rollT=0; restT=0; freeTries=0; for(const i of idx) delete rrKeep[i]; dropIn(idx);
+  const idx=leanDice.map((l,i)=>l?i:-1).filter(i=>i>=0); clearFx(); clearLeans(); $('result').classList.remove('on'); settled=false; rerollPhase=true; fitArmed=true; fitTarget=null; rollT=0; restT=0; freeTries=0; for(const i of idx) delete rrKeep[i]; dropIn(idx);
 }
 function dropIn(idx){
   const dropH=3.5+5*state.rollZoom, R=()=>rng()-.5;
@@ -2045,10 +2046,12 @@ const loop=(t,dtOver)=>{          // dtOver: fixed step from the test API (__pd.
   updateFx(dt); updateRolling(dt);
   camBlend+=((rolling?1:0)-camBlend)*(1-Math.exp(-dt*3));
   topBlend+=((topHold&&rolling?1:0)-topBlend)*(dtOver!=null?1:1-Math.exp(-dt*9));
-  { let want=1; const flight=rerollPhase&&!settled; if(rolling&&(settled||flight)&&camBlend>.9&&bodies.length&&!topHold){ const dk=document.getElementById('qbar'), H=innerHeight||1, bot=Math.max(-.94,1-2*((dk?dk.getBoundingClientRect().top:H)-6)/H), v=new THREE.Vector3(); let over=0;
+  { /* one camera fit per throw (owner): nothing moves while the dice roll; once EVERY die has stopped moving (not waiting for the rest timeout or a rethrow) the view eases once to the zoom that holds every die, in or out. A manual orbit/zoom switches the auto fit off until the next throw. */
+    if(rolling&&fitArmed&&!camManual&&!topHold&&camBlend>.9&&bodies.length&&rollT>.6&&!restoring&&bodies.every(b=>(b.slowT||0)>.2)){ const dk=document.getElementById('qbar'), H=innerHeight||1, bot=Math.max(-.94,1-2*((dk?dk.getBoundingClientRect().top:H)-6)/H), v=new THREE.Vector3(); let over=0;
       for(const b of bodies){ v.set(b.position.x,b.position.y,b.position.z).project(camera); const m=.1; over=Math.max(over,(Math.abs(v.x)+m)/.94,(v.y+m)/.94,v.y<0&&bot<0?(-v.y+m)/(-bot):0); }   // each die's centre plus a die-sized margin must sit inside the screen edges and above the dock
-      want=THREE.MathUtils.clamp(rollFit*(flight?Math.max(over,1):over),1,1.5); }   // every die counts, including ones waiting for or flying in a reroll; during the flight the view only pulls further out
-    rollFit+=(want-rollFit)*(1-Math.exp(-dt*(want>rollFit?2.5:1.2))); if(Math.abs(rollFit-1)<.002&&want===1) rollFit=1; }
+      fitTarget=THREE.MathUtils.clamp(rollFit*over,1,1.5); fitArmed=false; }
+    if(!rolling) fitTarget=1;
+    if(fitTarget!=null){ rollFit+=(fitTarget-rollFit)*(1-Math.exp(-dt*2.5)); if(Math.abs(rollFit-fitTarget)<.002){ rollFit=fitTarget; fitTarget=null; } } }
   { const tgt=new THREE.Vector3(0,-camBlend,0), L=THREE.MathUtils.lerp, tan=Math.tan(THREE.MathUtils.degToRad(16));
     const ap=rollWall&&rollWall.coin?rollWall.apron*.5:0, rd=Math.max(9.76,(rollHalf.z+.5+ap)/(tan*camera.aspect),(rollHalf.x+ap)*ROLL_DIR.y/tan+1/tan)*state.rollZoom*rollFit;   // owner: the pre-apron default view stays; only coin trays keep half the apron in view (the apron beyond is reached by a flick from the edge, which is clamped inward)   // default roll distance keeps the whole tray in view for this stage shape; zoom is the user's multiplier on top
     const showZ=Math.max(baseZ,needHalfW/(tan*camera.aspect))*state.zoom;
@@ -2679,7 +2682,7 @@ window.__pd={poseDown(i,fi){ const d=dice[i], b=bodies[i], q=new THREE.Quaternio
   resetUiState, setGravity, gravityY, get worldGravityY(){ return world?world.gravity.y:null; }, gravFromPos, gravToPos, GRAV:{LO:GRAV_LO,HI:GRAV_HI,DEF:GRAV_DEF,REAL:GRAV_REAL,OLD:GRAV_OLD,U_PER_M:GRAV_U_PER_M},get faceFixes(){return faceFixes;}, faceCheck, nudgeDie(i){ const d=dice[i], b=bodies[i], cur=readResult()[i].label; const f=d.faces.find((f,k)=>d.labs[k]!==cur); const q=new THREE.Quaternion().setFromUnitVectors(f.n.clone().normalize(),new THREE.Vector3(0,d.faces.length===4?-1:1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); },   // test hook: turn a settled die onto another face
   engineVersion:ENGINE_VERSION, SHAPES, variantList, canonShape, registerRound, corruptFace(i,v){ recFaces[i]=v; }, get recFaces(){return recFaces;},get gprefs(){return gprefs;},renderGame,ROLL_DROP,flickVel,startRoll,COIN_FLIP,coinFlipSpin,isCoin,flickLiftK,flickDepthFrac,flickLaunchVy,flickSpinScale,get rollHalf(){return rollHalf;},get rollWall(){return rollWall;},RING_COLORS,state,dockRoll,uScale:U.uScale,holdTop,get topBlend(){return topBlend;},get camera(){return camera;},key,BASE_KEY,SHAPES,SUBSTRATES,STONES,FONTS,views,orbit,canvas:cv,rig,fx,triggerFx,updateFx,rerollLeans,TABLE_Y,
   keepSum,applyReroll,fmtNotation,initOps,lookupTable,logText,designToJSON,loadDesign,parseBag,importBag,bagToJSON,bagFileJSON,bagOps,setOps,renderLog,botStep,botPump,gviewer,dieChip,renderDesignPicture,PIC_Q,picGear,picDie,bagActivate:activate,isModified,get bag(){return bag;},save,updateThumbs,get thumbs(){return thumbs;},get thumbBusy(){return thumbBusy;},get camBlend(){return camBlend;}, set camBlend(v){ camBlend=v; topBlend=0; table.visible=v>.01; table.material.opacity=v; },thumbKey,randomize,buildDice,applyLook,startRoll,exitRoll,undo,redo,snapshot,checkpoint,parseNotation,exportImage,setSubstrate,setStone,ensurePalette,setFull,setShake,
-  get dice(){return dice;}, get rollFit(){return rollFit;}, get settledNow(){return settled;}, get rerollPhase(){return rerollPhase;}, get leans(){return [...leanDice];}, get voidLog(){return voidLog;}, get restLog(){return restLog;}, faceMargin:(i,k)=>faceMargin(dice[i],k), stab:i=>bodyStab(i), unstable:i=>unstable(i), get rrPending(){return rrPend?[...rrPend.idx]:null;}, get rrManual(){return !!(rrPend&&rrPend.manual);}, get rrRingCount(){return rrRings.length;}, get rrOrig(){return [...rrOrig];}, rerollNow:()=>fireReroll(), cockDie(i){ const b=bodies[i]; b.type=2; b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); b.position.y=TABLE_Y+3; leanDice=bodies.map((_,j)=>!!leanDice[j]||j===i); showLeans(); },   /* test hook: a die held in the air counts as leaning, so the lean chip and ring can be driven without waiting for a lucky roll */ rerollLeansNow:()=>rerollLeans(), settleRoll(maxSteps=1500){ simSteps(maxSteps); for(let g=0;rrPend&&!rrPend.manual&&g<4;g++){ fireReroll(); simSteps(maxSteps); } }, finishRoll, drift(n){ for(let i=0;i<n;i++){ tuneSolver(); world.step(1/60); if(settled&&leanRings.length) refreshLeans(); } },   // what the live loop does after a roll has settled
+  get dice(){return dice;}, get rollFit(){return rollFit;}, set rollFit(v){ rollFit=v; }, get camManual(){return camManual;}, set camManual(v){ camManual=v; }, get settledNow(){return settled;}, get rerollPhase(){return rerollPhase;}, get leans(){return [...leanDice];}, get voidLog(){return voidLog;}, get restLog(){return restLog;}, faceMargin:(i,k)=>faceMargin(dice[i],k), stab:i=>bodyStab(i), unstable:i=>unstable(i), get rrPending(){return rrPend?[...rrPend.idx]:null;}, get rrManual(){return !!(rrPend&&rrPend.manual);}, get rrRingCount(){return rrRings.length;}, get rrOrig(){return [...rrOrig];}, rerollNow:()=>fireReroll(), cockDie(i){ const b=bodies[i]; b.type=2; b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); b.position.y=TABLE_Y+3; leanDice=bodies.map((_,j)=>!!leanDice[j]||j===i); showLeans(); },   /* test hook: a die held in the air counts as leaning, so the lean chip and ring can be driven without waiting for a lucky roll */ rerollLeansNow:()=>rerollLeans(), settleRoll(maxSteps=1500){ simSteps(maxSteps); for(let g=0;rrPend&&!rrPend.manual&&g<4;g++){ fireReroll(); simSteps(maxSteps); } }, finishRoll, drift(n){ for(let i=0;i<n;i++){ tuneSolver(); world.step(1/60); if(settled&&leanRings.length) refreshLeans(); } },   // what the live loop does after a roll has settled
   get held(){return [...held];}, reskinDie, dieMenu, dieScreen, crapsCallout, get heldPose(){return heldPose;}, get faces(){ return readResult().map(p=>p.label); }, get restoring(){return !!restoring;}, get restoreTries(){return restoreTries;}, GAMES, get game(){return game;}, startGame, endGame, gameScore, openGames(){ document.dispatchEvent(new CustomEvent('pd-open-games')); }, markLean(i){ leanDice[i]=true; showLeans(); updateHoldUI(); }, RING_COLORS, get holdRingsVisible(){return holdRings.filter(m=>m.visible).length;}, get leanRingCount(){return leanRings.length;}, bodyScreen(i){ const b=bodies[i].position, v=new THREE.Vector3(b.x,b.y,b.z).project(camera), r=cv.getBoundingClientRect(); return {x:r.left+(v.x+1)/2*r.width, y:r.top+(1-v.y)/2*r.height}; }, toggleHold, clearHolds, pickDie, get holdRings(){return holdRings.length;},
   get rollT(){return rollT;}, set rollT(v){ rollT=v; }, step(n=1){ simSteps(n); }, get bodies(){return bodies;}, get rolling(){return rolling;}, get placed(){return placed;}, get settled(){return settled;}, set settled(v){ settled=v; }, get dragging(){return dragging;}, get history(){return {idx:hIdx,length:history.length};},
   pause(){ renderer.setAnimationLoop(null); }, resume(){ clock.getDelta(); renderer.setAnimationLoop(loop); },
