@@ -33,7 +33,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.67,
-     "softness": 4.6
+     "softness": 4.6,
+     "straddle": true
     },
     "paint": "#1f6c83",
     "paint_mode": "auto",
@@ -101,7 +102,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.75,
-     "softness": 5.8
+     "softness": 5.8,
+     "straddle": true
     },
     "paint": "#1f6c83",
     "paint_mode": "custom",
@@ -169,7 +171,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.52,
-     "softness": 2.8
+     "softness": 2.8,
+     "straddle": true
     },
     "paint": "#1f6c83",
     "paint_mode": "custom",
@@ -239,7 +242,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.61,
-     "softness": 5.7
+     "softness": 5.7,
+     "straddle": true
     },
     "paint": "#433a7b",
     "paint_mode": "auto",
@@ -307,7 +311,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.59,
-     "softness": 3.9
+     "softness": 3.9,
+     "straddle": true
     },
     "paint": "#433a7b",
     "paint_mode": "custom",
@@ -375,7 +380,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.64,
-     "softness": 3
+     "softness": 3,
+     "straddle": true
     },
     "paint": "#433a7b",
     "paint_mode": "custom",
@@ -445,7 +451,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.54,
-     "softness": 2.7
+     "softness": 2.7,
+     "straddle": true
     },
     "paint": "#0b0b10",
     "paint_mode": "auto",
@@ -513,7 +520,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.54,
-     "softness": 2.4
+     "softness": 2.4,
+     "straddle": true
     },
     "paint": "#0b0b10",
     "paint_mode": "custom",
@@ -581,7 +589,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.52,
-     "softness": 5.8
+     "softness": 5.8,
+     "straddle": true
     },
     "paint": "#0b0b10",
     "paint_mode": "custom",
@@ -651,7 +660,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.63,
-     "softness": 3.2
+     "softness": 3.2,
+     "straddle": true
     },
     "paint": "#822245",
     "paint_mode": "auto",
@@ -719,7 +729,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.7,
-     "softness": 4.8
+     "softness": 4.8,
+     "straddle": true
     },
     "paint": "#822245",
     "paint_mode": "custom",
@@ -787,7 +798,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.77,
-     "softness": 4
+     "softness": 4,
+     "straddle": true
     },
     "paint": "#822245",
     "paint_mode": "custom",
@@ -857,7 +869,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.59,
-     "softness": 2.1
+     "softness": 2.1,
+     "straddle": true
     },
     "paint": "#2a1a12",
     "paint_mode": "auto",
@@ -925,7 +938,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.8,
-     "softness": 5.6
+     "softness": 5.6,
+     "straddle": true
     },
     "paint": "#2a1a12",
     "paint_mode": "custom",
@@ -993,7 +1007,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.74,
-     "softness": 5
+     "softness": 5,
+     "straddle": true
     },
     "paint": "#2a1a12",
     "paint_mode": "custom",
@@ -1063,7 +1078,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.73,
-     "softness": 4.6
+     "softness": 4.6,
+     "straddle": true
     },
     "paint": "#6b7721",
     "paint_mode": "auto",
@@ -1131,7 +1147,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.62,
-     "softness": 3.2
+     "softness": 3.2,
+     "straddle": true
     },
     "paint": "#6b7721",
     "paint_mode": "custom",
@@ -1199,7 +1216,8 @@
      "mark": "dot",
      "rotation_deg": 0,
      "size": 0.65,
-     "softness": 3.4
+     "softness": 3.4,
+     "straddle": true
     },
     "paint": "#6b7721",
     "paint_mode": "custom",

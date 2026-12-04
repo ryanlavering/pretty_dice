@@ -31,7 +31,8 @@
    "mark": "dot",
    "rotation_deg": 0,
    "size": 0.77,
-   "softness": 1.6
+   "softness": 1.6,
+   "straddle": true
   },
   "paint": "#443471",
   "paint_mode": "auto",
