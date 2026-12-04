@@ -137,7 +137,7 @@ function parseNotation(str,strict=false){
       if(m[6]!==undefined){ if(sides===100) return {error:"Custom faces don't work on d% (two dice); use d10"}; if(!FACE_SIDES.includes(sides)) return {error:`Custom faces are not supported on d${sides} yet (use d6, d8, d12 or d20)`};
         const fb=parseFaceBlock(m[6]); if(fb.error) return fb; faces=fb.faces; }
       if(!(sides in SIDES)&&sides!==100) return {error:sides===1?'d1 is parked (a one-sided die is not available yet); use d2 to d120':sides<1||sides>120?`d${m[2]} is out of range: any N from 2 to 120 works`:`d${m[2]} not supported${nearSides(sides)?' (nearest: '+nearSides(sides)+')':''} (use ${SIDE_LIST()})`};
-      let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant; if(rv.note) note=rv.note; if(rv.round) registerRound('d'+sides+'~'+variant); } else if(sides!==100) variant=defaultVariant(SHAPES,sides);   /* plain dN = the gem die only where no natural die exists and its record passes the fairness setting */   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
+      let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant===null?defaultVariant(SHAPES,sides):rv.variant; /* ~gem (the die plain dN means) drops to null in resolveVariant: build it as the gem, not the plain barrel (owner: a set of 10d9~gem loaded 10d9~barrel) */ if(rv.note) note=rv.note; if(rv.round) registerRound('d'+sides+'~'+variant); } else if(sides!==100) variant=defaultVariant(SHAPES,sides);   /* plain dN = the gem die only where no natural die exists and its record passes the fairness setting */   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
       if(variant&&faces) return {error:`Custom faces don't work on d${sides}~${variant} (oddball dice carry numbers only)`};
       if(reroll){ if(sides===100) return {error:"Reroll (r) doesn't work on d% (two dice); use d10"}; if(faces) return {error:"Reroll (r) doesn't work with custom faces"};
         const hit=range(1,sides).filter(v=>rerollHit(reroll,v)).length, txt=rerollTxt({reroll}); if(hit===sides) return {error:`${txt} would reroll every face of a d${sides}`}; if(!hit) return {error:`${txt} never matches a face of a d${sides}`}; }
@@ -500,27 +500,28 @@ function chooseMoreDie(id,addOne){ const {sides,variant}=dieOfId(id);
     if(!sides){ state.shape=id; forceCustom=id==='custom'?$('rollbox').value:null; if(id!=='custom') $('rollbox').value=''; const was=rolling; holdRoom=was&&!designRoom; try{ buildDice(); } finally { holdRoom=false; } if(was) startRoll(false,true); syncUI(); formulaSync(); return; }   // rebuild and put the dice down unrolled: it never throws
     forceCustom=null; dockLoad(sides,false,variant); return; }
   checkpoint(); state.shape=id; rebuildKeepMode(); }
-const dieChoiceBtn=(id,s)=>{ const b=document.createElement('button'); b.type='button'; b.dataset.id=id; const sides=dieOfId(id).sides||0;
-  tapOrAdd(b,{single:()=>chooseMoreDie(id,false),add:()=>chooseMoreDie(id,true),canAdd:()=>!!sides}); return b; };
+const dieChoiceBtn=(id,s,pick=chooseMoreDie,plain=false)=>{ const b=document.createElement('button'); b.type='button'; b.dataset.id=id; const sides=dieOfId(id).sides||0;
+  if(plain) b.addEventListener('click',()=>pick(id,true)); else tapOrAdd(b,{single:()=>pick(id,false),add:()=>pick(id,true),canAdd:()=>!!sides}); return b; };
 for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=dieChoiceBtn(id,s); if(id==='set7') b.style.gridColumn='span 2'; if(DIE_CHIP[id]||id==='d100') b.append(chipEl(id,liveChipJ(),{flat:true})); b.append(s.label); $('shapes').append(b); }
-{ /* the one extra control: a disclosure button and an inline panel (no popover, so it works at 390 px) */
-  const wrap=document.createElement('div'); wrap.id='moredice'; wrap.style.gridColumn='1 / -1';
-  const btn=document.createElement('button'); btn.type='button'; btn.id='mdbtn'; btn.setAttribute('aria-expanded','false'); btn.setAttribute('aria-controls','mdpanel'); btn.title='Oddball dice: coin, d3, d5, d7, long, gum, gem and mapped dice, isohedra, Catalan solids and any N from 2 to 120';
-  const panel=document.createElement('div'); panel.id='mdpanel'; panel.hidden=true; panel.setAttribute('role','group'); panel.setAttribute('aria-label','More dice');
-  const desc=document.createElement('div'); desc.id='mddesc'; desc.setAttribute('aria-live','polite');
+/* the one extra control: a disclosure button and an inline panel (no popover, so it works at 390 px). A factory: the table's shape grid (pre='') and the set editor (pre='se-') each get one; ids carry the prefix. */
+function makeMoreDice({pre='',getCurrent,onPick,picked,lastPick=()=>'',plain=false,round=true,start=null}){
+  const wrap=document.createElement('div'); wrap.id=pre+'moredice'; wrap.className='moredice'; wrap.style.gridColumn='1 / -1';
+  const btn=document.createElement('button'); btn.type='button'; btn.className='mdbtn'; btn.id=pre+'mdbtn'; btn.setAttribute('aria-expanded','false'); btn.setAttribute('aria-controls',pre+'mdpanel'); btn.title='Oddball dice: coin, d3, d5, d7, long, gum, gem and mapped dice, isohedra, Catalan solids and any N from 2 to 120';
+  const panel=document.createElement('div'); panel.id=pre+'mdpanel'; panel.className='mdpanel'; panel.hidden=true; panel.setAttribute('role','group'); panel.setAttribute('aria-label','More dice');
+  const desc=document.createElement('div'); desc.id=pre+'mddesc'; desc.className='mddesc'; desc.setAttribute('aria-live','polite');
   const nrow=document.createElement('div'); nrow.className='mdnrow';
-  const nl=document.createElement('label'); nl.htmlFor='mdn'; nl.textContent='Any N (2 to 120)';
-  const nin=document.createElement('input'); nin.id='mdn'; nin.type='number'; nin.min=2; nin.max=120; nin.step=1; nin.inputMode='numeric'; nin.placeholder='N'; nin.setAttribute('aria-describedby','mdmsg');
+  const nl=document.createElement('label'); nl.htmlFor=pre+'mdn'; nl.textContent='Any N (2 to 120)';
+  const nin=document.createElement('input'); nin.id=pre+'mdn'; nin.type='number'; nin.min=2; nin.max=120; nin.step=1; nin.inputMode='numeric'; nin.placeholder='N'; nin.setAttribute('aria-describedby',pre+'mdmsg');
   nrow.append(nl,nin);
-  const msg=document.createElement('div'); msg.id='mdmsg'; msg.setAttribute('aria-live','polite');
+  const msg=document.createElement('div'); msg.id=pre+'mdmsg'; msg.className='mdmsg'; msg.setAttribute('aria-live','polite');
   const DEFAULT_DESC='Pick the number of sides on the left, then its variant on the right. Tap selects; double-click or long press adds one to the formula.';
   const descOf=id=>SHAPES[id]?(isOddId(id)?describeShape(SHAPES,id):`${SHAPES[id].label}. Standard die. Reads the top face.`)||SHAPES[id].label:'';
   const hint=id=>id==='d14'||id==='d16'?(id==='d14'?'14f':'16f'):isOddId(id)?faceHint(SHAPES[id]):(dieOfId(id).sides+'f');
   const facesWord=h=>h==='coin'?'coin':h.replace('f',' numbered faces');
   const allN=supportedSides(SHAPES), nrange=n=>n<=8?'d2 to d8':n<=25?'d9 to d25':'d26 to d120';
   const cols=document.createElement('div'); cols.className='mdcols';
-  const lcol=document.createElement('div'); lcol.id='mdnlist'; lcol.className='mdcol'; lcol.setAttribute('role','listbox'); lcol.setAttribute('aria-label','Number of sides');
-  const rcol=document.createElement('div'); rcol.id='mdvlist'; rcol.className='mdcol'; rcol.setAttribute('role','listbox');
+  const lcol=document.createElement('div'); lcol.id=pre+'mdnlist'; lcol.className='mdcol'; lcol.setAttribute('role','listbox'); lcol.setAttribute('aria-label','Number of sides');
+  const rcol=document.createElement('div'); rcol.id=pre+'mdvlist'; rcol.className='mdcol'; rcol.setAttribute('role','listbox');
   const nopts=[]; let lastRange='';
   for(const n of allN){ const rg=nrange(n); if(rg!==lastRange){ lastRange=rg; const h=document.createElement('div'); h.className='mdh'; h.setAttribute('role','presentation'); h.textContent=rg; lcol.append(h); }
     const b=document.createElement('button'); b.type='button'; b.className='mdnopt'; b.dataset.n=n; b.setAttribute('role','option'); b.tabIndex=-1; b.setAttribute('aria-selected','false');
@@ -528,25 +529,25 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
     lcol.append(b); nopts.push(b); }
   cols.append(lcol,rcol);
   /* Roundness (owner pass 5a): one advanced slider, only for the dice that have a range (ROUND_MIN); hidden, not disabled, for the rest. 100 = the default look; the shape is rebuilt on release (change), not while dragging. */
-  const rrow=document.createElement('div'); rrow.id='mdround'; rrow.hidden=true; rrow.className='mdround';
-  const rlab=document.createElement('label'); rlab.htmlFor='mdroundr'; rlab.textContent='Roundness'; const rin=document.createElement('input'); rin.type='range'; rin.id='mdroundr'; rin.step=1; rin.setAttribute('aria-describedby','mdroundv'); const rval=document.createElement('span'); rval.id='mdroundv'; rval.className='mdroundv';
+  const rrow=document.createElement('div'); rrow.id=pre+'mdround'; rrow.hidden=true; rrow.className='mdround';
+  const rlab=document.createElement('label'); rlab.htmlFor=pre+'mdroundr'; rlab.textContent='Roundness'; const rin=document.createElement('input'); rin.type='range'; rin.id=pre+'mdroundr'; rin.step=1; rin.setAttribute('aria-describedby',pre+'mdroundv'); const rval=document.createElement('span'); rval.id=pre+'mdroundv'; rval.className='mdroundv';
   const rends=document.createElement('small'); rends.className='mdroundends'; rends.textContent='pointier  to  rounder'; rrow.append(rlab,rin,rval,rends);
-  const syncRound=()=>{ const c=curId(), r=c&&parseRoundId(c), base=r?r.base:c; if(!base||!hasRound(base)||panel.hidden){ rrow.hidden=true; return; }
+  const syncRound=()=>{ const c=curId(), r=c&&parseRoundId(c), base=r?r.base:c; if(!round||!base||!hasRound(base)||panel.hidden){ rrow.hidden=true; return; }
     rrow.hidden=false; rin.min=ROUND_MIN[base]; rin.max=100; if(document.activeElement!==rin){ rin.value=r?r.pct:100; } rval.textContent=rin.value; rin.dataset.base=base; rin.setAttribute('aria-valuetext',`${rin.value} of 100, lowest ${ROUND_MIN[base]}`); };
   rin.addEventListener('input',()=>{ rval.textContent=rin.value; });
-  rin.addEventListener('change',()=>{ const base=rin.dataset.base, pct=+rin.value, id=roundId(base,pct); if(pct<100&&!registerRound(id)) return; chooseMoreDie(id,false); syncRound(); });
+  rin.addEventListener('change',()=>{ const base=rin.dataset.base, pct=+rin.value, id=roundId(base,pct); if(pct<100&&!registerRound(id)) return; onPick(id,false,true); syncRound(); });
   /* Fairness threshold (Pass 5b): hides the approximated oddball dice (gum, gem, prism) whose stored fairness is below it; exact dice are never filtered. A Play setting (state.fairMin), 0 = show everything. */
-  const frow=document.createElement('div'); frow.id='mdfair'; frow.className='mdround';
-  const flab=document.createElement('label'); flab.htmlFor='mdfairr'; flab.textContent='Approx. dice \u2265 X% fair'; const fin=document.createElement('input'); fin.type='range'; fin.id='mdfairr'; fin.min=0; fin.max=100; fin.step=1; fin.value=state.fairMin; fin.setAttribute('aria-describedby','mdfairv mdfairn');
-  const fval=document.createElement('span'); fval.id='mdfairv'; fval.className='mdroundv'; const fnote=document.createElement('small'); fnote.id='mdfairn'; fnote.className='mdroundends'; fnote.textContent='Only approximate oddball dN dice (gum, gem, prism). Exact dice always show.';
+  const frow=document.createElement('div'); frow.id=pre+'mdfair'; frow.className='mdround';
+  const flab=document.createElement('label'); flab.htmlFor=pre+'mdfairr'; flab.textContent='Approx. dice \u2265 X% fair'; const fin=document.createElement('input'); fin.type='range'; fin.id=pre+'mdfairr'; fin.min=0; fin.max=100; fin.step=1; fin.value=state.fairMin; fin.setAttribute('aria-describedby',pre+'mdfairv '+pre+'mdfairn');
+  const fval=document.createElement('span'); fval.id=pre+'mdfairv'; fval.className='mdroundv'; const fnote=document.createElement('small'); fnote.id=pre+'mdfairn'; fnote.className='mdroundends'; fnote.textContent='Only approximate oddball dN dice (gum, gem, prism). Exact dice always show.';
   const fairLab=()=>{ fval.textContent=+fin.value>0?fin.value+'%':'off'; fin.setAttribute('aria-valuetext',+fin.value>0?`${fin.value} percent`:'off, show all approximate dice'); };
   fairLab(); frow.append(flab,fin,fval,fnote);
   fin.addEventListener('input',fairLab);
   fin.addEventListener('change',()=>{ state.fairMin=+fin.value; setFairMin(state.fairMin); save(); fairLab(); if(shownN) showN(shownN,false); desc.textContent=curDesc(); });
-  const hid=document.createElement('div'); hid.id='mdhid'; hid.className='mdroundends'; hid.setAttribute('aria-live','polite');   // which approximate variants the fairness setting hides at this N
+  const hid=document.createElement('div'); hid.id=pre+'mdhid'; hid.className='mdroundends'; hid.setAttribute('aria-live','polite');   // which approximate variants the fairness setting hides at this N
   panel.append(nrow,msg,cols,hid,rrow,frow,desc);
   let entries=[], shownN=0;
-  const curId=()=>selShape(), curBase=()=>{ const c=curId(), r=c&&parseRoundId(c); return r?r.base:c; };   // a rounded die (d48~round=40) highlights its base entry
+  const curId=getCurrent, curBase=()=>{ const c=curId(), r=c&&parseRoundId(c); return r?r.base:c; };   // a rounded die (d48~round=40) highlights its base entry
   const curDesc=()=>{ const c=curId(); return c&&isOddId(c)&&SHAPES[c]?descOf(c):DEFAULT_DESC; };
   const focusOpt=(b,list)=>{ list.forEach(x=>x.tabIndex=x===b?0:-1); b.focus(); };
   const markSel=()=>{ const c=curBase(); entries.forEach(b=>{ b.classList.toggle('on',b.dataset.id===c); b.setAttribute('aria-selected',String(b.dataset.id===c)); }); };
@@ -554,18 +555,18 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
   const showN=(n,scroll)=>{ shownN=n; nopts.forEach(b=>{ const on=+b.dataset.n===n; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); b.tabIndex=on?0:-1; if(on&&scroll) b.scrollIntoView({block:'nearest'}); });
     const vs=n===100?[]:variantList(SHAPES,n); { const all=n===100?[]:variantList(SHAPES,n,0), hv=all.filter(a=>!vs.some(v=>v.id===a.id)); hid.textContent=hv.length?`Hidden by the ${getFairMin()}% fairness setting (experimental): ${hv.map(a=>a.id).join(', ')}. Lower the slider to show ${hv.length>1?'them':'it'}.`:''; } rcol.replaceChildren(); entries=[]; rcol.setAttribute('aria-label',`Variants of d${n}`);
     const rowsN=[]; for(const v of vs){ if(!v.variant&&v.id!=='d'+n) rowsN.push({...v,alias:true}); if(v.barrelDefault){ rowsN.push({...v,alias:true,aliasFor:v.id+'~barrel'}); rowsN.push({...v,shown:v.id+'~barrel'}); } else rowsN.push(v); }   /* d3, d5, d7: plain dN is the barrel die: listed as an alias row and as dN~barrel (owner) */   // plain dN is listed too when it is shorthand for a variant (owner: 'it is an alias for d11~gem, list it for completeness')
-    for(const v of rowsN){ const id=v.id, s=SHAPES[id], b=dieChoiceBtn(id,s), mp=mappedTag(SHAPES,id), ex=v.approx?' (approx.)':'', hn=hint(id);
+    for(const v of rowsN){ const id=v.id, s=SHAPES[id], b=dieChoiceBtn(id,s,onPick,plain), mp=mappedTag(SHAPES,id), ex=v.approx?' (approx.)':'', hn=hint(id);
       b.className='mdent'; b.tabIndex=-1; b.setAttribute('role','option'); b.title=descOf(id); b.setAttribute('aria-label',`${v.alias?'d'+n+', alias for '+(v.aliasFor||id):(v.shown||id)}${mp}${ex}${v.variant?'':', default'}, ${facesWord(hn)}. ${descOf(id)}`); if(v.alias) b.classList.add('mdalias');
       const chipN=(DIE_CHIP[id]||DIE_CHIP[id==='d12~rhombic'?'rd12':id])?chipEl(id==='d12~rhombic'?'rd12':id,liveChipJ(),{flat:true}):hexChip(liveChipJ(),s.sides||dieOfId(id).sides); chipN.classList.add('mdchip');
       const nm=document.createElement('span'); nm.className='mdn'; nm.textContent=v.alias?'d'+n:(v.shown||id); const tag=v.alias?' alias for '+(v.aliasFor||id):(v.variant?'':' default')+mp+ex; if(tag){ const t=document.createElement('em'); t.textContent=tag; nm.append(t); }
       const f=document.createElement('small'); f.textContent=hn; b.append(chipN,nm,f); rcol.append(b); entries.push(b);
       b.addEventListener('mouseenter',()=>{ desc.textContent=descOf(id); }); b.addEventListener('focus',()=>{ desc.textContent=descOf(id); }); b.addEventListener('mouseleave',()=>{ desc.textContent=curDesc(); }); }
     const c=curBase(); const cur=entries.find(b=>b.dataset.id===c)||entries[0]; entries.forEach(x=>x.tabIndex=x===cur?0:-1); markSel(); };
-  const chooseN=n=>{ showN(n,false); if(dieOfId(curId()).sides!==n) chooseMoreDie('d'+n,false); };   // a click picks the default die of N unless the current die already has N sides (then it only shows the variants)
+  const chooseN=n=>{ showN(n,false); if(dieOfId(curId()).sides!==n) onPick('d'+n,false); };   // a click picks the default die of N unless the current die already has N sides (then it only shows the variants)
   nopts.forEach(b=>{ b.addEventListener('click',()=>chooseN(+b.dataset.n)); });
-  const setOpen=(on,focus=true)=>{ panel.hidden=!on; btn.setAttribute('aria-expanded',String(on)); wrap.classList.toggle('open',on); if(on){ const cs=dieOfId(curId()).sides||dieOfId(state.oddPick||'').sides, n=allN.includes(cs)?cs:(shownN||allN[0]); showN(n,true); desc.textContent=curDesc(); syncRound(); if(focus) nin.focus(); } else if(focus) btn.focus(); };
+  const setOpen=(on,focus=true)=>{ panel.hidden=!on; btn.setAttribute('aria-expanded',String(on)); wrap.classList.toggle('open',on); if(on){ const cs=dieOfId(curId()).sides||dieOfId(lastPick()||'').sides, n=allN.includes(cs)?cs:(shownN||allN[0]); showN(n,true); desc.textContent=curDesc(); syncRound(); if(focus) nin.focus(); } else if(focus) btn.focus(); };
   btn.onclick=()=>setOpen(panel.hidden);
-  panel.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.preventDefault(); setOpen(false); return; }
+  panel.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.preventDefault(); if(pre) e.stopPropagation(); setOpen(false); return; }
     const a=document.activeElement, li=nopts.indexOf(a), ri=entries.indexOf(a);
     if(a===nin){ if(e.key==='ArrowDown'){ e.preventDefault(); focusOpt(nopts.find(x=>+x.dataset.n===shownN)||nopts[0],nopts); } return; }
     const step=(list,i,k)=>Math.min(list.length-1,Math.max(0,i+k));
@@ -583,11 +584,17 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
   const applyN=()=>{ const n=nVal(); if(n>=2&&n<=120&&n!==100&&variantList(SHAPES,n).length) chooseN(n); };
   nin.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); applyN(); } });
   nin.addEventListener('change',()=>{ setTimeout(()=>{ if(!panel.hidden&&!panel.contains(document.activeElement)) applyN(); },0); });   // leaving the box applies the default die, unless focus went to a list in the panel (a click there decides)
-  wrap.append(btn,panel); $('shapes').append(wrap);
+  wrap.append(btn,panel);
   let lastCur=null;
-  window.__moreDice={setOpen,syncN,refresh:()=>{ const c=curId(), cur=isOddId(c)&&SHAPES[c]?{dataset:{id:c}}:(state.oddPick&&state.shape===state.oddPick&&SHAPES[state.oddPick]?{dataset:{id:state.oddPick}}:null); btn.classList.toggle('on',!!cur); btn.replaceChildren(document.createTextNode('More dice'),...(cur?[Object.assign(document.createElement('small'),{textContent:' '+cur.dataset.id+(mappedTag(SHAPES,cur.dataset.id))})]:state.oddPick&&SHAPES[state.oddPick]?[Object.assign(document.createElement('small'),{textContent:' (last: '+state.oddPick+')'})]:[]),Object.assign(document.createElement('span'),{className:'mdcaret',textContent:panel.hidden?'▾':'▴'})); btn.setAttribute('aria-label','More dice'+(cur?', selected '+cur.dataset.id+mappedTag(SHAPES,cur.dataset.id):''));
-    if(!panel.hidden){ const cs=dieOfId(c).sides; if(c!==lastCur&&cs&&allN.includes(cs)&&cs!==shownN&&!panel.contains(document.activeElement)) showN(cs,true); else markSel(); if(!entries.some(b=>b===document.activeElement)&&!nopts.some(b=>b===document.activeElement)&&!entries.some(b=>b.matches(':hover'))) desc.textContent=curDesc(); } lastCur=c; syncRound(); }};
-  btn.addEventListener('click',()=>setTimeout(()=>window.__moreDice.refresh(),0)); }
+  const api={setOpen,syncN,refresh:()=>{ const c=curId(), pk=picked(), cur=pk?{dataset:{id:pk}}:null; btn.classList.toggle('on',!!cur); btn.replaceChildren(document.createTextNode('More dice'),...(cur?[Object.assign(document.createElement('small'),{textContent:' '+cur.dataset.id+(mappedTag(SHAPES,cur.dataset.id))})]:lastPick()&&SHAPES[lastPick()]?[Object.assign(document.createElement('small'),{textContent:' (last: '+lastPick()+')'})]:[]),Object.assign(document.createElement('span'),{className:'mdcaret',textContent:panel.hidden?'▾':'▴'})); btn.setAttribute('aria-label','More dice'+(cur?', selected '+cur.dataset.id+mappedTag(SHAPES,cur.dataset.id):''));
+    if(!panel.hidden){ const cs=dieOfId(c).sides; if(c!==lastCur&&cs&&allN.includes(cs)&&cs!==shownN&&!panel.contains(document.activeElement)) showN(cs,true); else markSel(); if(!entries.some(b=>b===document.activeElement)&&!nopts.some(b=>b===document.activeElement)&&!entries.some(b=>b.matches(':hover'))) desc.textContent=curDesc(); } lastCur=c; syncRound(); },
+    /* kept across a rebuild of the host (the set editor re-renders on every change): open state, shown N, list scroll and focus */
+    state:()=>{ const a=document.activeElement, inP=panel.contains(a); return {open:!panel.hidden,n:shownN,nTop:lcol.scrollTop,vTop:rcol.scrollTop,focus:inP?(a.dataset.id?'id:'+a.dataset.id:a.dataset.n?'n:'+a.dataset.n:(a.id===nin.id?'nin':'')):''}; },
+    restore:()=>{ if(!start||panel.hidden) return; lcol.scrollTop=start.nTop||0; rcol.scrollTop=start.vTop||0; const f=start.focus||''; if(f==='nin') nin.focus(); else if(f.startsWith('id:')){ const b=entries.find(x=>x.dataset.id===f.slice(3)); if(b) focusOpt(b,entries); } else if(f.startsWith('n:')){ const b=nopts.find(x=>x.dataset.n===f.slice(2)); if(b) focusOpt(b,nopts); } }};
+  btn.addEventListener('click',()=>setTimeout(()=>api.refresh(),0));
+  if(start){ if(start.open){ setOpen(true,false); if(start.n&&start.n!==shownN&&allN.includes(start.n)) showN(start.n,false); } api.refresh(); }   // (the table's instance is refreshed by shapeSelSync once the rest of the page exists)
+  return {wrap,api}; }
+{ const md=makeMoreDice({getCurrent:()=>selShape(),onPick:chooseMoreDie,lastPick:()=>state.oddPick,picked:()=>{ const c=selShape(); return isOddId(c)&&SHAPES[c]?c:(state.oddPick&&state.shape===state.oddPick&&SHAPES[state.oddPick]?state.oddPick:null); }}); $('shapes').append(md.wrap); window.__moreDice=md.api; }
 document.addEventListener('input',e=>{ if(e.target&&e.target.id==='rollbox'&&typeof formulaSync==='function') formulaSync(); });
 
 var holdRoom=false;   // PD-142.38.55: a rebuild that restarts the roll straight away must not pass through the Design room (the pane flickers into the Design layout and its scroll is lost)
@@ -1337,26 +1344,34 @@ function openSetEditor(id){ const st=setOps.find(id); if(!st) return;
   editSet={id,name:st.name,terms:structuredClone(st.terms),mod:st.mod||0,table:st.table||'',use:oneDesign(st.terms),err:'',orig:JSON.stringify([st.name,st.terms,st.mod||0,st.table||''])}; renderSheet(); setTimeout(()=>{ const h=document.querySelector('#setlist .seted'); if(h) h.scrollIntoView({block:'start'}); },0); }   // the name and Save are at the top of the editor: bring them into view
 function draftApply(terms,mod){ const note=fmtNotation(terms,mod), p=parseNotation(note); if(p.error){ editSet.err=p.error; renderSheet(); return false; } { const was=oneDesign(editSet.terms), now=oneDesign(p.terms); if(now&&now!==was) editSet.use=now; }   /* a formula that now carries one design on every term selects it in Dice use; other edits leave the user's choice alone */ editSet.terms=p.terms; editSet.mod=p.mod; editSet.err=''; renderSheet(); return true; }
 const setDirty=E=>JSON.stringify([E.name,E.terms,E.mod,E.table||''])!==E.orig;
+const isStdTerm=(t,use)=>STEP_TYPES.includes(t.sides)&&!t.variant&&sameDesign(t.design,use);   // the stepper rows own only plain standard dice; every other term (oddball dN, dN~variant) is kept as it is
 function setEditor(){ const E=editSet, host=el('div','seted'+(setDirty(E)?' dirty':'')); host.dataset.id=E.id;
+  const keep=E.mdApi?{...E.mdApi.state(),sheetTop:$('setlist').scrollTop}:(E.md||null);   // the editor is rebuilt on every change: carry the More dice state over
   const nm=el('input','sename'); nm.type='text'; nm.value=E.name; nm.maxLength=80; nm.placeholder='Set name'; nm.setAttribute('aria-label','Set name'); nm.oninput=()=>{ E.name=nm.value; host.classList.toggle('dirty',setDirty(E)); }; nm.onkeydown=ev=>{ ev.stopPropagation(); };
   const useJ=()=>designChipJ(E.use);
   const pre=el('div','presets'); for(const t of STEP_TYPES){ const b=el('button','',dieName(t)); b.type='button'; b.title=`A single ${dieName(t)}`; b.prepend(chipEl(t,useJ(),{flat:true})); b.onclick=()=>draftApply([E.use?{count:1,sides:t,design:E.use}:{count:1,sides:t}],E.mod); pre.append(b); }
   { const b=el('button','','Standard 7'); b.type='button'; b.style.gridColumn='span 2'; b.onclick=()=>draftApply(SET7.map(([id])=>({count:1,sides:id==='dpct'?100:+id.slice(1)})),0); pre.append(b); }
+  const pickOdd=(id,add,isRound)=>{ const {sides,variant}=dieOfId(id); if(!sides) return;
+    let terms=E.terms.map(t=>({...t})); const same=t=>t.sides===sides&&(t.variant||null)===(variant||null)&&sameDesign(t.design,E.use)&&!t.keep&&!t.reroll&&!t.faces;
+    const prev=isRound&&E.mdPick?dieOfId(E.mdPick):null, pi=prev?terms.findIndex(t=>t.sides===prev.sides&&(t.variant||null)===prev.variant&&sameDesign(t.design,E.use)):-1;
+    if(pi>=0){ const {variant:_v,...r}=terms[pi]; terms[pi]={...r,...(variant?{variant}:{})}; } else { const t=terms.find(same); if(t) t.count++; else terms.push({count:1,sides,...(variant?{variant}:{}),...(E.use?{design:E.use}:{})}); }   // a roundness change re-shapes the die just picked; any other pick adds one
+    E.mdPick=id; draftApply(terms,E.mod); };
+  const md=makeMoreDice({pre:'se-',plain:true,getCurrent:()=>E.mdPick||'',onPick:pickOdd,picked:()=>E.mdPick&&isOddId(E.mdPick)&&SHAPES[E.mdPick]?E.mdPick:null,start:keep||{}}); E.mdApi=md.api; E.md=keep; md.wrap.classList.add('semd');
   const nt=el('input','senote'); nt.type='text'; nt.spellcheck=false; nt.value=fmtNotation(E.terms,E.mod); nt.setAttribute('aria-label','Dice formula');
   const applyNote=()=>{ const p=parseNotation(nt.value,true); if(p.error){ E.err=p.error; renderSheet(); return; } if(p.group>1){ E.err='A group (4x) is typed on the table or the quick roll bar'; renderSheet(); return; } draftApply(p.terms,p.mod); };
   nt.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') applyNote(); }; nt.onchange=applyNote;
   const use=el('div','row2 duse'); { const lab=el('label','','Dice use'), sel=el('select'); sel.append(new Option('Active design',''),...bag.designs.map(d=>new Option(d.name,d.id))); sel.value=E.use||''; sel.onchange=()=>{ E.use=sel.value||null; renderSheet(); }; const b=el('button','applyall','Apply to all'); b.type='button'; b.title='Write the Dice use design onto every term of the formula (Active design removes it from every term)'; b.setAttribute('aria-label','Apply the Dice use design to all terms'); b.onclick=()=>draftApply(E.terms.map(t=>{ const {design,...r}=t; return E.use?{...r,design:E.use}:r; }),E.mod); use.append(lab,sel,b); use.hidden=bag.designs.length<2; }   /* PD-214: Apply to all shares the Dice use row (wraps right-aligned under the dropdown) */
-  const tch=el('div','tch'); if(E.terms.length>1) E.terms.forEach((t,i)=>{ const b=el('button','',''); b.type='button'; b.title='Remove these dice from the set'; const e=t.design&&entryOf(t.design); b.append(chipEl(t.sides,designChipJ(t.design),{flat:true}),`${t.count}${dieName(t.sides)}${e?' · '+e.name:''}`,el('span','x',' ×')); b.onclick=()=>draftApply(E.terms.filter((_,k)=>k!==i),E.mod); tch.append(b); });
-  const c=(()=>{ const o={}; STEP_TYPES.forEach(t=>o[t]=0); E.terms.filter(t=>sameDesign(t.design,E.use)).forEach(t=>o[t.sides]+=t.count); return o; })();
+  const tch=el('div','tch'); if(E.terms.length>1) E.terms.forEach((t,i)=>{ const b=el('button','',''); b.type='button'; b.title='Remove these dice from the set'; const e=t.design&&entryOf(t.design); b.append(chipEl(t.sides,designChipJ(t.design),{flat:true}),`${t.count}${dieName(t.sides)}${t.variant?'~'+t.variant:''}${e?' · '+e.name:''}`,el('span','x',' ×')); b.onclick=()=>draftApply(E.terms.filter((_,k)=>k!==i),E.mod); tch.append(b); });
+  const c=(()=>{ const o={}; STEP_TYPES.forEach(t=>o[t]=0); E.terms.filter(t=>isStdTerm(t,E.use)).forEach(t=>o[t.sides]+=t.count); return o; })();
   const steps=el('div','steps'); for(const t of STEP_TYPES){ const d=el('div','step'), sl=el('span','sl'), sc=el('span','sc'); sl.append(chipEl(t,useJ(),{flat:true}),el('small','',dieName(t)));
-    const mk=(txt,dl)=>{ const b=el('button','',txt); b.type='button'; b.setAttribute('aria-label',`${dl>0?'Add':'Remove'} a ${dieName(t)}`); b.onclick=()=>{ const n={...c,[t]:Math.max(0,c[t]+dl)}, others=E.terms.filter(x=>!sameDesign(x.design,E.use)), mine=STEP_TYPES.filter(k=>n[k]>0).map(k=>E.use?{count:n[k],sides:k,design:E.use}:{count:n[k],sides:k}), terms=E.use?[...others,...mine]:[...mine,...others]; if(terms.length) draftApply(terms,E.mod); }; return b; };
+    const mk=(txt,dl)=>{ const b=el('button','',txt); b.type='button'; b.setAttribute('aria-label',`${dl>0?'Add':'Remove'} a ${dieName(t)}`); b.onclick=()=>{ const n={...c,[t]:Math.max(0,c[t]+dl)}, others=E.terms.filter(x=>!isStdTerm(x,E.use)), mine=STEP_TYPES.filter(k=>n[k]>0).map(k=>E.use?{count:n[k],sides:k,design:E.use}:{count:n[k],sides:k}), terms=E.use?[...others,...mine]:[...mine,...others]; if(terms.length) draftApply(terms,E.mod); }; return b; };
     sc.append(mk('−',-1),el('b','',String(c[t])),mk('+',1)); d.append(sl,sc); steps.append(d); }
   const mod=el('div','row2'); { const m=(txt,dl)=>{ const b=el('button','',txt); b.type='button'; b.setAttribute('aria-label',dl>0?'Modifier up':'Modifier down'); b.onclick=()=>draftApply(E.terms,E.mod+dl); return b; }; mod.append(el('label','','Modifier'),m('−',-1),el('b','mv',String(E.mod)),m('+',1)); }
   const save=el('button','primary sesave','Save'); save.type='button'; save.onclick=()=>{ if(E.draft){ if(!E.terms.length){ E.err='Add at least one die first'; renderSheet(); return; } const id=setOps.create({name:E.name,terms:E.terms,mod:E.mod,table:E.table,group:E.group}); if(id){ toast(`Saved "${setOps.find(id).name}" to the bag`); editSet=null; renderSheet(); } return; } if(setOps.edit(E.id,{name:E.name,terms:E.terms,mod:E.mod,table:E.table})){ toast(`Saved "${E.name}"`); editSet=null; renderSheet(); } };
   const save2=el('button','primary sesave2','Save this set'); save2.type='button'; save2.onclick=save.onclick; save2.setAttribute('aria-label','Save this set');   /* PD-142.14.2.1.7: a Save next to the table box, where the editing ends */
   const head=el('div','sehead'), close=el('button','seclose','✕'); close.type='button'; close.title='Close without saving'; close.setAttribute('aria-label','Close the editor without saving'); close.onclick=()=>{ const shut=()=>{ editSet=null; renderSheet(); }; if(!setDirty(E)) shut(); else openMenu(close,[{head:'Discard your changes?'},{label:'Discard',danger:true,run:shut},{label:'Keep editing',run:()=>{}}]); }; head.append(nm,save,close);
   const tb=el('textarea','setable'); tb.rows=4; tb.spellcheck=false; tb.value=E.table||''; tb.placeholder='Table (optional), one line per result:\n1-2 Locked door\n3 Empty room\n4-8 Goblins'; tb.setAttribute('aria-label','Result table'); tb.onkeydown=ev=>ev.stopPropagation(); tb.oninput=()=>{ E.table=tb.value; };
-  host.append(head,el('div','selab','Presets'),pre,el('div','selab','Formula'),nt,el('div','seerr',E.err||''),use,tch,steps,mod,el('div','selab','Result table'),tb,save2); return host; }
+  host.append(head,el('div','selab','Presets'),pre,md.wrap,el('div','selab','Formula'),nt,el('div','seerr',E.err||''),use,tch,steps,mod,el('div','selab','Result table'),tb,save2); return host; }
 function renderSets(){ const box=$('setlist'); setSheetTitle(`${bag.sets.length} set${bag.sets.length===1?'':'s'}`);
   const save1=el('button','','Save the current dice as a set'); save1.id='setsave'; save1.type='button'; save1.title=currentDice().name; const openDraft=blank=>{ if(editSet&&editSet.draft){ renderSheet(); return; } const cur=blank?{name:'New set',terms:[],mod:0,group:1}:currentDice(); editSet={id:'__draft',draft:true,blank,name:uniqueName(bag.sets.map(x=>x.name),cur.name),terms:structuredClone(cur.terms),mod:cur.mod,group:cur.group,table:'',use:oneDesign(cur.terms),err:'',orig:''}; renderSheet(); setTimeout(()=>{ const h=document.querySelector('#setlist .seted'); if(h) h.scrollIntoView({block:'start'}); },0); };   // PD-142.14.3.1.4 (owner): draft first, nothing is in the bag until Save; Close discards. New set = an empty draft, Save the current dice = one pre-filled from the table
   save1.onclick=()=>openDraft(false); const new1=el('button','','New set'); new1.id='setnew'; new1.type='button'; new1.title='A blank set: pick the dice, then Save'; new1.onclick=()=>openDraft(true);
@@ -1374,7 +1389,8 @@ function renderSets(){ const box=$('setlist'); setSheetTitle(`${bag.sets.length}
       const q=el('button','quick','⚡'); q.type='button'; q.title='Quick roll'; q.setAttribute('aria-label','Quick roll '+st.name); q.onclick=()=>{ const now=Date.now(); if(now-quickClickAt<350) return; quickClickAt=now; setOps.quick(st.id); renderSheet(); };   /* PD-142.14.1.16: a double-click or replayed click is one roll, not two hidden behind the one result on screen */
       const pen=el('button','pen','✎'); pen.type='button'; pen.title='Edit'; pen.setAttribute('aria-label','Edit '+st.name); pen.onclick=()=>openSetEditor(st.id);
       const dots=el('button','dots','⋯'); dots.type='button'; dots.setAttribute('aria-label','Menu for '+st.name); dots.onclick=e=>{ e.stopPropagation(); openMenu(dots,setItems(st.id)); };
-      row.append(main,q,pen,dots); return row; }):[el('div','setempty','No sets yet. Build dice in the editor, then save them here.')])); }
+      row.append(main,q,pen,dots); return row; }):[el('div','setempty','No sets yet. Build dice in the editor, then save them here.')]));
+  if(editSet&&editSet.md){ if(editSet.md.sheetTop!=null) box.scrollTop=editSet.md.sheetTop; if(editSet.mdApi) editSet.mdApi.restore(); } }   // a rebuild keeps the editor's scroll and its open More dice panel in place
 let dragMoved=false;
 function wireDrag(t,id){ let timer=null,sx=0,sy=0,on=false;   // document-level listeners while dragging: moving the tile in the DOM drops any pointer capture
   const over=e=>{ const under=document.elementsFromPoint(e.clientX,e.clientY).find(n=>n!==t&&n.classList&&n.classList.contains('tile')&&n.dataset.id&&n.dataset.id!=='draft');
