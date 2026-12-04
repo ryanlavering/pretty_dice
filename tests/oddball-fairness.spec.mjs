@@ -90,3 +90,9 @@ test('d7~barrel is listed: plain d7 as an alias row, then d7~barrel (the default
   expect(names[0]).toMatch(/^d7\s*alias for d7~barrel/); expect(names[1]).toMatch(/^d7~barrel/); expect(names.some(n => /^d7~long/.test(n))).toBe(true);
   await page.locator('#mdvlist .mdent').nth(1).click(); expect(await app.run(pd => pd.dice[0].shape || pd.state.shape)).toBeTruthy();
 });
+
+test('typed dN~gem builds the gem where plain dN means the gem (a set of 10d9~gem is not the barrel)', async ({ app }) => {
+  await app.open({ query: 'oddball&fair=96' });
+  const r = await app.run(async pd => { const out = {}; for (const n of ['d9', 'd9~gem', '10d9~gem', 'd9~barrel']) { pd.state.shape = 'custom'; pd.state.notation = n; await pd.buildDice(); out[n] = [pd.dice[0].name, pd.dice[0].faces.length]; } out.terms = pd.parseNotation('10d9~gem', true).terms[0].variant; return out; });
+  expect(r['d9'][0]).toBe('d9~gem'); expect(r['d9~gem'][0]).toBe('d9~gem'); expect(r['10d9~gem'][0]).toBe('d9~gem'); expect(r['d9~barrel'][0]).toBe('d9~barrel'); expect(r['d9~gem'][1]).toBe(r['d9'][1]); expect(r.terms).toBe('gem');
+});
