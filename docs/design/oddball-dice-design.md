@@ -779,3 +779,31 @@ On barrel and tuned dice (registry families `odd`: odd-N spheres d3..d25 and d7~
 **Distortion.** Largest tilt of any spanned face from the decal plane in the registry: spheres 7 to 36 deg, tuned 21 to 57 deg (cos 57 = 0.54: a piece on such a face is squeezed to about half along one axis; the glyph stays continuous and readable because every other face of the numeral is nearer to the plane).
 
 **Tests.** `tests/oddball-straddle.spec.mjs`: pixel reconstruction (the pieces on the spanned faces mapped back into the decal plane reproduce the glyph: no gaps over 3%, no stray ink, overlap only the seam line; d5, d7, d11~longface, d7~prism, d11~tuned, d19~tuned with one numeral on 3 or more faces), plan (glyph box inside the union, tilt, min size, d3 fallback, setting off/on and JSON), filigree keep-out on every spanned face, underline and dot, and the face frames against the mesh uv.
+
+## Owner pass 6b (2026-12-03/04)
+
+### Item 1: seed-sensitive specs made robust (commit 305de31, no engine change)
+Probing seeds 0 to 75 of the three game specs showed the dependence was not (only) leaning. `simRoll({rerolls:6})` already re-throws leaning dice. Real fragilities found: (a) `games-turn-ui` farkle: when all six dice score (hot dice) the engine clears the set-aside, so `held` is `[]` not `slots` (seed 77 / offset 25); the spec now expects `[]` for a 6-slot suggestion; (b) `hold.spec` "hold rings": a plain `simRoll()` could leave a leaning die that `toggleHold` refuses (offset 37); all its rolls now use `{rerolls: 6}`; (c) the yahtzee hold spec passed on all 76 seeds, unchanged; (d) oddball d5 "20 seeded rolls settle" passed 16 seeds (7..22) for all 9 shapes; its `maxSteps` is raised to 3000 as a budget margin (as for anyn). After the fixes: farkle, yahtzee hold, hold rings pass seeds offset 0 to 75 (76 seeds); the four files pass together (70 tests).
+
+### Item 2: seed-9 boot "hang" (`?seed=9&shape=custom&notation=1d48`): not a hang, cause found, not fixed
+It reproduces every time as a slow boot: `__ready` after about 24 s (seed 1: 4.7 s). The main thread is idle (CPU profile: 23.5 of 25 s idle; the long animation frame sits between "Opening your bag" and "Compiling shaders"), so the time is spent outside JS on this software-GL host. The cause is the seeded look: seed 9 draws filigree `beads` (random looks pick filigree 20% of the time); seed 10 (scroll) takes 21 s, seeds 1 and 3 (no filigree) 4.7 to 5.0 s; the same seed 9 look boots d6 in 0.9 s and d20 in 5.2 s, and with filigree forced off (`open({plain:true})`) d48 boots in 4.9 s. So: d48 (48 cells in the atlas) with filigree costs about 20 s on swiftshader (the filigree paints thousands of 2D canvas strokes per cell into two atlas canvases, geometry.js). The page's 10 s "no progress" watchdog can therefore fire on such a boot. Not a regression of this branch and not a lockup. Possible fix (not done): paint filigree only for faces' own cell sizes, or fewer bead dots on many-face dice.
+
+### Item 3: tuned dice recalibrated under e5 (partial: d9..d35, time cap reached)
+Run: `PD_WORKERS=2 tools/oddball/calibrate.mjs N --rounds 3 --per 300 --pages 2` for N = 9, 11, ..., 45 in order via `/home/ryan/oddball-recal-driver.sh`, log `/home/ryan/oddball-recal-e5.log`; a 90 minute cap stopped new N starting after d35 (total 95 min, ended 18:24). d37 to d45 and d47 to d119 were NOT run (per-N cost grows from 25 s to 19 min; 300 samples per face is also a weak test). `calibrate.mjs` now stamps per entry (`TUNED_ENGINE_BY_N`, new export in `src/oddball-tuned.js`) and leaves the file-wide `TUNED_ENGINE` at `e2` (stale: only 14 of 88 entries are recalibrated); `PD_WORKERS` sets the page count. Best round per N (chi2 against the 0.999 limit; p from chi2 with N-1 df; samples = throws counted in that round):
+| N | rounds | kept | chi2 | limit | p | samples | verdict |
+|---|---|---|---|---|---|---|---|
+| 9 | 2 | 0 | 7.9 | 26.3 | 0.443 | 2700 | converged |
+| 11 | 3 | 2 | 4.9 | 29.8 | 0.898 | 3300 | converged (round 0 was 71.2) |
+| 13 | 2 | 0 | 11.1 | 33.1 | 0.520 | 3900 | converged |
+| 15 | 3 | 2 | 19.5 | 36.3 | 0.147 | 4500 | converged (round 0: 41.1) |
+| 17 | 3 | 2 | 21.9 | 39.4 | 0.146 | 5100 | converged |
+| 19 | 3 | 2 | 28.1 | 42.4 | 0.061 | 5700 | converged (round 0: 69.7) |
+| 21 | 3 | 1 | 60.7 | 45.4 | 0.000 | 6300 | NOT converged (round 0: 64.4) |
+| 23 | 3 | 2 | 41.6 | 48.4 | 0.007 | 6900 | passes the limit, marginal (round 0: 92.7) |
+| 25 | 3 | 2 | 56.1 | 51.3 | 0.000 | 7500 | NOT converged (round 0: 117.6) |
+| 27 | 3 | 0 | 67.0 | 54.2 | 0.000 | 8100 | NOT converged, planes unchanged |
+| 29 | 3 | 0 | 107.8 | 57.0 | 0.000 | 8700 | NOT converged, planes unchanged |
+| 31 | 3 | 0 | 79.2 | 59.8 | 0.000 | 9300 | NOT converged, planes unchanged |
+| 33 | 3 | 0 | 63.2 | 62.6 | 0.001 | 9900 | NOT converged (barely), planes unchanged |
+| 35 | 3 | 0 | 56.5 | 65.3 | 0.009 | 10500 | passes the limit, marginal, planes unchanged |
+Reading: for N >= 27 the correction step (gain 0.12 per unit excess) overshoots: round 1 is always much worse (chi2 170 to 270) and round 2 recovers only part, so best-of-3 keeps round 0, which is the unchanged stored planes measured under e5; the stamp then only means "measured under e5", not improved. The tool needs a smaller gain or more samples per face at large N (a follow-up: `--gain 0.4 --per 600`). Fairness cross-check (`fairness.mjs --dice 1 --min 150 --seed 21`): d11~tuned chi2 28.8 < 29.8 (pass, near the limit), d19~tuned 21.8 < 42.4 (pass), no void rests. Labels stay experimental everywhere; geometry defaults untouched. Specs: the model-flatness tolerance in `oddball-tuned.spec` (5%) is relaxed to 20% for entries with calibration rounds (d11, d15 to d25 now trade model flatness, 5.8 to 15.9%, for engine fairness); `oddball-tuned`, `oddball-anyn`, `oddball-straddle`, `oddball-controls` pass. Shipped code changed (`src/oddball-tuned.js`), so `bundle-boot.mjs` was run (ok) and the dev artifact republished.
