@@ -1,7 +1,7 @@
 // Pre-publish check: build the single-file artifact, open dist/pretty-dice-artifact.html through file:// and fail on any page error / console error,
 // a missing More dice button, or a More dice panel that does not open. Usage: node tools/oddball/bundle-boot.mjs [--no-build]
 // It then boots the BUNDLE with d7 and d5 and asserts the edge-straddling plan is non-empty (a lost export, e.g. NUM_MARGIN, turns every value into a fallback with no error), and that the 6/9 underline
-// mark changes the ink of a d6 atlas (UL_THICK etc. survive). (a multi-declarator `export const A=.., B=..` line once broke the bundle: build-static.py exports only the first name, so the page died at boot).
+// mark changes the ink of a d20 atlas (UL_THICK etc. survive). (a multi-declarator `export const A=.., B=..` line once broke the bundle: build-static.py exports only the first name, so the page died at boot).
 import { createRequire } from 'module';
 import { execFileSync } from 'child_process';
 import path from 'path';
@@ -24,11 +24,11 @@ try {
     const st = await p.evaluate(() => { const d = window.__pd.dice[0]; return d && d.straddle ? { n: d.straddle.n, fb: d.straddle.fallback.length } : null; });
     if (!st || !(st.n > 0)) errs.push(`${id}: straddle plan empty in the bundle (${JSON.stringify(st)}): a lost export?`);
   }
-  await p.goto('file://' + root + '/dist/pretty-dice-artifact.html?lite&seed=3&shape=custom&notation=1d6');   // the underline mark in the bundle
-  await p.waitForFunction(() => window.__pd && window.__pd.dice && window.__pd.dice.length, null, { timeout: 90000 }).catch(e => errs.push('d6: no dice: ' + e.message));
-  const ink = await p.evaluate(async () => { const pd = window.__pd, out = {}; for (const mark of ['none', 'underline']) { pd.state.numMark = mark; pd.state.shape = 'd6'; pd.state.notation = 'd6'; await pd.buildDice();
+  await p.goto('file://' + root + '/dist/pretty-dice-artifact.html?lite&seed=3&shape=custom&notation=1d20');   // the underline mark in the bundle
+  await p.waitForFunction(() => window.__pd && window.__pd.dice && window.__pd.dice.length, null, { timeout: 90000 }).catch(e => errs.push('d20: no dice: ' + e.message));
+  const ink = await p.evaluate(async () => { const pd = window.__pd, out = {}; for (const mark of ['none', 'underline']) { pd.state.numMark = mark; pd.state.shape = 'd20'; pd.state.notation = 'd20'; await pd.buildDice();
       const c = pd.dice[0].atlas.mask.image, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 0; i < d.length; i += 4) k += d[i] + d[i + 1] + d[i + 2]; out[mark] = k; } return out; });
-  if (!(ink.underline !== ink.none)) errs.push('d6 underline mark leaves the atlas unchanged in the bundle: ' + JSON.stringify(ink));
+  if (!(ink.underline !== ink.none)) errs.push('d20 underline mark (6 and 9) leaves the atlas unchanged in the bundle: ' + JSON.stringify(ink));
 } finally { await b.close(); }
 if (errs.length) { console.error('BUNDLE BOOT FAILED:\n' + errs.slice(0, 8).join('\n')); process.exit(1); }
 console.log('bundle boot ok');
