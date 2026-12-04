@@ -45,7 +45,7 @@ async function inkCentres(app, { fonts, texts, layout, underline }) {
     for (const fk of a.fonts) { const F = A.FONTS[fk]; if (F.load) await document.fonts.load(F.load);
       for (const txt of a.texts) for (const rot of [0, 90, 180, 270]) {
         const edges = [[{ txt, ang: 90 - rot, x: 0.3, y: -0.2, size: 0.8 }]];
-        const at = a.layout === 'edges' ? A.makeAtlas(1, [1], fk, 0, false, { layout: 'edges', edges, underline: a.underline }) : A.makeAtlas(1, [Number(txt)], fk, 0, false, { underline: a.underline });
+        const at = a.layout === 'edges' ? A.makeAtlas(1, [1], fk, 0, false, { layout: 'edges', edges, mark: a.underline ? 'underline' : 'none' }) : A.makeAtlas(1, [Number(txt)], fk, 0, false, { mark: a.underline ? 'underline' : 'none' });
         const c = at.mask.image, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
         for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4] > 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
         const tx = at.cell / 2 + (a.layout === 'edges' ? at.unit * 0.3 : 0), ty = at.cell / 2 + (a.layout === 'edges' ? at.unit * 0.2 : 0);
