@@ -28,10 +28,10 @@
    "d6_style": "numbers",
    "depth": 1.3,
    "font": "inter",
+   "mark": "dot",
    "rotation_deg": 0,
    "size": 0.58,
-   "softness": 5.9,
-   "underline": true
+   "softness": 5.9
   },
   "paint": "#412875",
   "paint_mode": "auto",

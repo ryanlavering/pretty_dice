@@ -28,10 +28,10 @@
    "d6_style": "numbers",
    "depth": 3.3,
    "font": "uncial",
+   "mark": "dot",
    "rotation_deg": 0,
    "size": 0.77,
-   "softness": 1.6,
-   "underline": true
+   "softness": 1.6
   },
   "paint": "#443471",
   "paint_mode": "auto",
@@ -241,7 +241,7 @@
   "settled": true,
   "simT": 4.35
  },
- "frame1": "650x600:6719c9fa",
+ "frame1": "650x600:21f2f97d",
  "memory": {
   "geometries": 21,
   "textures": 19

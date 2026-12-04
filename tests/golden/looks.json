@@ -30,10 +30,10 @@
      "d6_style": "pips",
      "depth": 2.7,
      "font": "mono",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.67,
-     "softness": 4.6,
-     "underline": true
+     "softness": 4.6
     },
     "paint": "#1f6c83",
     "paint_mode": "auto",
@@ -98,10 +98,10 @@
      "d6_style": "numbers",
      "depth": 1.7,
      "font": "metamorphous",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.75,
-     "softness": 5.8,
-     "underline": true
+     "softness": 5.8
     },
     "paint": "#1f6c83",
     "paint_mode": "custom",
@@ -166,10 +166,10 @@
      "d6_style": "pips",
      "depth": 1.5,
      "font": "cinzel",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.52,
-     "softness": 2.8,
-     "underline": true
+     "softness": 2.8
     },
     "paint": "#1f6c83",
     "paint_mode": "custom",
@@ -236,10 +236,10 @@
      "d6_style": "numbers",
      "depth": 3.9,
      "font": "uncial",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.61,
-     "softness": 5.7,
-     "underline": true
+     "softness": 5.7
     },
     "paint": "#433a7b",
     "paint_mode": "auto",
@@ -304,10 +304,10 @@
      "d6_style": "pips",
      "depth": 2,
      "font": "uncial",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.59,
-     "softness": 3.9,
-     "underline": true
+     "softness": 3.9
     },
     "paint": "#433a7b",
     "paint_mode": "custom",
@@ -372,10 +372,10 @@
      "d6_style": "numbers",
      "depth": 2.9,
      "font": "georgia",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.64,
-     "softness": 3,
-     "underline": true
+     "softness": 3
     },
     "paint": "#433a7b",
     "paint_mode": "custom",
@@ -442,10 +442,10 @@
      "d6_style": "pips",
      "depth": 2.5,
      "font": "georgia",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.54,
-     "softness": 2.7,
-     "underline": true
+     "softness": 2.7
     },
     "paint": "#0b0b10",
     "paint_mode": "auto",
@@ -510,10 +510,10 @@
      "d6_style": "numbers",
      "depth": 1.3,
      "font": "metamorphous",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.54,
-     "softness": 2.4,
-     "underline": true
+     "softness": 2.4
     },
     "paint": "#0b0b10",
     "paint_mode": "custom",
@@ -578,10 +578,10 @@
      "d6_style": "pips",
      "depth": 2.8,
      "font": "mono",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.52,
-     "softness": 5.8,
-     "underline": true
+     "softness": 5.8
     },
     "paint": "#0b0b10",
     "paint_mode": "custom",
@@ -648,10 +648,10 @@
      "d6_style": "numbers",
      "depth": 2.4,
      "font": "uncial",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.63,
-     "softness": 3.2,
-     "underline": true
+     "softness": 3.2
     },
     "paint": "#822245",
     "paint_mode": "auto",
@@ -716,10 +716,10 @@
      "d6_style": "numbers",
      "depth": 3.9,
      "font": "metamorphous",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.7,
-     "softness": 4.8,
-     "underline": true
+     "softness": 4.8
     },
     "paint": "#822245",
     "paint_mode": "custom",
@@ -784,10 +784,10 @@
      "d6_style": "numbers",
      "depth": 4,
      "font": "metamorphous",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.77,
-     "softness": 4,
-     "underline": true
+     "softness": 4
     },
     "paint": "#822245",
     "paint_mode": "custom",
@@ -854,10 +854,10 @@
      "d6_style": "numbers",
      "depth": 2.1,
      "font": "cinzel",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.59,
-     "softness": 2.1,
-     "underline": true
+     "softness": 2.1
     },
     "paint": "#2a1a12",
     "paint_mode": "auto",
@@ -922,10 +922,10 @@
      "d6_style": "numbers",
      "depth": 3.8,
      "font": "cinzel",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.8,
-     "softness": 5.6,
-     "underline": true
+     "softness": 5.6
     },
     "paint": "#2a1a12",
     "paint_mode": "custom",
@@ -990,10 +990,10 @@
      "d6_style": "pips",
      "depth": 2.9,
      "font": "uncial",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.74,
-     "softness": 5,
-     "underline": true
+     "softness": 5
     },
     "paint": "#2a1a12",
     "paint_mode": "custom",
@@ -1060,10 +1060,10 @@
      "d6_style": "numbers",
      "depth": 1.3,
      "font": "cinzel",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.73,
-     "softness": 4.6,
-     "underline": true
+     "softness": 4.6
     },
     "paint": "#6b7721",
     "paint_mode": "auto",
@@ -1128,10 +1128,10 @@
      "d6_style": "pips",
      "depth": 1.6,
      "font": "georgia",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.62,
-     "softness": 3.2,
-     "underline": true
+     "softness": 3.2
     },
     "paint": "#6b7721",
     "paint_mode": "custom",
@@ -1196,10 +1196,10 @@
      "d6_style": "numbers",
      "depth": 3,
      "font": "mono",
+     "mark": "dot",
      "rotation_deg": 0,
      "size": 0.65,
-     "softness": 3.4,
-     "underline": true
+     "softness": 3.4
     },
     "paint": "#6b7721",
     "paint_mode": "custom",
