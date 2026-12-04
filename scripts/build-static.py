@@ -27,6 +27,47 @@ def retired_cards(tasks=None):   # PD-163: card ids whose board card is Review C
             if m and st and st.group(1).strip('\'"') in ('Review Complete', 'Done'): ids.append(m.group(1).upper())
     except Exception as e: print('retired_cards: skipped (' + str(e) + ')')
     return sorted(ids)
+def multi_decl_exports(src):
+    """Line numbers of top-level `export const/let/var A=.., B=..` statements. The bundlers export only the first name of such a line (the rest would be undefined
+    at run time, with no error until a number turns NaN), so the build refuses them (PD-222): write one `export const` per name."""
+    bad = []
+    for m in re.finditer(r"^export (?:const|let|var) [\w$]+\s*=", src, re.M):
+        i, depth, n = m.end(), 0, len(src)
+        while i < n:
+            c = src[i]
+            if c in '\'"`':
+                q = c; i += 1
+                while i < n and src[i] != q:
+                    if src[i] == '\\': i += 1
+                    if q == '`' and src[i:i+2] == '${':   # template expression: skip to its closing brace
+                        d = 0
+                        while i < n:
+                            if src[i] == '{': d += 1
+                            elif src[i] == '}':
+                                d -= 1
+                                if d == 0: break
+                            i += 1
+                    i += 1
+            elif src.startswith('//', i): i = src.find('\n', i); i = n if i < 0 else i
+            elif src.startswith('/*', i): i = src.find('*/', i); i = n if i < 0 else i + 1
+            elif c in '([{': depth += 1
+            elif c in ')]}': depth -= 1
+            elif depth == 0 and c == ';': break
+            elif depth == 0 and c == ',' and re.match(r",\s*[\w$]+\s*=(?![=>])", src[i:i+80]):
+                bad.append(src.count('\n', 0, m.start()) + 1); break
+            i += 1
+    return bad
+def check_single_decl_exports(path, src):
+    bad = multi_decl_exports(src)
+    assert not bad, f"{path}:{bad[0]}: a multi-declarator export (export const A=.., B=..) exports only its first name in the bundle; write one `export const` per name (PD-222)"
+def check_exports_cli():   # python3 scripts/build-static.py --check-exports: the multi-declarator guard alone (tests/build-guard.spec.mjs)
+    bad = []
+    for d in ('src', 'games'):
+        for f in sorted((root / d).glob('*.js')):
+            for ln in multi_decl_exports(f.read_text()): bad.append(f'{d}/{f.name}:{ln}')
+    if bad: print('multi-declarator exports (one `export const` per name): ' + ', '.join(bad)); sys.exit(1)
+    print('no multi-declarator exports'); sys.exit(0)
+if '--check-exports' in sys.argv: check_exports_cli()
 def games_imports():   # games/*.js as data: URLs: index.js is 'pd-games', the rest 'pd-games/<file>'; relative imports become those bare names (offline build only: data: scripts are blocked by the artifact CSP)
     out = {}
     for f in sorted((root / 'games').glob('*.js')):
@@ -50,6 +91,7 @@ def games_bundle():   # the engine as plain inline JS: `const GAMES = (() => { .
     for name in order:
         src = mods[name]
         assert '</script' not in src and '<!--' not in src, f'games/{name}.js cannot be inlined in a script tag'
+        check_single_decl_exports(f'games/{name}.js', src)
         assert not re.search(r"^export (default|\*)", src, re.M), f'games/{name}.js: unsupported export form'
         exports = []
         src = imp_star.sub(lambda m: f"const {m.group(1)} = __pdm['{m.group(2)}'];", src)
@@ -81,6 +123,7 @@ def src_bundle(main):   # inline the ./src/*.js modules the main module imports,
         state[name] = 'visiting'
         src = (root / 'src' / f'{name}.js').read_text()
         assert '</script' not in src and '<!--' not in src, f'src/{name}.js cannot be inlined in a script tag'
+        check_single_decl_exports(f'src/{name}.js', src)
         assert not re.search(r"^export (default|\*|let|var|\{)", src, re.M), f'src/{name}.js: unsupported export form\n{SRC_RULES}'
         assert not re.search(r"^await |^const \w+\s*=\s*await ", src, re.M), f'src/{name}.js: top-level await\n{SRC_RULES}'
         for m in imp_rel.finditer(src): visit(m.group(2), path + [name])

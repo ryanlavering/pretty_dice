@@ -1,7 +1,8 @@
 // Per-face ink: the one path that draws every numeral (and its underline) into a face's atlas cell, centred on the glyph INK (not the font box), and reports the tight keep-out boxes the filigree must avoid.
 // Pure canvas code (no three), so the solid export (docs/design/stl-3mf-export-design.md, E2) can call the same functions into a mask channel.
 
-export const UL_GAP=.09, UL_THICK=.075;      // underline: gap below the numeral ink and bar thickness, in ink heights (cap height)
+export const UL_GAP=.09;
+export const UL_THICK=.075;      // underline: gap below the numeral ink and bar thickness, in ink heights (cap height)
 export const KEEP_PAD=.12;                    // filigree keep-out: pad around the numeral ink (and underline), in ink heights
 export const UL_HALF_H=.5+UL_GAP+UL_THICK;    // distance from the ink centre to the underline's lower edge, in cap heights (oddball.js numBox adds the stroke)
 const ROT180=new Set('01689');

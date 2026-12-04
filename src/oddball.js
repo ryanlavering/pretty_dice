@@ -100,12 +100,20 @@ export function antipode(faces,i){
   return {q:dir.multiplyScalar(t),hits};
 }
 /** 3D position of a numeral item {x,y} (inradius units) or an old-style edge item {ang,r?} on a face. */
-export const ITEM_AT=.38, ITEM_STAGGER=.4, ITEM_CAP=.52;   // mirror EDGE_AT / EDGE_STAGGER in atlas.js
+export const ITEM_AT=.38;
+export const ITEM_STAGGER=.4;
+export const ITEM_CAP=.52;   // mirror EDGE_AT / EDGE_STAGGER in atlas.js
 export function itemXY(o){ if(o.x!==undefined) return [o.x,o.y]; const th=o.ang*Math.PI/180, c=o.r===0; return [c?0:ITEM_AT*Math.cos(th), c?0:ITEM_AT*Math.sin(th)+ITEM_STAGGER*(Math.cos(th)>0?1:-1)]; }
 export function itemPoint(f,o){ const fr=faceFrame(f), [x,y]=itemXY(o); return fr.C.clone().addScaledVector(fr.right,x*fr.r).addScaledVector(fr.up,y*fr.r); }
 /* Clip-safe numerals. A numeral is modelled as an oriented box in face-inradius units: cap height `size`, width GLYPH_W per digit, height GLYPH_H caps (digits with a descender), plus the glyph stroke. All constants are measured in Cinzel/Inter/Georgia heavy digits
  *  (atlas.js shrinks the real text if a font is wider than the box), so the box covers the drawn glyph. */
-export const GLYPH_W=.9, GLYPH_H=1.1, GLYPH_STROKE=.05, NUM_CAP=1.1, NUM_MIN=.12, NUM_MARGIN=.1, NUM_GAP=.05;
+export const GLYPH_W=.9;
+export const GLYPH_H=1.1;
+export const GLYPH_STROKE=.05;
+export const NUM_CAP=1.1;
+export const NUM_MIN=.12;
+export const NUM_MARGIN=.1;
+export const NUM_GAP=.05;
 export const CELL_HALF=1.55;
 /* An ambiguous number (6, 9, 68 ...; faceink.js isAmbiguous) carries an underline below the ink, so its box reserves the room (symmetric about the ink centre, whether or not the underline setting is on, so a placement never depends on the setting). */
 export const numBox=(txt,size)=>({hw:(String(txt).length*GLYPH_W/2+GLYPH_STROKE)*size, hh:(Math.max(GLYPH_H/2,isAmbiguous(txt)?UL_HALF_H:0)+GLYPH_STROKE)*size});
@@ -407,7 +415,8 @@ export const tunedSides=()=>Object.keys(TUNED).map(Number);
 /* ---------- grammar helpers (docs/design/oddball-dice-design.md, "Controls and grammar refinement") ---------- */
 /** Pass 3 item 1: every `~name` is the true polyhedron name (or the die's own kind: long, longface, prism, tuned, mapped, a carrier dM, square). No legacy aliases: the only old id kept is `rd12` (SHAPE_ALIASES in polyhedra.js, saved settings). `~sphere` is the real name of the default of the odd N 3..25 (a sphere die), so it resolves to that default and to nothing else. */
 export const VARIANT_ALIASES={};
-export const N_MIN=2, N_MAX=120;
+export const N_MIN=2;
+export const N_MAX=120;
 const ROUND_LIST=()=>Object.keys(ROUND_MIN).join(', ');
 /** The variants a die of N sides has: [{variant, id, mapped, label}] (default first, as variant ''). shapes = the SHAPES registry. */
 export function variantList(shapes,N){
