@@ -213,3 +213,9 @@ test('@quick roundness: shapes register on demand, keep N faces, are listed nowh
     return { has: !!S[id], n: S[id].verts().length, sides: S[id].sides, list: pd.variantList(S, 48).map(v => v.id), canon: pd.canonShape('d60~pent=95'), reg: !!S['d60~pent=95'], bad: pd.canonShape('d60~pent=50') && !!S['d60~pent=50'], err: p.error || null }; });
   expect(r.err).toBeNull(); expect(r.has).toBe(true); expect(r.sides).toBe(48); expect(r.list).toEqual(['d48']); expect(r.reg).toBe(true); expect(r.bad).toBe(false);
 });
+
+test('@quick More dice variant rows: every name starts at the same x (no centred, randomly indented rows)', async ({ shared: app }) => {
+  await app.reset(1);
+  const xs = await app.run(() => { window.__moreDice.setOpen(true, false); const s = new Set(); for (const n of [9, 11, 12, 14, 24, 30]) { document.querySelector(`#mdnlist [data-n="${n}"]`).click(); for (const b of document.querySelectorAll('#mdvlist .mdent')) s.add(Math.round(b.querySelector('.mdn').getBoundingClientRect().left - b.getBoundingClientRect().left)); } return [...s]; });
+  expect(xs.length, `name offsets ${xs}`).toBe(1);
+});
