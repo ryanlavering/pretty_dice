@@ -1,4 +1,4 @@
-// Numerals that straddle an edge (docs/design/oddball-dice-design.md, "Straddling numerals"): on barrel and tuned dice the numeral for a result sits ON the edge (or vertex) where faces meet, so part of the glyph lies on each adjoining face and it reads as one numeral across the bend.
+// Numerals that straddle an edge (docs/design/oddball-dice-design.md, "Straddling numerals"): on barrel, gem and gum dice the numeral for a result sits ON the edge (or vertex) where faces meet, so part of the glyph lies on each adjoining face and it reads as one numeral across the bend.
 // A numeral is a flat DECAL: a glyph on a plane through its anchor with normal n; every face the glyph overlaps shows the orthographic projection of the decal onto that face (one affine map per face, see decalPieces), so the pieces line up by construction for any number of faces.
 import * as THREE from 'three';
 import { antipode, faceFrame, numBox, NUM_CAP, NUM_MARGIN, NUM_GAP } from './oddball.js';

@@ -9,7 +9,7 @@ import { PHI, mulberry32, pick, range } from './util.js';
 import { SymGSSolver, permuteCollider, rollOrderRng } from './contact-order.js';
 import { ENGINE_VERSION, WALLS_DEFAULT, APRON_DEFAULT, WALLH_DEFAULT } from './engine-version.js';
 import { SHAPES, assignLabels, hull, canonShape, registerRound } from './polyhedra.js';
-import { resolveVariant, variantList, supportedSides, describeShape, faceHint, mappedTag, parseRoundId, roundId, hasRound, ROUND_MIN } from './oddball.js';
+import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, supportedSides, describeShape, faceHint, mappedTag, parseRoundId, roundId, hasRound, ROUND_MIN } from './oddball.js';
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
 import { buildGeometry, edgesFrames } from './geometry.js';
 import { straddlePlan, decalPieces, STRADDLE_FAMILIES } from './straddle.js';
@@ -67,7 +67,7 @@ const GRAV_LO=1/64, GRAV_HI=2;   // today's feel (.0436x, about 1/23) lies below
 /* PD-169 rework, measured: a die dropped 10 u in the live sim takes 0.7666 s at -34 u/s2 vs sqrt(2h/g)=0.7670 s (world.step(1/60,dt,4): no time scale, no speed multiplier; damping .04/s is negligible), so the 0.0436x factor is exact: at true 1x a 20 mm d20 falls 16 u (0.2 m) in 0.2 s and today's table is about 4.8x slower than real life in time (1/23 the gravity). A throw is scaled by throwK() so it covers the same path at any gravity. */
 const gravFromPos=p=>GRAV_LO*Math.pow(GRAV_HI/GRAV_LO,Math.max(0,Math.min(1,p))), gravToPos=x=>Math.log(Math.max(GRAV_LO,Math.min(GRAV_HI,x))/GRAV_LO)/Math.log(GRAV_HI/GRAV_LO);
 const DEFAULTS={gravity:GRAV_DEF, shape:'d20', oddPick:'', substrate:'swirl', palettes:{}, paint:'#ffffff', paintMode:'auto', scale:1.6, radius:.04, font:'cinzel',
-  shake:false, numSize:.65, numRot:0, d4Style:'tips', d6Style:'numbers', panel:0, panelDepth:.5, numRaised:false, numPaint:true, numMark:'dot', numStraddle:true, patina:0, filigree:'none', filiFill:true, enamelSame:true, enamel:'#c9a24a', numDepth:2.2, numSoft:3, spin:.3, bounce:.4, fricDice:.15, fricMat:.2, zoom:1, rollZoom:1, glitter:.5, bubbles:.3, clarity:.6, randshape:false, sound:false, soundBk:'mix', soundMix:.9, soundMixMode:'layer', surfaceMat:'leather', ringLevel:.5, spatialWidth:.5, rumble:false, autoReroll:false, volume:.6, inclusion:'none', inclSize:.7, inclTurn:35, inclY:0, polish:.5, stone:'marble', stoneAccent:.5, notation:'2d6+d20+3', off:[11,23,37], seed:1, randsub:true, expsize:'2048'};
+  shake:false, numSize:.65, numRot:0, d4Style:'tips', d6Style:'numbers', panel:0, panelDepth:.5, numRaised:false, numPaint:true, numMark:'dot', numStraddle:true, fairMin:98, patina:0, filigree:'none', filiFill:true, enamelSame:true, enamel:'#c9a24a', numDepth:2.2, numSoft:3, spin:.3, bounce:.4, fricDice:.15, fricMat:.2, zoom:1, rollZoom:1, glitter:.5, bubbles:.3, clarity:.6, randshape:false, sound:false, soundBk:'mix', soundMix:.9, soundMixMode:'layer', surfaceMat:'leather', ringLevel:.5, spatialWidth:.5, rumble:false, autoReroll:false, volume:.6, inclusion:'none', inclSize:.7, inclTurn:35, inclY:0, polish:.5, stone:'marble', stoneAccent:.5, notation:'2d6+d20+3', off:[11,23,37], seed:1, randsub:true, expsize:'2048'};
 const state=structuredClone(DEFAULTS); bindState(state);
 const STORE='prettydice.v1', BAG_STORE='prettydice.bag.v1';
 let bag=null;   // the dice bag (see docs/design/dice-bag-design.md); null until boot builds or restores it
@@ -79,6 +79,7 @@ function history_replace_clean(){ try{ window.history.replaceState(null,'',locat
 try{ const saved=JSON.parse(localStorage.getItem(STORE)||'{}');
   for(const k of Object.keys(DEFAULTS)) if(k in saved && typeof saved[k]===typeof DEFAULTS[k] && saved[k]!==null) state[k]=saved[k];   // ignore wrongly-typed or corrupt values
   if(!Array.isArray(state.off)||state.off.length!==3) state.off=[...DEFAULTS.off];
+  { const fq=new URLSearchParams(location.search).get('fair'); setFairMin(fq!==null&&fq!==''&&!isNaN(+fq)?+fq:state.fairMin); }   // ?fair=0 shows every approximate die (measurement tools), not saved; Pass 5b: the approximate-dice fairness threshold is a setting of the app, not of a die design
   if(Array.isArray(state.palettes)) state.palettes={};
 }catch{}
 function save(){ try{ const {colors,...rest}=state; if(bag&&bag.hold&&bag.hold.mine){ rest.shape=bag.hold.mine.shape; rest.notation=bag.hold.mine.notation; }   /* PD-206 I4: while a game's dice are on the mat the settings store keeps the player's own */ localStorage.setItem(STORE,JSON.stringify(rest)); }catch{} saveBag(); scheduleBagUI(); }
@@ -114,7 +115,7 @@ const designRef=id=>id.replace(/-/g,'_');
 const designByRef=r=>bag&&bag.designs.find(d=>designRef(d.id)===r);
 /* "4d6 + 6d10@bone + 3" -> {terms:[{count,sides,design?}], mod}. strict: an @design that is not in the bag is an error (typed text); stored text just drops it. */
 function parseNotation(str,strict=false){
-  const terms=[]; let mod=0, n=0, group=1;
+  const terms=[]; let mod=0, n=0, group=1, note=null;
   { const gm=String(str).toLowerCase().match(/^\s*(\d+)\s*[x×]\s*(.*)$/); if(gm){ group=+gm[1]; str=gm[2]; if(group<2) return {error:'A group needs 2 or more rolls, e.g. 4x d20+2'}; } }   /* PD-142.14.1.2: "4x d20+2" = four separate rolls of d20+2 */
   { const am=String(str).toLowerCase().match(/^(.*[+-]\s*\d+)\s*(adv|dis)\s*$/); if(am&&/(^|[^\d])d20(?!\d)/.test(am[1])) str=am[1].replace(/(^|[^\d])d20(?!\d)/,'$1d20'+am[2]); }   /* PD-142.14.2.1.1: "d20+5 adv" = "d20adv+5" */
   const toks=String(str).toLowerCase().replace(/\s+/g,'').replace(/-/g,'+-').split('+').filter(Boolean);
@@ -135,7 +136,7 @@ function parseNotation(str,strict=false){
       if(m[6]!==undefined){ if(sides===100) return {error:"Custom faces don't work on d% (two dice); use d10"}; if(!FACE_SIDES.includes(sides)) return {error:`Custom faces are not supported on d${sides} yet (use d6, d8, d12 or d20)`};
         const fb=parseFaceBlock(m[6]); if(fb.error) return fb; faces=fb.faces; }
       if(!(sides in SIDES)&&sides!==100) return {error:sides===1?'d1 is parked (a one-sided die is not available yet); use d2 to d120':sides<1||sides>120?`d${m[2]} is out of range: any N from 2 to 120 works`:`d${m[2]} not supported${nearSides(sides)?' (nearest: '+nearSides(sides)+')':''} (use ${SIDE_LIST()})`};
-      let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant; if(rv.round) registerRound('d'+sides+'~'+variant); }   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
+      let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant; if(rv.note) note=rv.note; if(rv.round) registerRound('d'+sides+'~'+variant); } else if(sides!==100) variant=defaultVariant(SHAPES,sides);   /* plain dN = the gem die only where no natural die exists and its record passes the fairness setting */   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
       if(variant&&faces) return {error:`Custom faces don't work on d${sides}~${variant} (oddball dice carry numbers only)`};
       if(reroll){ if(sides===100) return {error:"Reroll (r) doesn't work on d% (two dice); use d10"}; if(faces) return {error:"Reroll (r) doesn't work with custom faces"};
         const hit=range(1,sides).filter(v=>rerollHit(reroll,v)).length, txt=rerollTxt({reroll}); if(hit===sides) return {error:`${txt} would reroll every face of a d${sides}`}; if(!hit) return {error:`${txt} never matches a face of a d${sides}`}; }
@@ -146,7 +147,7 @@ function parseNotation(str,strict=false){
   if(!terms.length) return {error:'Add at least one die'};
   if(n*group>MAXDICE) return {error:`Too many dice (${n*group}); max ${MAXDICE}`};
   { const de=dealError(terms); if(de) return {error:de}; }
-  return group>1?{terms,mod,group}:{terms,mod};
+  return {terms,mod,...(group>1?{group}:{}),...(note?{note}:{})};
 }
 const keepTxt=t=>t.keep?`k${t.keep.mode}${t.keep.n}`:'';
 const rerollTxt=t=>t.reroll?`r${t.reroll.op==='='?'':t.reroll.op}${t.reroll.v}`:'';   // normal form puts r before any keep: 2d20r1kh1
@@ -503,7 +504,7 @@ const dieChoiceBtn=(id,s)=>{ const b=document.createElement('button'); b.type='b
 for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=dieChoiceBtn(id,s); if(id==='set7') b.style.gridColumn='span 2'; if(DIE_CHIP[id]||id==='d100') b.append(chipEl(id,liveChipJ(),{flat:true})); b.append(s.label); $('shapes').append(b); }
 { /* the one extra control: a disclosure button and an inline panel (no popover, so it works at 390 px) */
   const wrap=document.createElement('div'); wrap.id='moredice'; wrap.style.gridColumn='1 / -1';
-  const btn=document.createElement('button'); btn.type='button'; btn.id='mdbtn'; btn.setAttribute('aria-expanded','false'); btn.setAttribute('aria-controls','mdpanel'); btn.title='Oddball dice: coin, d3, d5, d7, long dice, tuned and mapped dice, isohedra, Catalan solids and any N from 2 to 120';
+  const btn=document.createElement('button'); btn.type='button'; btn.id='mdbtn'; btn.setAttribute('aria-expanded','false'); btn.setAttribute('aria-controls','mdpanel'); btn.title='Oddball dice: coin, d3, d5, d7, long, gum, gem and mapped dice, isohedra, Catalan solids and any N from 2 to 120';
   const panel=document.createElement('div'); panel.id='mdpanel'; panel.hidden=true; panel.setAttribute('role','group'); panel.setAttribute('aria-label','More dice');
   const desc=document.createElement('div'); desc.id='mddesc'; desc.setAttribute('aria-live','polite');
   const nrow=document.createElement('div'); nrow.className='mdnrow';
@@ -533,7 +534,15 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
     rrow.hidden=false; rin.min=ROUND_MIN[base]; rin.max=100; if(document.activeElement!==rin){ rin.value=r?r.pct:100; } rval.textContent=rin.value; rin.dataset.base=base; rin.setAttribute('aria-valuetext',`${rin.value} of 100, lowest ${ROUND_MIN[base]}`); };
   rin.addEventListener('input',()=>{ rval.textContent=rin.value; });
   rin.addEventListener('change',()=>{ const base=rin.dataset.base, pct=+rin.value, id=roundId(base,pct); if(pct<100&&!registerRound(id)) return; chooseMoreDie(id,false); syncRound(); });
-  panel.append(nrow,msg,cols,rrow,desc);
+  /* Fairness threshold (Pass 5b): hides the approximated oddball dice (gum, gem, prism) whose stored fairness is below it; exact dice are never filtered. A Play setting (state.fairMin), 0 = show everything. */
+  const frow=document.createElement('div'); frow.id='mdfair'; frow.className='mdround';
+  const flab=document.createElement('label'); flab.htmlFor='mdfairr'; flab.textContent='Approx. dice \u2265 X% fair'; const fin=document.createElement('input'); fin.type='range'; fin.id='mdfairr'; fin.min=0; fin.max=100; fin.step=1; fin.value=state.fairMin; fin.setAttribute('aria-describedby','mdfairv mdfairn');
+  const fval=document.createElement('span'); fval.id='mdfairv'; fval.className='mdroundv'; const fnote=document.createElement('small'); fnote.id='mdfairn'; fnote.className='mdroundends'; fnote.textContent='Only approximate oddball dN dice (gum, gem, prism). Exact dice always show.';
+  const fairLab=()=>{ fval.textContent=+fin.value>0?fin.value+'%':'off'; fin.setAttribute('aria-valuetext',+fin.value>0?`${fin.value} percent`:'off, show all approximate dice'); };
+  fairLab(); frow.append(flab,fin,fval,fnote);
+  fin.addEventListener('input',fairLab);
+  fin.addEventListener('change',()=>{ state.fairMin=+fin.value; setFairMin(state.fairMin); save(); fairLab(); if(shownN) showN(shownN,false); desc.textContent=curDesc(); });
+  panel.append(nrow,msg,cols,rrow,frow,desc);
   let entries=[], shownN=0;
   const curId=()=>selShape(), curBase=()=>{ const c=curId(), r=c&&parseRoundId(c); return r?r.base:c; };   // a rounded die (d48~round=40) highlights its base entry
   const curDesc=()=>{ const c=curId(); return c&&isOddId(c)&&SHAPES[c]?descOf(c):DEFAULT_DESC; };
@@ -542,7 +551,7 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
   /* the right column: the variants of N (default first, marked) */
   const showN=(n,scroll)=>{ shownN=n; nopts.forEach(b=>{ const on=+b.dataset.n===n; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); b.tabIndex=on?0:-1; if(on&&scroll) b.scrollIntoView({block:'nearest'}); });
     const vs=n===100?[]:variantList(SHAPES,n); rcol.replaceChildren(); entries=[]; rcol.setAttribute('aria-label',`Variants of d${n}`);
-    for(const v of vs){ const id=v.id, s=SHAPES[id], b=dieChoiceBtn(id,s), mp=mappedTag(SHAPES,id), ex=v.tuned?' (experimental)':'', hn=hint(id);
+    for(const v of vs){ const id=v.id, s=SHAPES[id], b=dieChoiceBtn(id,s), mp=mappedTag(SHAPES,id), ex=v.approx?' (approx.)':'', hn=hint(id);
       b.className='mdent'; b.tabIndex=-1; b.setAttribute('role','option'); b.title=descOf(id); b.setAttribute('aria-label',`${id}${mp}${ex}${v.variant?'':', default'}, ${facesWord(hn)}. ${descOf(id)}`);
       const chipN=(DIE_CHIP[id]||DIE_CHIP[id==='d12~rhombic'?'rd12':id])?chipEl(id==='d12~rhombic'?'rd12':id,liveChipJ(),{flat:true}):hexChip(liveChipJ(),s.sides||dieOfId(id).sides); chipN.classList.add('mdchip');
       const nm=document.createElement('span'); nm.className='mdn'; nm.textContent=id; const tag=(v.variant?'':' default')+mp+ex; if(tag){ const t=document.createElement('em'); t.textContent=tag; nm.append(t); }
@@ -606,7 +615,7 @@ STEP_TYPES.forEach(t=>{ const d=document.createElement('div'); d.className='step
 $('stepdesign').onchange=e=>{ stepDesign=e.target.value||null; syncUI(); };
 $('modm').onclick=()=>{ const {c,mod}=counts(); setCounts(c,mod-1); }; $('modp').onclick=()=>{ const {c,mod}=counts(); setCounts(c,mod+1); };
 const applyNotation=()=>{ const play=playRoom(); if(!play) checkpoint(); const p=parseNotation($('notation').value,true); if(p.error){ $('noterr').textContent=p.error; return; }
-  if(play){ $('rollbox').value=fmtNotation(p.terms,p.mod,p.group); $('rollbox').classList.remove('bad'); $('noterr').textContent=''; formulaSync(); return; }
+  if(play){ $('rollbox').value=fmtNotation(p.terms,p.mod,p.group); $('rollbox').classList.remove('bad'); $('noterr').textContent=p.note||''; formulaSync(); return; }
   state.notation=fmtNotation(p.terms,p.mod,p.group); state.shape='custom'; rebuildKeepMode(); };
 const advDis=(mode,add)=>{ const one={count:2,sides:20,keep:{mode,n:1}};   /* PD-142.38.32: like the die chips: a click REPLACES the formula with d20adv / d20dis (2d20 keep highest / lowest); double-click or long press ADDS that term to the formula */
   let terms=[one], mod=0, group=1;
@@ -689,7 +698,7 @@ const panelRelief=()=>setTimeout(()=>{ if(state.panel<=0&&state.numRaised){ chec
 $('panel').addEventListener('input',panelRelief); $('panel').addEventListener('change',panelRelief);
 $('numstyle').onchange=e=>{ checkpoint(); state.numRaised=e.target.value==='raised'; applyLook(); };
 $('numpaint').onchange=e=>{ checkpoint(); state.numPaint=e.target.checked; applyLook(); };
-$('numstraddle').onchange=e=>{ checkpoint(); state.numStraddle=e.target.checked; scheduleRebuild(); applyLook(); };   // numbers centred on the edges (barrel and tuned dice only)
+$('numstraddle').onchange=e=>{ checkpoint(); state.numStraddle=e.target.checked; scheduleRebuild(); applyLook(); };   // numbers centred on the edges (barrel, gem and gum dice only)
 $('nummark').onchange=e=>{ checkpoint(); state.numMark=e.target.value; scheduleRebuild(); applyLook(); };   // mark on 6, 9 and other numbers that read as another number upside down: it is drawn into the atlas, so the dice are rebuilt
 $('filigree').onchange=e=>{ checkpoint(); state.filigree=e.target.value; scheduleRebuild(); applyLook(); };
 $('filifill').onchange=e=>{ checkpoint(); state.filiFill=e.target.checked; applyLook(); };

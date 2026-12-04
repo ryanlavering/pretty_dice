@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { V, range, signs, PHI as PHI_ } from './util.js';
 import { TUNED, TUNED_META, TUNED_Q } from './oddball-tuned.js';
+import { GUM_FLATS } from './oddball-gum.js';
+import { FAIR_DEFAULT, fairPct, fairKind, fairText, passesFair } from './oddball-fairness.js';
 import { isAmbiguous, UL_HALF_H } from './faceink.js';
 
 /* ---------- point groups as closed sets of 3x3 matrices (row-major arrays of 9) ---------- */
@@ -153,7 +155,12 @@ function fitFace(edges,items,size){
 export function antipodeItems(faces,labs){
   const out=faces.map(()=>[]), fr=faces.map(faceFrame);
   faces.forEach((f,i)=>{ if(labs[i]==null) return;
-    const {q,hits}=antipode(faces,i), score=h=>[out[h].length,-fr[h].r,-(q.x*fr[h].C.y-q.y*fr[h].C.x)];
+    let {q,hits}=antipode(faces,i);
+    if(!hits.some(h=>labs[h]!=null)){   // the antipode lies on a void face (the sphere gap of a ~gum die): the numeral goes on the numbered flat nearest that direction, at the point where the ray meets its plane (fitFace pulls it inside)
+      const dir=faces[i].n.clone().negate(); let bj=-1, bd=-2; faces.forEach((g,k)=>{ if(labs[k]==null||k===i) return; const c=dir.dot(g.n); if(c>bd){ bd=c; bj=k; } });
+      if(bj>=0){ hits=[bj]; q=dir.clone().multiplyScalar(faces[bj].d/Math.max(.05,bd)); } }
+    else hits=hits.filter(h=>labs[h]!=null);
+    const score=h=>[out[h].length,-fr[h].r,-(q.x*fr[h].C.y-q.y*fr[h].C.x)];
     const j=hits.reduce((a,b)=>{ const sa=score(a), sb=score(b); for(let k=0;k<3;k++){ if(Math.abs(sa[k]-sb[k])>1e-6) return sb[k]<sa[k]?b:a; } return a; });
     const F=fr[j], d=q.clone().sub(F.C), nj=faces[j].n, u=faces[i].n.clone().negate(); u.addScaledVector(nj,-u.dot(nj));
     const ang=u.length()<.25?90:Math.atan2(u.dot(F.up),u.dot(F.right))*180/Math.PI;
@@ -325,22 +332,20 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
       get layout(){ return this.sides>4&&this.read==='down'&&!ANTI_KEEP.has(id)?'edges':undefined; }, edgeNumbers:antipodeItems,
       get read(){ if(!rd){ const orb=orbit(group(G),seed); rd=orb.every(a=>orb.some(b=>a.dot(b)<-.999999))?'up':'down'; } return rd; }};
     return id.includes('~')?variant(id,o):Object.defineProperties({id},Object.getOwnPropertyDescriptors(o)); };
-  // long dice: a prism with pointed (void) ends, numbers near the long edges
-  const long=n=>variant('d'+n+'~long',{label:'d'+n+' long (elongated '+n+'-gonal bipyramid)',family:'long',read:'down',layout:'edges',nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:f=>longEdges(f)});
-  // long die, face numbering: the same body, each value printed once on a side face at the antipode of the face that gives it (clip-safe, see antipodeItems); the staggered-edge layout stays the default of ~long
-  const longface=n=>variant('d'+n+'~longface',{label:'d'+n+' long, face numbers (elongated '+n+'-gonal bipyramid)',family:'long',read:'down',layout:'edges',faceNumbers:true,nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:antipodeItems});
+  // long dice: a prism with pointed (void) ends; each value is printed once on a side face at the antipode of the face that gives it (clip-safe, see antipodeItems). Owner pass 5b: this face numbering is the only one (the old staggered-edge numbering is retired)
+  const long=n=>variant('d'+n+'~long',{label:'d'+n+' long (elongated '+n+'-gonal bipyramid)',family:'long',read:'down',layout:'edges',faceNumbers:true,nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:antipodeItems});
   // default odd N: a sphere cut by the planes of an N-gonal prism; numbers on the N side planes, caps and the sphere between are void
-  const sphere=n=>{ const ds=(c=>sphereDiePlanes(n,c.e,c.dc,c.fan).ds/(1+(c.spike||0)))(sphereCfg(n)), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
-    return {id:'d'+n,sides:n,label:'d'+n+' sphere',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,nfaces:n,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:f=>longEdges(f,pred)}; };
+  const barrel=n=>{ const ds=(c=>sphereDiePlanes(n,c.e,c.dc,c.fan).ds/(1+(c.spike||0)))(sphereCfg(n)), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
+    return {id:'d'+n,sides:n,label:'d'+n+' barrel (truncated sphere)',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,nfaces:n,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:f=>longEdges(f,pred)}; };
   const mapped=(id,verts,labels,mult)=>variant(id,{label:id.split('~')[0]+' on '+id.split('~')[1]+' (mapped)',family:'mapped',read:'up',verts:keep(verts),labels,mult});
-  const prism=variant('d7~prism',{label:'d7 pentagonal prism',family:'odd',read:'down',layout:'edges',unequal:true,nfaces:7,verts:keep(()=>prismVerts(5,PRISM_HH)),labels:range(1,7),labelFaces:prismLabels,edgeNumbers:prismEdges});
+  const prism=variant('d7~prism',{label:'d7 pentagonal prism',family:'odd',prismKind:true,read:'down',layout:'edges',unequal:true,nfaces:7,verts:keep(()=>prismVerts(5,PRISM_HH)),labels:range(1,7),labelFaces:prismLabels,edgeNumbers:prismEdges});
   const list=[
     {id:'d2',sides:2,label:'d2 coin',family:'odd',read:'up',verts:keep(()=>coin()),labels:range(1,50),labelFaces:coinLabels},
     {id:'d2~square',variantOf:'d2',variant:'square',sides:2,label:'d2 coin, square edge',family:'odd',read:'up',verts:keep(()=>coin({bevelDeg:90})),labels:range(1,26),labelFaces:coinLabels},
     mapped('d2~d6',()=>signs(1,1,1),[1,1,1,2,2,2],3),
-    sphere(3), long(3), longface(3), mapped('d3~d6',()=>signs(1,1,1),[1,2,3,3,2,1],2),
-    sphere(5), long(5), longface(5), mapped('d5~d10',()=>trapezohedron(5),[1,2,3,4,5,1,2,3,4,5],2),
-    sphere(7), long(7), longface(7), prism, mapped('d7~d14',()=>trapezohedron(7),[1,2,3,4,5,6,7,1,2,3,4,5,6,7],2),
+    barrel(3), long(3), mapped('d3~d6',()=>signs(1,1,1),[1,2,3,3,2,1],2),
+    barrel(5), long(5), mapped('d5~d10',()=>trapezohedron(5),[1,2,3,4,5,1,2,3,4,5],2),
+    barrel(7), long(7), prism, mapped('d7~d14',()=>trapezohedron(7),[1,2,3,4,5,6,7,1,2,3,4,5,6,7],2),
     {id:'d18',sides:18,label:'d18 enneagonal trapezohedron',family:'even',read:'up',verts:keep(()=>trapezohedron(9)),labels:range(1,18)},
     solid('d24','d24 deltoidal icositetrahedron','catalan','Oh',[1,1,1+Math.SQRT2]),
     solid('d30','d30 rhombic triacontahedron','catalan','Ih',[0,0,1]),
@@ -370,59 +375,87 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
   // even N 18-50 by the readable-top rule, skipping the N that already have a better named shape (18, 24, 30, 48)
   for(let N=22;N<=50;N+=2){ if([24,30,48].includes(N)) continue; const h=N/2;
     list.push({id:'d'+N,sides:N,label:'d'+N+' '+h+'-gonal '+(N%4===2?'trapezohedron':'bipyramid'),family:'even',read:'up',verts:keep(N%4===2?()=>trapezohedron(h):()=>dipyramid(h,1)),labels:range(1,N)}); }
-  const tunedDie=(N,asVariant)=>{ const o={sides:N,label:'d'+N+' tuned',family:'tuned',read:'down',layout:'edges',tuned:true,unequal:true,generated:true,verts:keep(()=>tunedVerts(N)),labels:range(1,N),edgeNumbers:antipodeItems};
-    return asVariant?variant('d'+N+'~tuned',o):Object.defineProperties({id:'d'+N},Object.getOwnPropertyDescriptors(o)); };
+  const gemDie=N=>{ const o={sides:N,label:'d'+N+' gem (polygon facets)',family:'tuned',read:'down',layout:'edges',tuned:true,gem:true,unequal:true,generated:N>13,verts:keep(()=>tunedVerts(N)),labels:range(1,N),edgeNumbers:antipodeItems};
+    return variant('d'+N+'~gem',o); };
+  // ~gum: round flats, a sphere with circular flats cut by the best packing of N circles; the sphere gaps between the flats are void (a rest there leans and is thrown again)
+  const gumDie=N=>variant('d'+N+'~gum',{label:'d'+N+' gum (round flats)',family:'tuned',read:'down',layout:'edges',tuned:true,gum:true,curved:true,smooth:true,unequal:true,generated:N>13,nfaces:N,verts:keep(()=>gumVerts(N)),get labels(){ return range(1,faceCount(()=>hullFast(dedupe(gumVerts(N))).length)()); },labelFaces:f=>gumLabels(N,f),edgeNumbers:antipodeItems});
   // Phase 2: odd N 9..25 (sphere default, ~long, mapped ~d2N) and a mapped carrier for every other N in 2..120 (docs/design/oddball-dice-design.md, "Phase 2 results")
   const nativeFor=n=>list.find(o=>o.id==='d'+n);
-  for(let n=9;n<=25;n+=2){ const gen=n>13, sp=sphere(n), lg=long(n), lf=longface(n); if(gen){ sp.generated=true; lg.generated=true; lf.generated=true; } list.push(sp,lg,lf);
+  for(let n=9;n<=25;n+=2){ const gen=n>13, sp=barrel(n), lg=long(n); if(gen){ sp.generated=true; lg.generated=true; } list.push(sp,lg);
     const c=nativeFor(2*n); if(c){ const m=mappedCarrier('d'+n+'~d'+2*n,n,c); m.generated=true; list.push(m); } }
   for(let N=9;N<=120;N++){ if(N===100||[10,12,14,16,20].includes(N)||list.some(o=>o.id==='d'+N)) continue;
     const c=carrierFor(list,N); if(!c) continue;
-    if(N>=TUNED_DEFAULT_FROM&&TUNED[N]){ list.push(tunedDie(N,false)); const m=mappedCarrier('d'+N+'~mapped',N,c); m.generated=true; list.push(m); continue; }
-    const m=mappedCarrier('d'+N,N,c); m.generated=true; list.push(m); }
-  // tuned truncated spheres (docs/design/oddball-dice-design.md, "Tuned truncated spheres"): native, N flat faces, no void faces, read the face down, numeral at its antipode.
-  // Default for N 26..120 that used a mapped carrier (the carrier becomes dN~mapped); a ~tuned variant of the odd spheres 9..25.
-  for(const N of tunedSides()) if(N<TUNED_DEFAULT_FROM||!list.some(o=>o.id==='d'+N&&o.family==='tuned')) list.push(tunedDie(N,true));
-  list.push(variant('d7~gum',{label:'d7 gum (three-fold)',family:'tuned',read:'down',layout:'edges',tuned:true,gum:true,unequal:true,nfaces:7,verts:keep(()=>tunedVerts(7,'gum7')),labels:range(1,7),edgeNumbers:antipodeItems}));
+    const m=mappedCarrier('d'+N,N,c); m.generated=true; list.push(m);
+    if(TUNED[N]){ const mm=mappedCarrier('d'+N+'~mapped',N,c); mm.generated=true; list.push(mm); } }   // dN~mapped names the carrier explicitly (listed only while plain dN means the gem, see defaultVariant)
+  // gem: tuned truncated spheres with polygon facets (docs/design/oddball-dice-design.md, "Tuned truncated spheres"): native, N flat faces, no void faces, read the face down, numeral at its antipode. A variant everywhere; plain dN means the gem only through defaultVariant (record passes the fairness threshold).
+  for(const N of tunedSides()) list.push(gemDie(N));
+  // gum: round flats for every N with a stored packing (odd N 5..13 prototypes)
+  for(const N of gumSides()) list.push(gumDie(N));
   list.roundSolid=(newId,baseId,seed)=>{ const b=list.find(o=>o.id===baseId), o=solid(newId,b.label+' (rounded)',b.family,b.pgroup,seed); o.round=true; o.labels=range(1,o.sides); return o; };   // a ROUND_SHAPES die at another seed (registerRound in polyhedra.js)
   list.forEach(o=>{ const dsc=Object.getOwnPropertyDescriptor(o,'labels'); if(!dsc||(!dsc.get&&!dsc.value)) o.labels=range(1,o.sides); });
   return list;
 }
 
-/** d7~gum (pass 3 item 3): 7 planes with three-fold symmetry (C3v), the directions are the 7-point Tammes packing (1 axis face + 3 + 3, minimum separation 77.87 deg), the depths equalise the modelled resting probability. Dual points like TUNED. Written by tools/oddball/gum.mjs. */
-export const GUM={gum7:'AAAAAF0Z2xoAAMYFk/JCF8YFk/K+6MYFkg2AFwvv3eQAAAvvkg2A6Avv'};
-export const GUM_META={model:0.0084,passed:false,chi2:'3.3 to 22.1 per seed of 4900 throws (8 seeds), pooled chi2 61.4 over 39 200 throws, face 3 about 10% high'};   // [max |p_i*7-1| by the resting model, measured chi2 in the engine]; filled with GUM
 /* ---------- tuned truncated spheres: N planes tuned so every face is equally likely to be the resting face (docs/design/oddball-dice-design.md, "Tuned truncated spheres") ---------- */
-/** Dual points q_i = n_i/d_i of the planes of dN~tuned (decoded on first use), or null. */
+/** Dual points q_i = n_i/d_i of the planes of dN~gem (decoded on first use), or null. */
 export function tunedDual(N){
-  const b64=(globalThis.__TUNED_OVERRIDE&&globalThis.__TUNED_OVERRIDE[N])||TUNED[N]||GUM[N]; if(!b64) return null;   // N is a number (dN~tuned) or a key of GUM ('gum7')   // __TUNED_OVERRIDE: tools/oddball/calibrate.mjs tries candidate planes without rebuilding the table
+  const b64=(globalThis.__TUNED_OVERRIDE&&globalThis.__TUNED_OVERRIDE[N])||TUNED[N]; if(!b64) return null;   // __TUNED_OVERRIDE: tools/oddball/calibrate.mjs tries candidate planes without rebuilding the table
+  return decodeDual(b64);
+}
+function decodeDual(b64){
   const bin=atob(b64), a=new Int16Array(bin.length/2); for(let i=0;i<a.length;i++){ const lo=bin.charCodeAt(2*i), hi=bin.charCodeAt(2*i+1); a[i]=((hi<<8)|lo)<<16>>16; }
   const out=[]; for(let i=0;i<a.length;i+=3) out.push(V(a[i]/TUNED_Q,a[i+1]/TUNED_Q,a[i+2]/TUNED_Q));
   return out;
 }
 /** Vertices of the tuned solid {n_i.x <= d_i}: the polar dual of the hull of the dual points (every plane contributes a face). */
 /** The engine takes the body origin as the centre of mass, so the solid is translated until its (homogeneous) centroid is the origin: a near-sphere is very sensitive to a small offset. */
-export function tunedVerts(N,key=N){
-  const vs=hullFast(tunedDual(key)).map(f=>f.n.clone().multiplyScalar(1/f.d)), faces=hullFast(vs), com=new THREE.Vector3(); let W=0;
+export function tunedVerts(N){ return comShift(hullFast(tunedDual(N)).map(f=>f.n.clone().multiplyScalar(1/f.d)),N); }
+function comShift(vs,N){
+  const faces=hullFast(vs), com=new THREE.Vector3(); let W=0;
   for(const f of faces){ const p0=f.pts[0]; for(let k=1;k<f.pts.length-1;k++){ const a=f.pts[k], b=f.pts[k+1], vol=Math.abs(p0.dot(new THREE.Vector3().crossVectors(a,b)))/6; com.add(p0.clone().add(a).add(b).multiplyScalar(vol/4)); W+=vol; } }
   com.multiplyScalar(1/W); const out=vs.map(v=>v.sub(com)); let a=(+N||7)*7919+1; for(let i=out.length-1;i>0;i--){ a=(Math.imul(a,1664525)+1013904223)>>>0; const j=a%(i+1); [out[i],out[j]]=[out[j],out[i]]; } return out;   // vertex order shuffled (see the design doc: the contact solver is order-sensitive)
 }
-/** First N whose default die is the tuned one (a mapped carrier is dN~mapped there). 999 = never: the engine harness measures the tuned dice biased (chi2 FAIL for N 37..113, design doc), so the exact mapped carriers stay the default and `dN~tuned` is an experimental opt-in. Lower it (26 was the spike's value) once the engine bias is fixed. */
-export const TUNED_DEFAULT_FROM=999;
+/* ---------- ~gum: round flats (Pass 5b) ---------- */
+/** Planes of dN~gum: N circular flats on the unit sphere, normals from the best packing of N circles (Tammes), depths d_i (flat radius sqrt(1-d^2)); [{n,d,u}]. Dual points like TUNED, from GUM_FLATS (or the test override globalThis.__GUM_OVERRIDE[N] used by tools/oddball/gum-flats.mjs). */
+export function gumPlanes(N){
+  const b64=(globalThis.__GUM_OVERRIDE&&globalThis.__GUM_OVERRIDE[N])||GUM_FLATS[N]; if(!b64) return null;
+  return decodeDual(b64).map(q=>{ const l=q.length(), n=q.clone().multiplyScalar(1/l), ax=Math.abs(n.z)<.9?V(0,0,1):V(1,0,0); return {n,d:1/l,u:ax.clone().addScaledVector(n,-n.dot(ax)).normalize()}; });
+}
+export const GUM_K=24;
+/** Vertex cloud of dN~gum: each flat's circle (GUM_K points, clipped by the others), plus one sphere point in the middle of every gap triangle of the packing so the gaps are round; centred on the centre of mass. */
+export function gumVerts(N){
+  const planes=gumPlanes(N), pts=truncatedSphere(planes,GUM_K);
+  for(const f of hullFast(planes.map(p=>p.n.clone()))){ const c=new THREE.Vector3(); f.pts.forEach(p=>c.add(p)); c.normalize(); if(planes.every(p=>p.n.dot(c)<=p.d-1e-4)) pts.push(c); }
+  return comShift(dedupe(pts),N);
+}
+/** Labels of the hull faces of dN~gum: 1..N on the flats (a face whose normal is a plane normal), null on the sphere gap triangles. */
+export function gumLabels(N,faces){ const nr=gumPlanes(N).map(p=>p.n); return faces.map(f=>{ const k=nr.findIndex(n=>n.dot(f.n)>1-1e-7); return k>=0?k+1:null; }); }
+export const gumSides=()=>Object.keys(GUM_FLATS).map(Number);
 export const tunedMeta=N=>TUNED_META[N]?{maxRel:TUNED_META[N][0]/1000,minInr:TUNED_META[N][1]/1000}:null;
 export const tunedSides=()=>Object.keys(TUNED).map(Number);
 
 /* ---------- grammar helpers (docs/design/oddball-dice-design.md, "Controls and grammar refinement") ---------- */
-/** Pass 3 item 1: every `~name` is the true polyhedron name (or the die's own kind: long, longface, prism, tuned, mapped, a carrier dM, square). No legacy aliases: the only old id kept is `rd12` (SHAPE_ALIASES in polyhedra.js, saved settings). `~sphere` is the real name of the default of the odd N 3..25 (a sphere die), so it resolves to that default and to nothing else. */
+/** Every `~name` is the true polyhedron name (or the die's own kind: long, barrel, prism, gem, gum, mapped, a carrier dM, square). No legacy aliases: the only old id kept is `rd12` (SHAPE_ALIASES in polyhedra.js, saved settings). Pass 5b renames: `~sphere` is now `~barrel` (the default of the odd N 3..25), `~tuned` is now `~gem`, the face-numbered `~longface` is plain `~long`. `~barrel` resolves to that default and to nothing else. */
 export const VARIANT_ALIASES={};
+/* The fairness threshold (percent) of the approximated dice: a Play setting (state.fairMin in main.js), not part of a die design. Dice with a fairness record below it are hidden from the lists and typed notation falls back to the exact die. */
+let FAIR_MIN=FAIR_DEFAULT;
+export const setFairMin=v=>{ const x=+v; FAIR_MIN=Number.isFinite(x)?Math.min(100,Math.max(0,x)):FAIR_DEFAULT; };
+export const getFairMin=()=>FAIR_MIN;
+/** Is this registry entry shown at threshold thr? Only approximated dice (gum, gem, prism) are filtered; no record counts as not passing (shown only at thr 0). */
+export const fairOk=(o,thr=FAIR_MIN)=>{ const k=fairKind(o); return !k||passesFair(k,o.sides,thr); };
+/** Fairness line of an approximated entry ('97.4% fair', 'unrated') or '' for an exact die. */
+export const fairLine=o=>{ const k=fairKind(o); return k?fairText(k,o.sides):''; };
+/** What plain dN means at threshold thr: the gem die when the default is a mapped carrier (no natural die of that N) and the gem's stored record passes, else null (the registry default). */
+export function defaultVariant(shapes,N,thr=FAIR_MIN){ const d=shapes['d'+N], g=shapes['d'+N+'~gem']; return d&&d.family==='mapped'&&g&&fairOk(g,thr)&&thr>0?'gem':null; }
 export const N_MIN=2;
 export const N_MAX=120;
 const ROUND_LIST=()=>Object.keys(ROUND_MIN).join(', ');
 /** The variants a die of N sides has: [{variant, id, mapped, label}] (default first, as variant ''). shapes = the SHAPES registry. */
-export function variantList(shapes,N){
+export function variantList(shapes,N,thr=FAIR_MIN){
   const base=shapes['d'+N]; if(!base) return [];
-  return [{variant:'',id:'d'+N,mapped:base.family==='mapped',label:base.label,tuned:base.family==='tuned'},
-    ...Object.values(shapes).filter(s=>s.variantOf==='d'+N&&!s.round).map(s=>({variant:s.variant,id:s.id,mapped:s.family==='mapped',tuned:s.family==='tuned',label:s.label}))];
+  const dv=defaultVariant(shapes,N,thr), dflt=dv?shapes['d'+N+'~'+dv]:base, row=(o,variant,id)=>({variant,id,mapped:o.family==='mapped',tuned:o.family==='tuned',approx:!!fairKind(o),label:o.label});
+  return [row(dflt,'',dv?'d'+N+'~'+dv:'d'+N),
+    ...Object.values(shapes).filter(s=>s.variantOf==='d'+N&&!s.round&&!(dv&&s.variant===dv)&&!(!dv&&s.variant==='mapped')&&fairOk(s,thr)).map(s=>row(s,s.variant,s.id))];
 }
 export const supportedSides=shapes=>[...new Set([...Object.keys(shapes).filter(k=>/^d\d+$/.test(k)).map(k=>+k.slice(1)),...Object.values(shapes).filter(s=>s.sides).map(s=>s.sides)])].filter(n=>n!==100).sort((a,b)=>a-b);
 export const mappedTag=(shapes,id)=>shapes[id]&&shapes[id].family==='mapped'?' (mapped)':'';
@@ -442,8 +475,10 @@ export function resolveVariant(shapes,N,raw){
       return pct===100?{variant:base.includes('~')?base.split('~')[1]:null}:{variant:base.includes('~')?base.split('~')[1]+'='+pct:'round='+pct,round:true}; } }
   const key=Object.prototype.hasOwnProperty.call(VARIANT_ALIASES,name)?VARIANT_ALIASES[name]:name;
   if(key==='') return {variant:null};
-  if(key==='sphere'&&shapes['d'+N].curved) return {variant:null};   // d7~sphere is the default sphere die; the canonical form drops it
-  if(key==='tuned'&&shapes['d'+N].family==='tuned') return {variant:null};   // the default die of this N is the tuned one
+  if(key==='barrel'&&shapes['d'+N].curved) return {variant:null};   // d7~barrel is the default barrel die; the canonical form drops it
+  { const dv=defaultVariant(shapes,N); if(dv&&key===dv) return {variant:null}; }   // the die plain dN means at this threshold
+  { const o=shapes['d'+N+'~'+key]; if(o&&!fairOk(o)){ const k=fairKind(o), p=fairPct(k,N);   // an approximated die below the fairness setting: use the exact die of N and say so
+      return {variant:null,note:`d${N}~${key} is ${p==null?'unrated':p.toFixed(1)+'% fair'}, below your ${FAIR_MIN}% setting for approximate dice: using ${shapes['d'+N].family==='mapped'?'the mapped d'+N:'the exact d'+N}`}; } }
   if(key==='mapped'&&shapes['d'+N].family==='mapped'&&!vs.some(v=>v.variant==='mapped')) return {variant:null};   // the default die of this N is the mapped carrier
   const hit=vs.find(v=>v.variant===key); if(hit) return {variant:hit.variant};
   const opts=vs.filter(v=>v.variant); const list=['d'+N+' (default)',...opts.map(v=>'d'+N+'~'+v.variant+(v.mapped?' (mapped)':''))].join(', ');
@@ -453,12 +488,11 @@ export function resolveVariant(shapes,N,raw){
 export function describeShape(shapes,id){
   const o=shapes[id]; if(!o) return '';
   const nfaces=o.curved?null:o.labels.length, kind=o.carrier?`Mapped: a ${o.carrier} carrier with ${o.sides*(o.mult||1)} numbered faces${o.voids?` and ${o.voids} blank void face${o.voids>1?'s':''} (re-rolled, about ${(o.sides*o.mult/(o.sides*o.mult+o.voids)*100).toFixed(0)}% of throws count)`:' (every value twice)'}; exact, but not a true d${o.sides}.`:o.family==='mapped'?`Mapped: a ${o.labels.length}-faced die whose numbers repeat, so every value stays equally likely (a stand-in, not a true d${o.sides}).`
-    :o.gum?`Three-fold d7, ${GUM_META.passed?'fair by tuning':'experimental'}: seven flat faces cut from a sphere (one on the axis, three and three around it, no parallel faces), depths tuned so the unequal faces are about equally likely.`
-    :o.tuned?`Experimental: tuned truncated sphere: ${o.sides} flat faces cut from a sphere, the planes tuned (by a resting model) so every face is about equally likely${tunedMeta(o.sides)?` (model deviation under ${Math.max(2,Math.ceil(tunedMeta(o.sides).maxRel*100))}%)`:''}; no void faces, not symmetric.`
-    :o.faceNumbers?`Long die with face numbers: a prism with pointed ends, fair by symmetry; each number sits on a side face, clear of its edges (the default ~long prints two numbers per face near the long edges).`
-    :o.family==='long'?`Long die: a prism with pointed ends, fair by symmetry; the numbers sit near the long edges.`
-    :o.curved?`Native: fair sphere-like die: ${o.sides} numbered sides, the rounded ends are re-rolled.`
-    :o.unequal?`Prism with caps: tuned so every value is equally likely.`
+    :o.gum?`${fairOk(o)?'Approximate':'Experimental'} (${fairLine(o)}): a sphere with ${o.sides} round flats, one per number, cut by the best packing of ${o.sides} circles; a rest on the curved gap between flats leans and is thrown again.`
+    :o.gem?`${fairOk(o)?'Approximate':'Experimental'} (${fairLine(o)}): tuned truncated sphere: ${o.sides} flat polygon faces cut from a sphere, the planes tuned so every face is about equally likely; no void faces, not symmetric.`
+    :o.prismKind?`${fairOk(o)?'Approximate':'Experimental'} (${fairLine(o)}): pentagonal prism with caps, tuned so every value is about equally likely.`
+    :o.family==='long'?`Long die: a prism with pointed ends, fair by symmetry; each number sits on a side face, clear of its edges.`
+    :o.curved?`Native: fair barrel die (a truncated sphere): ${o.sides} numbered sides, the rounded ends are re-rolled.`
     :o.sides===2?`Coin: two numbered faces, the rim is re-rolled.`
     :`Fair ${nfaces||o.sides}-sided solid (every numbered face is congruent).`;
   const how=o.family==='mapped'||o.read==='up'?'Reads the top face.':'Reads the face on the table; the numeral on top is its antipode.';
