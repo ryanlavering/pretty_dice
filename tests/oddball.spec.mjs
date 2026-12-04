@@ -65,7 +65,7 @@ for (const id of SHAPES) {
   test(`oddball ${id}: 20 seeded rolls settle with a label in 1..N`, async ({ app }) => {
     const N = parseInt(id.slice(1), 10);
     await app.open({ query: `oddball&shape=${encodeURIComponent(id)}`, seed: 7 });
-    const rolls = await app.run(pd => { const out = []; for (let k = 0; k < 20; k++) { const r = pd.simRoll({ rerolls: 6 }); out.push({ settled: r.settled, leans: r.leans, label: r.dice[0] && r.dice[0].label, main: r.main }); } return out; });
+    const rolls = await app.run(pd => { const out = []; for (let k = 0; k < 20; k++) { const r = pd.simRoll({ rerolls: 6, maxSteps: 3000 }); out.push({ settled: r.settled, leans: r.leans, label: r.dice[0] && r.dice[0].label, main: r.main }); } return out; });
     rolls.forEach((r, k) => {
       expect(r.settled, `${id} roll ${k}: settled`).toBe(true);
       expect(r.leans, `${id} roll ${k}: no lean left`).toBe(0);

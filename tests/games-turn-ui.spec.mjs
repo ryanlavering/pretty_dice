@@ -26,7 +26,7 @@ test('farkle: tap dice to set aside, roll the rest, bank', async ({ shared: app 
     await app.page.click('#scorepane .sugs button.best');
     const a = await app.run(pd => ({ st: pd.GAMES.status(pd.game.state), held: pd.held }));
     expect(a.st.turnTotal).toBe(sug[0].points);
-    expect(a.held).toEqual(sug[0].slots);
+    expect(a.held).toEqual(sug[0].slots.length === 6 ? [] : sug[0].slots);   // all six scoring = hot dice: the set-aside is cleared for a fresh six-dice roll
   } else expect(st.turnTotal).toBe(0);   // busted
   await app.run(pd => pd.endGame());
 });

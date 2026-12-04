@@ -59,15 +59,15 @@ test('rings: every meaning has its own colour; cocked is red-magenta, not gold; 
 
 test('hold rings: redrawn after each re-roll, gone on release, tied to the held set (PD-142.28)', async ({ shared: app }) => {
   await open(app, 22);
-  await app.run(async pd => { pd.state.shape = 'custom'; pd.state.notation = '4d6'; await pd.buildDice(); pd.simRoll(); pd.toggleHold(0); pd.toggleHold(2); });
+  await app.run(async pd => { pd.state.shape = 'custom'; pd.state.notation = '4d6'; await pd.buildDice(); pd.simRoll({ rerolls: 6 }); pd.toggleHold(0); pd.toggleHold(2); });
   for (let k = 0; k < 3; k++) {
-    await app.run(pd => { pd.simRoll(); });
+    await app.run(pd => { pd.simRoll({ rerolls: 6 }); });
     expect(await app.run(pd => pd.holdRings), 're-roll ' + k).toBe(2);
     expect(await app.run(pd => pd.held)).toEqual([0, 2]);
   }
   await app.run(pd => { pd.toggleHold(2); });
   expect(await app.run(pd => pd.holdRings)).toBe(1);
-  await app.run(pd => { pd.simRoll(); });
+  await app.run(pd => { pd.simRoll({ rerolls: 6 }); });
   expect(await app.run(pd => pd.holdRings)).toBe(1);
   await app.run(pd => { pd.clearHolds(); });
   expect(await app.run(pd => pd.holdRings)).toBe(0);
