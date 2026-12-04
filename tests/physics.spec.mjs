@@ -108,11 +108,11 @@ test('launch re-throws from where the dice lie; a fresh roll drops them from abo
   const r = await app.run(async pd => {
     pd.state.shape = 'set7'; await pd.buildDice(); pd.simRoll();
     const lying = pd.bodies.map(b => b.position.toArray());
-    pd.startRoll(true); const launch = pd.bodies.map((b, i) => ({ dy: b.position.y - lying[i][1], dx: Math.hypot(b.position.x - lying[i][0], b.position.z - lying[i][2]), vy: b.velocity.y }));
+    pd.startRoll(true); const hx = pd.rollHalf.x, hz = pd.rollHalf.z, launch = pd.bodies.map((b, i) => ({ dy: b.position.y - lying[i][1], dx: Math.hypot(b.position.x - lying[i][0], b.position.z - lying[i][2]), vy: b.velocity.y, inside: Math.abs(b.position.x) <= hx && Math.abs(b.position.z) <= hz }));   // a die lying in the apron is thrown from just inside the tray edge (clamped inward)
     pd.startRoll(); const drop = pd.bodies.map(b => b.position.y - pd.TABLE_Y);
     return { launch, drop };
   });
-  for (const l of r.launch) { expect(l.dx).toBeLessThan(1e-6); expect(l.dy).toBeCloseTo(0.25, 5); expect(l.vy).toBeGreaterThan(10); }
+  for (const l of r.launch) { if (l.dx >= 1e-6) expect(l.inside).toBe(true); expect(l.dy).toBeCloseTo(0.25, 5); expect(l.vy).toBeGreaterThan(10); }
   for (const h of r.drop) expect(h).toBeGreaterThan(3);
 });
 

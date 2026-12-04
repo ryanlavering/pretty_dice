@@ -39,3 +39,14 @@ for (const walls of ['coin', 'all']) {
     expect(bad).toEqual([]);
   });
 }
+
+test('@quick a die resting in the apron is thrown from inside the tray edge, so a flick from there does not hit the slab overhead', async ({ app }) => {
+  await app.open({ query: 'oddball&shape=custom&notation=1d6', seed: 5 });
+  const r = await app.run(pd => { const o = pd.simRoll({ rerolls: 0 }); const b = pd.bodies[0], hx = o.rollHalf.x, A = o.rollWall.apron;
+    b.position.x = hx + A * .8; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0);   // lying out in the apron
+    pd.startRoll(true, false, { x: 0, z: -12, sp: 18 });
+    const x0 = pd.bodies[0].position.x; let top = 0; for (let k = 0; k < 40; k++) { pd.drift(1); top = Math.max(top, pd.bodies[0].position.y - o.tableY); }
+    return { x0, hx, r: pd.dice[0].r || 1, top, vy: pd.bodies[0].velocity.y }; });
+  expect(r.x0).toBeLessThan(r.hx - r.r);   // started inside the true wall
+  expect(r.top).toBeGreaterThan(2);        // and rose freely
+});

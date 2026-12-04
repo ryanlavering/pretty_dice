@@ -1676,7 +1676,7 @@ function startRoll(launch=false,place=false,vel=null){        // launch: re-roll
   world.addContactMaterial(ccDD=new CANNON.ContactMaterial(diceMat,diceMat)); world.addContactMaterial(ccDM=new CANNON.ContactMaterial(diceMat,matMat)); applyContacts();
   const plane=(pos,eul)=>{const b=new CANNON.Body({mass:0,material:matMat,shape:new CANNON.Plane()}); b.position.set(...pos); b.quaternion.setFromEuler(...eul); world.addBody(b);};
   plane([0,TABLE_Y,0],[-Math.PI/2,0,0]);
-  const wl=wallLayout(halfX,halfZ,dice.length&&dice.every(isCoin)); rollWall=wl;
+  const wl=wallLayout(halfX,halfZ,dice.length&&dice.every(isCoin)); wl.coin=!!(dice.length&&dice.every(isCoin)); rollWall=wl;
   if(!wl.apron){ plane([halfX,0,0],[0,-Math.PI/2,0]); plane([-halfX,0,0],[0,Math.PI/2,0]); plane([0,0,halfZ],[0,Math.PI,0]); plane([0,0,-halfZ],[0,0,0]); }
   else{ /* low apron (docs/design/oddball-dice-design.md, "Owner pass 5a"): the hard outer boundary moves out by wl.apron; the true wall (halfX, halfZ) only exists above wl.h as a slab, so a die lying low can settle flat in the apron instead of leaning on a wall */
     const A=wl.apron, top=40, hx=halfX+A, hz=halfZ+A, slab=(hxE,hyE,hzE,x,z)=>{ const b=new CANNON.Body({mass:0,material:matMat,shape:new CANNON.Box(new CANNON.Vec3(hxE,hyE,hzE))}); b.position.set(x,TABLE_Y+wl.h+hyE,z); world.addBody(b); };
@@ -1694,7 +1694,7 @@ function startRoll(launch=false,place=false,vel=null){        // launch: re-roll
       if(starts.every(o=>Math.hypot(o[0]-px,o[1]-pz)>2.3)) break; }                      // random drop spot, kept apart from the other dice when there is room
     starts.push([px,pz]);
     if(prev){                                                                              // thrown up off the mat from where it lay
-      const pp=prev[i]; b.position.set(pp.p.x,pp.p.y+.25,pp.p.z); b.quaternion.copy(pp.q); d.mesh.quaternion.set(pp.q.x,pp.q.y,pp.q.z,pp.q.w);
+      const pp=prev[i], lim=wl.apron?(m=>[Math.max(0,halfX-m),Math.max(0,halfZ-m)])((d.r||1)*1.15+.1):null, sx=lim?THREE.MathUtils.clamp(pp.p.x,-lim[0],lim[0]):pp.p.x, sz=lim?THREE.MathUtils.clamp(pp.p.z,-lim[1],lim[1]):pp.p.z; b.position.set(sx,pp.p.y+.25,sz);   /* a die resting in the apron (outside the tray edge) is thrown from just inside the true wall, so the lift cannot run into the slab overhead */ b.quaternion.copy(pp.q); d.mesh.quaternion.set(pp.q.x,pp.q.y,pp.q.z,pp.q.w);
       b.velocity.set(vel?vel.x+R()*3:-pp.p.x*.5+R()*6,(vel&&vel.sp!=null?flickLaunchVy(vel.sp,rng()):13+rng()*7)*(vel?flickLiftK():1),vel?vel.z+R()*3:-pp.p.z*.5+R()*6); { const sk=vel&&vel.sp!=null?flickSpinScale(vel.sp,rng()):1; b.angularVelocity.set(R()*50*sk,R()*50*sk,R()*50*sk); if(vel&&vel.sp!=null&&isCoin(d)){ const cs=coinFlipSpin(vel.x,vel.z,vel.sp,rng(),rng()); if(cs) b.angularVelocity.set(b.angularVelocity.x+cs.x,b.angularVelocity.y+cs.y,b.angularVelocity.z+cs.z); } }   // PD-199: a gesture's spin follows its strength; R / Roll / shake keep the full random spin
       { const k=throwK(); if(k!==1){ b.velocity.scale(k,b.velocity); b.angularVelocity.scale(k,b.angularVelocity); } }
     } else {
@@ -2010,7 +2010,7 @@ const loop=(t,dtOver)=>{          // dtOver: fixed step from the test API (__pd.
   camBlend+=((rolling?1:0)-camBlend)*(1-Math.exp(-dt*3));
   topBlend+=((topHold&&rolling?1:0)-topBlend)*(dtOver!=null?1:1-Math.exp(-dt*9));
   { const tgt=new THREE.Vector3(0,-camBlend,0), L=THREE.MathUtils.lerp, tan=Math.tan(THREE.MathUtils.degToRad(16));
-    const ap=rollWall?rollWall.apron:0, rd=Math.max(9.76,(rollHalf.z+.5+ap)/(tan*camera.aspect),((rollHalf.x+ap)*(ap?1:ROLL_DIR.y)+(ap?2.5:1))/tan)*state.rollZoom;   // ap: the whole low apron is kept in view; was half the apron, which let dice at the apron edge be cut off by the screen edge and the dock (pass 6a)   // default roll distance keeps the whole tray in view for this stage shape; zoom is the user's multiplier on top
+    const ap=rollWall&&rollWall.coin?rollWall.apron*.5:0, rd=Math.max(9.76,(rollHalf.z+.5+ap)/(tan*camera.aspect),(rollHalf.x+ap)*ROLL_DIR.y/tan+1/tan)*state.rollZoom;   // owner: the pre-apron default view stays; only coin trays keep half the apron in view (the apron beyond is reached by a flick from the edge, which is clamped inward)   // default roll distance keeps the whole tray in view for this stage shape; zoom is the user's multiplier on top
     const showZ=Math.max(baseZ,needHalfW/(tan*camera.aspect))*state.zoom;
     const off=new THREE.Vector3(0,camBlend*rd*ROLL_DIR.y,L(showZ,rd*ROLL_DIR.z,camBlend)).sub(tgt);
     const r=off.length(), az=L(views.show.az,views.roll.az,camBlend), el=L(views.show.el,views.roll.el,camBlend), th=Math.atan2(off.x,off.z)+az+ROLL_AZ*camBlend, ph=L(THREE.MathUtils.clamp(Math.asin(off.y/r)+el,rolling||camBlend>.5?.12:-1.4,1.4),1.5,topBlend);
