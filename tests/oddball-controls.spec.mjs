@@ -54,11 +54,11 @@ test('@quick registry: the standard row is standard only; every oddball is reach
   expect(r.row).toEqual(STANDARD_ROW);
   expect(r.nl.slice(0, 6)).toEqual([2, 3, 4, 5, 6, 7]); expect(r.nl.at(-1)).toBe(120); expect(new Set(r.nl).size).toBe(r.nl.length); expect(r.nl).not.toContain(100); expect([...r.nl].sort((a, b) => a - b)).toEqual(r.nl);
   expect(r.groups).toEqual(['d2 to d8', 'd9 to d25', 'd26 to d120']);
-  expect(r.v[2]).toEqual(expect.arrayContaining(['d2', 'd2~square', 'd2~d6'])); expect(r.v[3]).toEqual(['d3', 'd3~long', 'd3~d6']);
-  expect(r.v[4]).toEqual(expect.arrayContaining(['d4', 'd4~disphenoid', 'd4~rhombic'])); expect(r.v[7]).toEqual(['d7', 'd7~long', 'd7~prism', 'd7~d14', 'd7~gem', 'd7~gum']);
+  expect(r.v[2]).toEqual(expect.arrayContaining(['d2', 'd2~square', 'd2~d6'])); expect(r.v[3]).toEqual(['d3', 'd3', 'd3~long', 'd3~d6']);
+  expect(r.v[4]).toEqual(expect.arrayContaining(['d4', 'd4~disphenoid', 'd4~rhombic'])); expect(r.v[7]).toEqual(['d7', 'd7', 'd7~long', 'd7~prism', 'd7~d14', 'd7~gem', 'd7~gum']);
   expect(r.v[12]).toEqual(expect.arrayContaining(['d12', 'd12~rhombic', 'd12~triakis', 'd12~tetartoid'])); expect(r.v[14]).toContain('d14'); expect(r.v[16]).toContain('d16');
   expect(r.v[24]).toEqual(expect.arrayContaining(['d24', 'd24~hexakis', 'd24~pent'])); expect(r.v[120]).toEqual(['d120']); expect(r.v[22]).toEqual(['d22']);
-  expect(r.v[37]).toEqual(['d37', 'd37~gem']); expect(r.v[9]).toEqual(['d9', 'd9~long', 'd9~d18', 'd9~gem', 'd9~gum']);
+  expect(r.v[37]).toEqual(['d37', 'd37~gem']); expect(r.v[9]).toEqual(['d9', 'd9', 'd9~long', 'd9~d18', 'd9~gem', 'd9~gum']);
   expect(r.mapped).toEqual(['d3~d6']);
 });
 
@@ -77,13 +77,13 @@ test('More dice: open, pick N on the left and a variant on the right, Any N box,
   await expect(page.locator('#mdnlist')).toHaveAttribute('role', 'listbox'); await expect(page.locator('#mdvlist')).toHaveAttribute('role', 'listbox');
   // choosing N fills the right column; the default is marked, mapped and experimental variants are labelled; the description follows the hovered variant
   await page.locator('#mdnlist [data-n="3"]').click();
-  await expect(page.locator('#mdvlist .mdent')).toHaveCount(3); await expect(page.locator('#mdvlist .mdent').first()).toContainText('default');
+  await expect(page.locator('#mdvlist .mdent')).toHaveCount(4); await expect(page.locator('#mdvlist .mdent').nth(1)).toContainText('default');
   await page.locator('#mdvlist [data-id="d3~d6"]').hover(); await expect(page.locator('#mddesc')).toContainText('Mapped'); await expect(page.locator('#mddesc')).toContainText('Reads the top face'); await expect(page.locator('#mdvlist [data-id="d3~d6"]')).toContainText('(mapped)');
   await page.locator('#mdvlist [data-id="d3~long"]').hover(); await expect(page.locator('#mddesc')).toContainText('Reads the face on the table');
   await page.locator('#mdnlist [data-n="9"]').click(); await expect(page.locator('#mdvlist [data-id="d9~gem"]')).toContainText('(approx.)');
   // any N: typing selects it on the left and lists its variants; invalid N gives a message
   await page.locator('#mdn').fill('7'); await expect(page.locator('#mdnlist [data-n="7"]')).toHaveAttribute('aria-selected', 'true');
-  expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toEqual(['d7', 'd7~long', 'd7~prism', 'd7~d14', 'd7~gem', 'd7~gum']);
+  expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toEqual(['d7', 'd7', 'd7~long', 'd7~prism', 'd7~d14', 'd7~gem', 'd7~gum']);
   await page.locator('#mdn').fill('121'); await expect(page.locator('#mdmsg')).toContainText('2 to 120'); await page.locator('#mdn').fill('1'); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
   await page.locator('#mdn').fill('12'); expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toContain('d12~rhombic');
   await page.locator('#mdn').fill('48'); expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toEqual(['d48']); await expect(page.locator('#mdmsg')).toContainText('no variants');
@@ -109,11 +109,11 @@ test('More dice: keyboard (Enter opens, arrows within a column, Left/Right betwe
   await expect(page.locator('#mdpanel')).toBeVisible(); await expect(page.locator('#mdn')).toBeFocused();
   await page.keyboard.press('ArrowDown'); const nOpt = n => page.locator(`#mdnlist [data-n="${n}"]`); await expect(page.locator('#mdnlist .mdnopt:focus')).toHaveCount(1);
   await page.keyboard.press('Home'); await expect(nOpt(2)).toBeFocused(); await expect(page.locator('#mdvlist .mdent').first()).toHaveAttribute('data-id', 'd2');
-  await page.keyboard.press('ArrowDown'); await expect(nOpt(3)).toBeFocused(); await expect(page.locator('#mdvlist .mdent')).toHaveCount(3);   // moving through the left column shows variants without applying a die
+  await page.keyboard.press('ArrowDown'); await expect(nOpt(3)).toBeFocused(); await expect(page.locator('#mdvlist .mdent')).toHaveCount(4);   // moving through the left column shows variants without applying a die
   expect(await app.run(pd => pd.state.shape)).toBe('d20');
   await page.keyboard.press('ArrowRight'); await expect(page.locator('#mdvlist .mdent').first()).toBeFocused();
   await page.keyboard.press('ArrowDown'); await expect(page.locator('#mdvlist .mdent').nth(1)).toBeFocused(); await page.keyboard.press('End'); await expect(page.locator('#mdvlist .mdent').last()).toBeFocused(); await page.keyboard.press('Home'); await expect(page.locator('#mdvlist .mdent').first()).toBeFocused();
-  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await expect.poll(() => app.run(pd => pd.state.shape)).toBe('d3~long');
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await expect.poll(() => app.run(pd => pd.state.shape)).toBe('d3~long');
   await page.keyboard.press('ArrowLeft'); await expect(nOpt(3)).toBeFocused(); await page.keyboard.press('End'); await expect(nOpt(120)).toBeFocused();
   await page.keyboard.press('Escape'); await expect(page.locator('#mdpanel')).toBeHidden(); await expect(page.locator('#mdbtn')).toBeFocused();
   // every entry has an accessible name that states what it is, "(mapped)" for mapped dice and the numbered face count

@@ -64,15 +64,16 @@ test('slider in More dice: default 96, hides and shows approximate dice, persist
   const slider = page.locator('#mdfairr'); await expect(slider).toHaveValue('96');   // the default; the rest of this test runs at 98
   await slider.evaluate(el => { el.value = '98'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }); await expect(slider).toHaveValue('98'); await expect(page.locator('#mdfairv')).toHaveText('98%'); await expect(page.locator('#mdfairn')).toContainText('approximate');
   await page.locator('#mdnlist [data-n="9"]').click();
+  // d9 default is the barrel: its row is listed twice (alias row 'd9' and 'd9~barrel', both id d9)
   const ids = async () => page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id));
-  expect(await ids()).toEqual(['d9', 'd9~long', 'd9~d18']); await expect(page.locator('#mdhid')).toContainText('Hidden by the 98% fairness setting'); await expect(page.locator('#mdhid')).toContainText('d9~gum');
+  expect(await ids()).toEqual(['d9', 'd9', 'd9~long', 'd9~d18']); await expect(page.locator('#mdhid')).toContainText('Hidden by the 98% fairness setting'); await expect(page.locator('#mdhid')).toContainText('d9~gum');
   await slider.evaluate(el => { el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
-  await expect(page.locator('#mdfairv')).toHaveText('off'); expect(await ids()).toEqual(['d9', 'd9~long', 'd9~d18', 'd9~gem', 'd9~gum']);
+  await expect(page.locator('#mdfairv')).toHaveText('off'); expect(await ids()).toEqual(['d9', 'd9', 'd9~long', 'd9~d18', 'd9~gem', 'd9~gum']);
   await page.locator('#mdvlist [data-id="d9~gem"]').hover(); await expect(page.locator('#mddesc')).toContainText('% fair');
   const st = await app.run(pd => ({ saved: JSON.parse(localStorage.getItem('prettydice.v1')).fairMin, design: JSON.stringify(pd.designToJSON()).includes('fairMin') }));
   expect(st.saved).toBe(0); expect(st.design).toBe(false);
   await slider.evaluate(el => { el.value = '99'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
-  expect(await ids()).toEqual(['d9', 'd9~long', 'd9~d18']);
+  expect(await ids()).toEqual(['d9', 'd9', 'd9~long', 'd9~d18']);
 });
 
 test('plain dN is listed as an alias when it is shorthand for the gem (d35 at the default threshold)', async ({ app }) => {
