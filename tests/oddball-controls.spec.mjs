@@ -219,3 +219,9 @@ test('@quick More dice variant rows: every name starts at the same x (no centred
   const xs = await app.run(() => { window.__moreDice.setOpen(true, false); const s = new Set(); for (const n of [9, 11, 12, 14, 24, 30]) { document.querySelector(`#mdnlist [data-n="${n}"]`).click(); for (const b of document.querySelectorAll('#mdvlist .mdent')) s.add(Math.round(b.querySelector('.mdn').getBoundingClientRect().left - b.getBoundingClientRect().left)); } return [...s]; });
   expect(xs.length, `name offsets ${xs}`).toBe(1);
 });
+
+test('@quick More dice N list: every N starts at the same x (left aligned, not centred)', async ({ shared: app }) => {
+  await app.reset(1);
+  const xs = await app.run(() => { window.__moreDice.setOpen(true, false); const s = new Set(); for (const b of document.querySelectorAll('#mdnlist .mdnopt')) { const g = document.createRange(); g.selectNodeContents(b.firstChild); s.add(Math.round(g.getBoundingClientRect().left - b.getBoundingClientRect().left)); } return [...s]; });
+  expect(xs.length, `N text offsets ${xs}`).toBe(1);
+});
