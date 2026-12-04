@@ -19,7 +19,9 @@ export function getManifold(){
     let wasmBinary; const el=typeof document!=='undefined'&&document.getElementById('manifold-wasm');
     if(el){ const bin=atob(el.textContent.trim()); wasmBinary=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) wasmBinary[i]=bin.charCodeAt(i); }
     else { let last; for(const u of ['./vendor/manifold-3d/manifold.wasm','https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.wasm']){ try{ const r=await fetch(u); if(r.ok){ wasmBinary=new Uint8Array(await r.arrayBuffer()); break; } }catch(e){ last=e; } } if(!wasmBinary) throw new Error('Cannot load the 3D export engine (manifold wasm)'+(last?': '+last.message:'')); }
-    const w=await mod.default({wasmBinary}); w.setup(); return w;
+    let w; try{ w=await mod.default({wasmBinary,locateFile:f=>f}); }catch(e){   // locateFile: the glue never builds a URL from import.meta.url (a data: URL in the offline build)
+      if(/Content Security|CompileError|unsafe-eval/i.test(String(e&&e.message||e))) throw new Error('This page\'s security policy blocks WebAssembly, which the 3D export engine needs. Use the offline file or run the app locally to export.'); throw e; }
+    w.setup(); return w;
   })().catch(e=>{ MF=null; throw e; }));
 }
 
