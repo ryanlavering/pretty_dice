@@ -117,7 +117,7 @@ The model unit is circumradius 1 (main.js scales the hull). The export scales by
 | d8 | 16 | |
 | d10, d% | 17 | |
 | d12 | 18 | |
-| d20 | 20 | |
+| d20 | 22 (slice 1; was 20) | across flats |
 | coin (d2) | 25 | diameter; thickness follows the shape |
 | oddballs | auto | smallest `size` such that the **smallest numbered-face inradius is at least 3.0 mm**, clamped 16..50 mm. d120 lands around 45 mm, near commercial d120s (*verify* against a real one). A warning appears if the clamp leaves the inradius under 2.5 mm. |
 
@@ -127,8 +127,8 @@ The user can override the size. The panel shows the live face inradius and numer
 
 | Preset | numeral and underline depth | filigree depth | min stroke width | min gap |
 |---|---|---|---|---|
-| SLA / resin (default) | 0.6 | 0.35 | 0.30 | 0.25 |
-| FDM 0.4 mm | 0.8 | 0.5 | 0.50 | 0.40 |
+| SLA / resin (second preset) | 0.6 | 0.35 | 0.30 | 0.25 |
+| FDM 0.4 mm, PLA (**default**, owner 2026-12-03) | 0.8 (slice 1 uses 0.4, editable) | 0.5 | 0.50 | 0.40 |
 | Casting master | 0.7 | 0.4 | 0.40 | 0.30 |
 
 Every depth is clamped to `≤ 0.25 × face inradius` and must leave `≥ 1 mm` of material under the floor. The face-panel depth reuses the screen formula `panelDepth × 0.16 × r` in mm, so the recess matches what is shown. Panel floor plus numeral depth is clamped together.
@@ -362,7 +362,7 @@ Critical path: E0 → E4 → E5 → E6 → E9, with E1 → E2 → E3 alongside. 
 ## 13. Open owner questions (recommended default in brackets)
 
 1. Size definition: across-flats/rest height as the user-facing "size" [yes], or circumscribed diameter for oddballs?
-2. Default process preset [SLA/resin]. Should FDM be offered at all, given its ±0.2 mm tolerance? [yes, with a warning]
+2. Default process preset: **PLA (FDM)**, resin second (owner answer 2026-12-03; supersedes the earlier [SLA/resin] recommendation).
 3. Filigree relief default when the look has filigree and the pre-check passes [on].
 4. Paint bodies on by default in 3MF [on].
 5. Set export: one die per file in 4.3 [yes], or the whole bag as a multi-object 3MF plate?
@@ -389,3 +389,29 @@ A heightfield fallback is rejected: it produces more triangles, it is less exact
 - Process presets: PLA (FDM) is the default and most likely use; resin is the second preset. Size limits and minimum feature sizes default to the PLA preset.
 - `size_mm` is stored in the design JSON; designs without it are backfilled from defaults on load.
 - Owner will run the d6, d20 and d120 test prints.
+
+## Slice 1 status (2026-12-04, branch `oddball-spike`)
+
+Built: the thinnest vertical slice for a test print. One die (the first in the current set, a die picker appears for sets) exports as a watertight binary STL, numerals and the 6/9 mark cut in as true relief, size in mm, PLA default.
+
+- Files: `src/export-solid.js` (loader, body, cutters, one boolean, orientation, stats), `src/export-vectorize.js` (marching squares + Douglas-Peucker), `src/export-stl.js` (STL, mesh validation, store-only zip), `src/export-ui.js` (panel, hand-off), `vendor/manifold-3d/` (manifold 3.5.5, Apache-2.0), tools `tools/export/make-test-stls.mjs` (STLs + preview PNGs) and `tools/export/probe-bundles.mjs`. Flat `src/` files rather than `src/export/` because the bundler inlines `./src/*.js` only. Tests: `tests/export-solid.spec.mjs`, `tests/export-ui.spec.mjs`.
+- Placement reuses the renderer's frames: `buildGeometry(..., {frames})` records them (E1 without a refactor, no behaviour change) and `atlas.info[i].items` records each face's numeral list; the export re-draws those with `drawFaceInk` at 24 px/mm (capped at 2048 px per face).
+- Defaults: size_mm per shape in `SIZE_DEFAULTS` (d4 18, d6 16, d8 16, d10/d% 17, d12 18, d20 22, d2 25; all other shapes auto: smallest face inradius 3 mm, clamped 16..50). Stored as `print.size_mm` in the design JSON only when set; old designs backfill at export time.
+- Depth: 0.4 mm default (editable in the panel, capped at a quarter of the face inradius). The on-screen Depth slider is a bump-map setting and is not used.
+- Orientation: "Flat face down" (default; the void face if the die has one, else the largest face) or "Tip down (needs supports)" (the point farthest from the centre straight down; barrel/sphere/coin say the lowest-contact point was used), with an optional 1 mm flat on the tip (halfspace trim at the height where the section is 1 mm across).
+- Hand-off: a normal download link. In a claude.ai artifact `downloads.save` accepts only allow-listed extensions (no stl, no 3mf), so the STL goes in a `.zip` (store-only) there; the artifact must declare `capabilities: {downloads: true}`.
+
+### E0 findings (what was verified)
+- Dev server: `import('manifold-3d')` through the import map (jsDelivr, then `vendor/manifold-3d/manifold.js`); wasm fetched from `vendor/` or jsDelivr. Works.
+- Offline `file://` build: glue as a `data:` import-map entry, wasm as base64 in `<script type="application/octet-stream" id="manifold-wasm">` (+0.7 MB), passed as `wasmBinary` with `locateFile:f=>f` (without it the glue builds a URL from the data: URL and throws). Works, tested through `file://` (about 0.4 s for a d20).
+- Artifact build: glue from jsDelivr (import map), wasm base64 embedded, same loader. Under the test CSP (`script-src 'unsafe-inline'` + CDNs) **WebAssembly is blocked** ("violates ... 'unsafe-eval'"); with `'wasm-unsafe-eval'` added it works. Whether the real artifact viewer allows wasm is unconfirmed: the panel shows a clear message when blocked and nothing else breaks.
+- Not verified (E0 leftovers): slicer metadata keys (Prusa, Bambu/Orca), 3MF parts.
+
+### Known gaps in slice 1
+- Face panels and raised numerals are ignored (faces print flat; a warning says so). Numerals are always inset.
+- Straddling (edge-centred) numerals are cut as planar pieces per face and fade out over the rounded edge (barrels look partial); pieces are not merged across the round.
+- No filigree relief, no paint bodies, no 3MF, no spec sheet, no fairness numbers; no minimum-feature checks (the panel only warns about face inradius under 3 mm).
+- One die per export, no whole-set layout; the manifold calls run on the main thread (about 0.4 s for a d20; d60 and d120 not measured).
+
+### Slice 2 needs
+3MF writer (zip is in `export-stl.js`; use deflate or store) with paint bodies (`body ∩ cutters`), filigree relief with the fallback ladder, panels and raised numerals, spec sheet, whole-set layout in one file, min-feature validation and clip-loss thresholds, slicer hints after E0 leftovers, and the d120 timing pass.

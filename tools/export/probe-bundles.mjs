@@ -17,7 +17,7 @@ const CSP = "script-src 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.c
 const html = fs.readFileSync(root + '/dist/pretty-dice-artifact.html', 'utf8');
 const V = root + '/vendor/';
 const map = [['three@0.160.0/build/three.module.js', 'three/build/three.module.js'], ['cannon-es@0.20.0/dist/cannon-es.js', 'cannon-es/dist/cannon-es.js'], ['manifold-3d@3.5.5/manifold.js', 'manifold-3d/manifold.js']];
-for (const withWasmEval of [false, true]) {
+for (const withWasmEval of (process.env.OFFLINE_ONLY ? [] : [false, true])) {
   const csp = withWasmEval ? CSP.replace("'unsafe-inline'", "'unsafe-inline' 'wasm-unsafe-eval'") : CSP;
   await run('artifact CSP' + (withWasmEval ? " + 'wasm-unsafe-eval'" : ' (no wasm-unsafe-eval)'), async p => {
     await p.route('https://artifact.test/**', r => r.fulfill({ status: 200, contentType: 'text/html', headers: { 'Content-Security-Policy': csp }, body: html }));
