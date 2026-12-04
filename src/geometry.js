@@ -57,6 +57,8 @@ export function edgesFrames(faces, radius, numSize, o){
       for(const f of fs){ const n=f.n, q=[n.x,n.y,n.z]; for(let r=0;r<3;r++)for(let c=0;c<3;c++) e[c*3+r]+=q[r]*q[c]; b.addScaledVector(n,f.d-R); }
       SV.set(v,b.applyMatrix3(A.invert())); }
     faces=faces.map(f=>({...f, pts:f.idx.map(v=>SV.get(v).clone().addScaledVector(f.n,R))}));
+    const em=new Map(); faces.forEach((f,i)=>f.idx.forEach((v,k)=>{ const w=f.idx[(k+1)%f.idx.length]; em.set(v+'_'+w,i); }));
+    faces.forEach(f=>{ f.reach=f.idx.map((v,k)=>{ const w=f.idx[(k+1)%f.idx.length], j=em.get(w+'_'+v); return j==null?0:R*Math.sin(f.n.angleTo(faces[j].n)/2); }); });   // planar reach of the rim strip beyond each shrunk edge, up to its midline (round paint)
   }
   return faces.map((f,i)=>{
     const P=f.pts, n=f.n, m=P.length, p0=P[0], C=new THREE.Vector3(); let A=0;
@@ -65,12 +67,12 @@ export function edgesFrames(faces, radius, numSize, o){
     const up=Math.abs(n.z)>.999?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize(), right=new THREE.Vector3().crossVectors(up,n);
     let r=1e9; for(let k=0;k<m;k++){const a=P[k],b=P[(k+1)%m],oo=new THREE.Vector3().subVectors(b,a).cross(n).normalize(); r=Math.min(r,-new THREE.Vector3().subVectors(C,a).dot(oo));}
     const ic=o.cellCap!=null?Math.min(i,o.cellCap):i;
-    return {C,n,up,right,r,opx:(numSize/.65)*r/o.unit,col:ic%o.cols,row:Math.floor(ic/o.cols),pts:P};
+    return {C,n,up,right,r,opx:(numSize/.65)*r/o.unit,col:ic%o.cols,row:Math.floor(ic/o.cols),pts:P,reach:f.reach||null};
   });
 }
 export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
   const pos=[],nor=[],uv=[],cb=[],rc=[]; let curRC=0; const panelF=opts.panel||0;
-  let curCell=[0,0,1,1];
+  let curCell=[0,0,1,1]; const frameOf=new Map();
   const maxHD=Math.max(...atlas.info.map(i=>i.halfDiag));   // one scale for every label so 8 and 10 print at the same size
   const push=(p,n,u,v)=>{pos.push(p.x,p.y,p.z); nor.push(n.x,n.y,n.z); uv.push(u,v); cb.push(...curCell); rc.push(curRC);};
   let R=0, SV=null;                                   // R: clamped radius, SV: shrunk vertex per original vertex id
@@ -104,6 +106,7 @@ export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
     const ic=opts.cellCap!=null?Math.min(i,opts.cellCap):i, col=ic%atlas.cols, row=Math.floor(ic/atlas.cols), cu=(col+.5)/atlas.cols, cv=1-(row+.5)/atlas.rows;
     const opx=atlas.layout?(numSize/.65)*r/(atlas.unit||LAYOUT_UNIT[atlas.layout]):atlas.shrink?SMALL_FACE_FILL*numSize*r/(atlas.info[ic].halfDiag||maxHD):numSize*r/maxHD;                      // object units per atlas pixel: text box fits numSize * inradius
     curCell=[col/atlas.cols,1-(row+1)/atlas.rows,(col+1)/atlas.cols,1-row/atlas.rows];
+    frameOf.set(f.idx,{C,right,up,opx,cu,cv,cell:curCell});
     const put=(p,nn=n,rcv=0)=>{const d=new THREE.Vector3().subVectors(p,C); curRC=rcv; if(f.smooth) nn=p.clone().normalize(); push(p,nn,cu+d.dot(right)/opx/(atlas.cols*atlas.cell), cv+d.dot(up)/opx/(atlas.rows*atlas.cell));};
     if(opts.filigree&&opts.filigree!=='none'&&atlas.layout!=='tips'&&!f.smooth){
       const poly=P.map(p=>{const d=new THREE.Vector3().subVectors(p,C); return [d.dot(right)/opx, d.dot(up)/opx];});
@@ -120,9 +123,12 @@ export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
   curCell=[0,0,1,1];
   if(R>0){
     const BU=.001, BV=.999;                           // blank atlas corner: no paint, no bump
-    const tri=(p0,n0,p1,n1,p2,n2)=>{ const c=new THREE.Vector3().subVectors(p1,p0).cross(new THREE.Vector3().subVectors(p2,p0));
+    // fr: an adjacent face's frame (edge strips): the strip is painted by the planar projection onto that face, so the numeral reads on across the round; null = blank
+    const tri=(p0,n0,p1,n1,p2,n2,fr=null)=>{ const c=new THREE.Vector3().subVectors(p1,p0).cross(new THREE.Vector3().subVectors(p2,p0));
       const avg=n0.clone().add(n1).add(n2); if(c.dot(avg)<0){[p1,p2]=[p2,p1];[n1,n2]=[n2,n1];}
-      push(p0,n0,BU,BV);push(p1,n1,BU,BV);push(p2,n2,BU,BV); };
+      curCell=fr?fr.cell:[0,0,1,1];
+      const pu=p=>{ if(!fr) return [BU,BV]; const d=new THREE.Vector3().subVectors(p,fr.C); return [fr.cu+d.dot(fr.right)/fr.opx/(atlas.cols*atlas.cell), fr.cv+d.dot(fr.up)/fr.opx/(atlas.rows*atlas.cell)]; };
+      push(p0,n0,...pu(p0));push(p1,n1,...pu(p1));push(p2,n2,...pu(p2)); curCell=[0,0,1,1]; };
     const S=8, L=3, at=(v,n)=>SV.get(v).p.clone().addScaledVector(n,R);
     // edge strips
     const edges=new Map();
@@ -130,13 +136,15 @@ export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
       if(!edges.has(key)) edges.set(key,{v,w,fs:[]}); edges.get(key).fs.push(f);}));
     for(const {v,w,fs} of edges.values()){ if(fs.length!==2) continue;
       for(let s=0;s<S;s++){ const na=slerp(fs[0].n,fs[1].n,s/S), nb=slerp(fs[0].n,fs[1].n,(s+1)/S);
-        tri(at(v,na),na,at(w,na),na,at(w,nb),nb); tri(at(v,na),na,at(w,nb),nb,at(v,nb),nb); } }
+        const fr=frameOf.get((s<S/2?fs[0]:fs[1]).idx)||null;     // the nearer face's frame carries the glyph over the round
+        tri(at(v,na),na,at(w,na),na,at(w,nb),nb,fr); tri(at(v,na),na,at(w,nb),nb,at(v,nb),nb,fr); } }
     // vertex patches: spherical fan over the ordered face normals
     for(const [v,{p,fs}] of SV){
       const ax=p.clone().normalize(), e1=new THREE.Vector3().crossVectors(ax,Math.abs(ax.y)<.9?V(0,1,0):V(1,0,0)).normalize(), e2=new THREE.Vector3().crossVectors(ax,e1);
       const ns=fs.map(f=>f.n).sort((a,b)=>Math.atan2(a.dot(e2),a.dot(e1))-Math.atan2(b.dot(e2),b.dot(e1)));
       const c=ns.reduce((a,n)=>a.add(n),new THREE.Vector3()).normalize();
-      const sub=(a,b,cc,l)=>{ if(l===0){tri(p.clone().addScaledVector(a,R),a,p.clone().addScaledVector(b,R),b,p.clone().addScaledVector(cc,R),cc);return;}
+      const sub=(a,b,cc,l)=>{ if(l===0){ const m=a.clone().add(b).add(cc); let bf=null, bd=-2; for(const f of fs){ const d=f.n.dot(m); if(d>bd){bd=d; bf=f;} }   // corner paint: the face whose normal is nearest carries the patch
+        tri(p.clone().addScaledVector(a,R),a,p.clone().addScaledVector(b,R),b,p.clone().addScaledVector(cc,R),cc,frameOf.get(bf.idx)||null);return;}
         const ab=a.clone().add(b).normalize(), bc=b.clone().add(cc).normalize(), ca=cc.clone().add(a).normalize();
         sub(a,ab,ca,l-1); sub(ab,b,bc,l-1); sub(ca,bc,cc,l-1); sub(ab,bc,ca,l-1); };
       ns.forEach((n,i)=>sub(n,ns[(i+1)%ns.length],c,L));

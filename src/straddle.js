@@ -68,6 +68,13 @@ export function straddlePlan(faces,labs){
   return {decals:out,fallback,hDie:hDie*(best?best.f:1)};
 }
 
+/** Offset every edge k (poly[k] to poly[k+1]) of a convex polygon outward by off[k] and re-intersect the neighbours: the clip grows over the rim strip (round paint). */
+function growEdges(poly,off){
+  const m=poly.length, sg=area2(poly)>=0?1:-1, L=poly.map((a,k)=>{ const b=poly[(k+1)%m], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy)||1, nx=sg*dy/l, ny=-sg*dx/l; return {px:a[0]+nx*off[k],py:a[1]+ny*off[k],dx,dy}; });
+  return poly.map((p,k)=>{ const A=L[(k+m-1)%m], B=L[k], den=A.dx*B.dy-A.dy*B.dx; if(Math.abs(den)<1e-9) return [p[0],p[1]];
+    const t=((B.px-A.px)*B.dy-(B.py-A.py)*B.dx)/den; return [A.px+A.dx*t,A.py+A.dy*t]; });
+}
+
 /** The affine map of each face a decal covers. frames = edgesFrames() (rounded faces, cell px). Returns per decal [{j, w:[a,b,c,d,e,f], clip}]: w maps decal-plane world coordinates (u right, v up) to cell px from the cell centre (x' = a u + c v + e, y' = b u + d v + f);
  *  clip = the face polygon in the same px, grown a little (the glyph is only clipped to the face, the cell outside it is not sampled). */
 export function decalPieces(plan,frames){
@@ -76,6 +83,7 @@ export function decalPieces(plan,frames){
       const px=(u,v)=>{ const p0=A.clone().addScaledVector(R,u).addScaledVector(U,v), t=(dj-nj.dot(p0))/nj.dot(N); p0.addScaledVector(N,t); const d=p0.sub(F.C); return [d.dot(F.right)/F.opx,-d.dot(F.up)/F.opx]; };
       const p00=px(0,0), p10=px(1,0), p01=px(0,1), w=[p10[0]-p00[0],p10[1]-p00[1],p01[0]-p00[0],p01[1]-p00[1],p00[0],p00[1]];
       const poly=F.pts.map(p=>{ const d=p.clone().sub(F.C); return [d.dot(F.right)/F.opx,-d.dot(F.up)/F.opx]; }), cx=poly.reduce((s,p)=>s+p[0],0)/poly.length, cy=poly.reduce((s,p)=>s+p[1],0)/poly.length, rad=Math.max(1,poly.reduce((s,p)=>s+Math.hypot(p[0]-cx,p[1]-cy),0)/poly.length), k=1+2/rad;
-      return {j,w,clip:poly.map(p=>[cx+(p[0]-cx)*k,cy+(p[1]-cy)*k]),face:poly}; });
+      const grown=poly.map(p=>[cx+(p[0]-cx)*k,cy+(p[1]-cy)*k]);
+      return {j,w,clip:F.reach?growEdges(grown,F.reach.map(x=>x/F.opx+(x>0?1.5:0))):grown,face:poly}; });
     return {...D,pieces}; });
 }
