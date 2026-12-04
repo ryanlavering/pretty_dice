@@ -32,7 +32,8 @@
      "font": "mono",
      "rotation_deg": 0,
      "size": 0.67,
-     "softness": 4.6
+     "softness": 4.6,
+     "underline": true
     },
     "paint": "#1f6c83",
     "paint_mode": "auto",
@@ -99,7 +100,8 @@
      "font": "metamorphous",
      "rotation_deg": 0,
      "size": 0.75,
-     "softness": 5.8
+     "softness": 5.8,
+     "underline": true
     },
     "paint": "#1f6c83",
     "paint_mode": "custom",
@@ -166,7 +168,8 @@
      "font": "cinzel",
      "rotation_deg": 0,
      "size": 0.52,
-     "softness": 2.8
+     "softness": 2.8,
+     "underline": true
     },
     "paint": "#1f6c83",
     "paint_mode": "custom",
@@ -235,7 +238,8 @@
      "font": "uncial",
      "rotation_deg": 0,
      "size": 0.61,
-     "softness": 5.7
+     "softness": 5.7,
+     "underline": true
     },
     "paint": "#433a7b",
     "paint_mode": "auto",
@@ -302,7 +306,8 @@
      "font": "uncial",
      "rotation_deg": 0,
      "size": 0.59,
-     "softness": 3.9
+     "softness": 3.9,
+     "underline": true
     },
     "paint": "#433a7b",
     "paint_mode": "custom",
@@ -369,7 +374,8 @@
      "font": "georgia",
      "rotation_deg": 0,
      "size": 0.64,
-     "softness": 3
+     "softness": 3,
+     "underline": true
     },
     "paint": "#433a7b",
     "paint_mode": "custom",
@@ -438,7 +444,8 @@
      "font": "georgia",
      "rotation_deg": 0,
      "size": 0.54,
-     "softness": 2.7
+     "softness": 2.7,
+     "underline": true
     },
     "paint": "#0b0b10",
     "paint_mode": "auto",
@@ -505,7 +512,8 @@
      "font": "metamorphous",
      "rotation_deg": 0,
      "size": 0.54,
-     "softness": 2.4
+     "softness": 2.4,
+     "underline": true
     },
     "paint": "#0b0b10",
     "paint_mode": "custom",
@@ -572,7 +580,8 @@
      "font": "mono",
      "rotation_deg": 0,
      "size": 0.52,
-     "softness": 5.8
+     "softness": 5.8,
+     "underline": true
     },
     "paint": "#0b0b10",
     "paint_mode": "custom",
@@ -641,7 +650,8 @@
      "font": "uncial",
      "rotation_deg": 0,
      "size": 0.63,
-     "softness": 3.2
+     "softness": 3.2,
+     "underline": true
     },
     "paint": "#822245",
     "paint_mode": "auto",
@@ -708,7 +718,8 @@
      "font": "metamorphous",
      "rotation_deg": 0,
      "size": 0.7,
-     "softness": 4.8
+     "softness": 4.8,
+     "underline": true
     },
     "paint": "#822245",
     "paint_mode": "custom",
@@ -775,7 +786,8 @@
      "font": "metamorphous",
      "rotation_deg": 0,
      "size": 0.77,
-     "softness": 4
+     "softness": 4,
+     "underline": true
     },
     "paint": "#822245",
     "paint_mode": "custom",
@@ -844,7 +856,8 @@
      "font": "cinzel",
      "rotation_deg": 0,
      "size": 0.59,
-     "softness": 2.1
+     "softness": 2.1,
+     "underline": true
     },
     "paint": "#2a1a12",
     "paint_mode": "auto",
@@ -911,7 +924,8 @@
      "font": "cinzel",
      "rotation_deg": 0,
      "size": 0.8,
-     "softness": 5.6
+     "softness": 5.6,
+     "underline": true
     },
     "paint": "#2a1a12",
     "paint_mode": "custom",
@@ -978,7 +992,8 @@
      "font": "uncial",
      "rotation_deg": 0,
      "size": 0.74,
-     "softness": 5
+     "softness": 5,
+     "underline": true
     },
     "paint": "#2a1a12",
     "paint_mode": "custom",
@@ -1047,7 +1062,8 @@
      "font": "cinzel",
      "rotation_deg": 0,
      "size": 0.73,
-     "softness": 4.6
+     "softness": 4.6,
+     "underline": true
     },
     "paint": "#6b7721",
     "paint_mode": "auto",
@@ -1114,7 +1130,8 @@
      "font": "georgia",
      "rotation_deg": 0,
      "size": 0.62,
-     "softness": 3.2
+     "softness": 3.2,
+     "underline": true
     },
     "paint": "#6b7721",
     "paint_mode": "custom",
@@ -1181,7 +1198,8 @@
      "font": "mono",
      "rotation_deg": 0,
      "size": 0.65,
-     "softness": 3.4
+     "softness": 3.4,
+     "underline": true
     },
     "paint": "#6b7721",
     "paint_mode": "custom",

@@ -30,7 +30,8 @@
    "font": "mono",
    "rotation_deg": 0,
    "size": 0.67,
-   "softness": 4.6
+   "softness": 4.6,
+   "underline": true
   },
   "paint": "#1f6c83",
   "paint_mode": "auto",
@@ -96,7 +97,7 @@
   "settled": true,
   "simT": 6.05
  },
- "frame1": "650x600:ae2459da",
+ "frame1": "650x600:8ce5038d",
  "memory": {
   "geometries": 15,
   "textures": 7
