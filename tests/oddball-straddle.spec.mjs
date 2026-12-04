@@ -94,8 +94,8 @@ test('@quick straddling numerals: filigree keeps out of the piece on every spann
       for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) if (A1.before[(y * cell + x) * 4 + 1] > 100) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r && x + dx >= 0 && y + dy >= 0 && x + dx < cell && y + dy < cell) near[(y + dy) * cell + x + dx] = 1;
       for (let y = 2; y < cell - 2; y++) for (let x = 2; x < cell - 2; x++) { const i = (y * cell + x) * 4, inK = near[y * cell + x] === 1; const d1 = A1.after[i + 1] !== A1.before[i + 1], d0 = A0.after[i + 1] !== A0.before[i + 1]; if (inK) { if (d1) inside++; if (d0) free++; } else if (d1) outside++; } }
     out.inside = inside; out.free = free; out.outside = outside;
-    // the underline: values 6 (underlined) and 2 (not) on d7, mark underline vs none vs dot
-    const inkOf = async mark => { pd.state.numMark = mark; pd.state.shape = 'd7'; pd.state.notation = 'd7'; await pd.buildDice(); const a = pd.dice[0].atlas, c = a.mask.image, dd = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, r = {};
+    // the underline: values 6 (underlined, 9 exists) and 2 (not) on d9, mark underline vs none vs dot
+    const inkOf = async mark => { pd.state.numMark = mark; pd.state.shape = 'd9'; pd.state.notation = 'd9'; await pd.buildDice(); const a = pd.dice[0].atlas, c = a.mask.image, dd = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, r = {};
       for (const D of a.decals) { let n = 0; for (const pc of D.pieces) { const col = pc.j % a.cols, row = Math.floor(pc.j / a.cols); for (let y = 0; y < a.cell; y++) for (let x = 0; x < a.cell; x++) if (dd[((row * a.cell + y) * c.width + col * a.cell + x) * 4] > 128) n++; } r[D.txt] = n; } return r; };
     out.none = await inkOf('none'); out.ul = await inkOf('underline'); out.dot = await inkOf('dot'); return out; });
   expect(res.spans, 'a numeral on d19~gem spans 3 or more faces').toBeGreaterThanOrEqual(3);

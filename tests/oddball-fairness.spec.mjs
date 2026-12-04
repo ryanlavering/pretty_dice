@@ -23,7 +23,7 @@ test('@quick fairness: threshold rule (no record = not passing, except at 0; exa
   expect(F.passesFair('gem', 13, 0, t)).toBe(true); expect(F.passesFair('gem', 11, 90, t)).toBe(F.fairPct('gem', 11, t) >= 90);
   expect(F.fairKind({ gum: true })).toBe('gum'); expect(F.fairKind({ gem: true })).toBe('gem'); expect(F.fairKind({ prismKind: true })).toBe('prism'); expect(F.fairKind({ id: 'd7', curved: true })).toBeNull(); expect(F.fairKind({ family: 'mapped' })).toBeNull();
   expect(F.fairText('gem', 13, t)).toMatch(/unrated/); expect(F.fairText('gem', 9, t)).toMatch(/% fair$/);
-  expect(F.FAIR_DEFAULT).toBe(98);
+  expect(F.FAIR_DEFAULT).toBe(96);
 });
 
 test('@quick fairness: stored e5 records exist for the gem dice and carry the engine version', () => {
@@ -56,12 +56,13 @@ test('@quick fairness: variant lists hide approximate dice below the threshold; 
   expect(r.desc).toMatch(/Experimental \(\d+\.\d% fair\)/); expect(r.descLong).not.toMatch(/% fair/);
 });
 
-test('slider in More dice: default 98, hides and shows approximate dice, persists as a setting and is not part of a die design', async ({ app }) => {
+test('slider in More dice: default 96, hides and shows approximate dice, persists as a setting and is not part of a die design', async ({ app }) => {
   test.setTimeout(120_000);
   await app.open({ query: 'oddball&fair=98' }); await app.nav.toPlay();
   await app.run(async () => { const F = await import('/src/oddball-fairness.js'); for (const k of ['gum:9', 'gem:9']) delete F.FAIR_RECORDS[k]; F.FAIR_RECORDS['gem:9'] = [7.9, 2700, 'e5']; });
   const page = app.page; await page.locator('#mdbtn').click();
-  const slider = page.locator('#mdfairr'); await expect(slider).toHaveValue('98'); await expect(page.locator('#mdfairv')).toHaveText('98%'); await expect(page.locator('#mdfairn')).toContainText('approximate');
+  const slider = page.locator('#mdfairr'); await expect(slider).toHaveValue('96');   // the default; the rest of this test runs at 98
+  await slider.evaluate(el => { el.value = '98'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }); await expect(slider).toHaveValue('98'); await expect(page.locator('#mdfairv')).toHaveText('98%'); await expect(page.locator('#mdfairn')).toContainText('approximate');
   await page.locator('#mdnlist [data-n="9"]').click();
   const ids = async () => page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id));
   expect(await ids()).toEqual(['d9', 'd9~long', 'd9~d18']); await expect(page.locator('#mdhid')).toContainText('Hidden by the 98% fairness setting'); await expect(page.locator('#mdhid')).toContainText('d9~gum');
@@ -72,4 +73,11 @@ test('slider in More dice: default 98, hides and shows approximate dice, persist
   expect(st.saved).toBe(0); expect(st.design).toBe(false);
   await slider.evaluate(el => { el.value = '99'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
   expect(await ids()).toEqual(['d9', 'd9~long', 'd9~d18']);
+});
+
+test('plain dN is listed as an alias when it is shorthand for the gem (d35 at the default threshold)', async ({ app }) => {
+  await app.open({ query: 'oddball&fair=96' }); await app.nav.toPlay();
+  const page = app.page; await page.locator('#mdbtn').click(); await page.locator('#mdnlist [data-n="35"]').click();
+  const names = await page.locator('#mdvlist .mdent .mdn').evaluateAll(es => es.map(e => e.textContent));
+  expect(names[0]).toMatch(/^d35\s*alias for d35~gem/); expect(names[1]).toMatch(/^d35~gem/);
 });

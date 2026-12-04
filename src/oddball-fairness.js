@@ -24,7 +24,7 @@ export const FAIR_RECORDS = {
   "gum:13":[12.9,2480,"e5"],
   "prism:7":[22.5,30000,"e5"]
 };
-export const FAIR_DEFAULT = 98;   // percent: the default of the "Approx. dice at least X% fair" setting
+export const FAIR_DEFAULT = 96;   // percent: the default of the "Approx. dice at least X% fair" setting
 export const FAIR_CONF = 0.95;    // one-sided confidence level of the total-variation upper bound
 /* regularized lower incomplete gamma P(a, x) (series for x < a + 1, Lentz continued fraction otherwise) */
 const lgam = z => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = z, t = z + 5.5; t -= (z + 0.5) * Math.log(t); let s = 1.000000000190015; for (const k of c) s += k / ++y; return -t + Math.log(2.5066282746310005 * s / z); };
