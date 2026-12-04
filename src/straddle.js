@@ -7,6 +7,9 @@ import { antipode, faceFrame, numBox, NUM_CAP, NUM_MARGIN, NUM_GAP } from './odd
 export const STRADDLE_FAMILIES=new Set(['odd','long','tuned']);   // registry families whose numerals straddle edges (the solids keep one numeral inside its face)
 export const TILT_MAX=58*Math.PI/180;                              // a face tilted more than this from the decal plane would distort the glyph too much: it is left out of the union
 export const MIN_REL=.4;                                           // a straddling numeral must have a cap height of at least this many inradii of its face, or that value keeps the in-face numerals
+export const DECAL_CAP=.4;                                         // a straddling numeral is at most this fraction of the extent (2 x inradius) of a typical numbered face: cap height <= 2 x .4 x median inradius = .8 inradii
+export const DECAL_SMALL_EXP=3, DECAL_BIG_MAX=1.5;                 // Size slider -> glyph scale: numSize/.65 above the default (at most DECAL_BIG_MAX), (numSize/.65)^3 below it, so the slider minimum (.45) prints at a third of the default
+export function decalScale(numSize){ const k=numSize/.65; return k>=1?Math.min(DECAL_BIG_MAX,k):Math.pow(k,DECAL_SMALL_EXP); }
 const GRID=9, V3=THREE.Vector3, CELL_FIT=1.5;   // CELL_FIT: a piece must stay within this many inradii of its face centre (the atlas cell holds about 1.6 at the default Number size)
 
 const inPoly=(poly,x,y,sg)=>{ for(let k=0;k<poly.length;k++){ const a=poly[k], b=poly[(k+1)%poly.length]; if(sg*((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))<-1e-7) return false; } return true; };
@@ -55,8 +58,9 @@ export function straddlePlan(faces,labs){
       for(let a=0;a<=8;a++) for(let e=0;e<=8;e++){ const x=-b.hw-g/2+(2*b.hw+g)*a/8, y=-b.hh-g/2+(2*b.hh+g)*e/8, P=c.A.clone().addScaledVector(c.frm.right,x).addScaledVector(c.frm.up,y).sub(o.A);
         if(Math.abs(P.dot(o.n))<.5*(o.hh+o.hw)&&Math.abs(P.dot(o.right))<o.hw+g/2&&Math.abs(P.dot(o.up))<o.hh+g/2) return true; } }
     return false; };
+  const rs=fr.filter((x,j)=>numbered[j]).map(x=>x.r).sort((a,b)=>a-b), capDie=DECAL_CAP*2*(rs.length?rs[(rs.length-1)>>1]:1);
   const place=f=>{ const placed=[], res=[], fb=[];
-    for(const w of work){ const h=Math.min(w.hmax,hDie*f); let pick=null;
+    for(const w of work){ const h=Math.min(w.hmax,hDie*f,capDie); let pick=null;
       if(h>=MIN_REL*w.rref) for(const c of w.cands){ if(c.hmax<h-1e-9) continue; const r=c.at(c.nd,c.frm,h); if(!r.ok||r.hit.size<2||clash(placed,c,h,w.txt,w.rref)) continue; if(!pick||c.dist<pick.c.dist-1e-9) pick={c,r}; }
       if(!pick){ fb.push(labs[w.i]); continue; }
       const {c,r}=pick, tilt=Math.max(...[...r.hit].map(j=>faces[j].n.angleTo(c.nd)))*180/Math.PI, bx=numBox(w.txt,h,amb.has(w.txt));
@@ -65,7 +69,7 @@ export function straddlePlan(faces,labs){
     return {res,fb,f,cost:fb.length+.4*work.length*(1-f)}; };
   let best=null; for(const f of [1,.92,.84,.76,.68,.6,.52]){ const t=place(f); if(!best||t.cost<best.cost-1e-9) best=t; if(!t.fb.length) break; }
   out.push(...best.res); fallback.push(...best.fb);
-  return {decals:out,fallback,hDie:hDie*(best?best.f:1)};
+  return {decals:out,fallback,hDie:Math.min(capDie,hDie*(best?best.f:1))};
 }
 
 /** Offset every edge k (poly[k] to poly[k+1]) of a convex polygon outward by off[k] and re-intersect the neighbours: the clip grows over the rim strip (round paint). */
@@ -79,11 +83,14 @@ function growEdges(poly,off){
  *  clip = the face polygon in the same px, grown a little (the glyph is only clipped to the face, the cell outside it is not sampled). */
 export function decalPieces(plan,frames){
   return plan.decals.map(D=>{ const A=new V3(...D.A), R=new V3(...D.right), U=new V3(...D.up), N=new V3(...D.n);
-    const pieces=D.faces.map(j=>{ const F=frames[j], nj=F.n, dj=nj.dot(F.pts[0]);
+    const spanned=new Set(D.faces);   // round paint: a face that only shares a vertex with the glyph's faces still carries the glyph over the corner patch (else a blank wedge); its ink is limited to the grown clip, so nothing else shows
+    for(const j of D.faces) frames.forEach((F,k)=>{ if(spanned.has(k)||!F.idx||!frames[j].idx||!F.reach||!F.idx.some(v=>frames[j].idx.includes(v))||F.n.angleTo(N)>75*Math.PI/180) return;
+      const dup=frames.findIndex(x=>x.col===F.col&&x.row===F.row); if(dup!==k) return; spanned.add(k); });
+    const pieces=[...spanned].sort((a,b)=>a-b).map(j=>{ const F=frames[j], nj=F.n, dj=nj.dot(F.pts[0]);
       const px=(u,v)=>{ const p0=A.clone().addScaledVector(R,u).addScaledVector(U,v), t=(dj-nj.dot(p0))/nj.dot(N); p0.addScaledVector(N,t); const d=p0.sub(F.C); return [d.dot(F.right)/F.opx,-d.dot(F.up)/F.opx]; };
       const p00=px(0,0), p10=px(1,0), p01=px(0,1), w=[p10[0]-p00[0],p10[1]-p00[1],p01[0]-p00[0],p01[1]-p00[1],p00[0],p00[1]];
       const poly=F.pts.map(p=>{ const d=p.clone().sub(F.C); return [d.dot(F.right)/F.opx,-d.dot(F.up)/F.opx]; }), cx=poly.reduce((s,p)=>s+p[0],0)/poly.length, cy=poly.reduce((s,p)=>s+p[1],0)/poly.length, rad=Math.max(1,poly.reduce((s,p)=>s+Math.hypot(p[0]-cx,p[1]-cy),0)/poly.length), k=1+2/rad;
       const grown=poly.map(p=>[cx+(p[0]-cx)*k,cy+(p[1]-cy)*k]);
-      return {j,w,clip:F.reach?growEdges(grown,F.reach.map(x=>x/F.opx+(x>0?1.5:0))):grown,face:poly}; });
+      return {j,w,clip:F.reach?growEdges(grown,F.reach.map(()=>1.3*Math.max(...F.reach)/F.opx+1.5)):grown,face:poly}; });
     return {...D,pieces}; });
 }

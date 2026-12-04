@@ -100,7 +100,7 @@ test('@quick straddling numerals: filigree keeps out of the piece on every spann
     out.none = await inkOf('none'); out.ul = await inkOf('underline'); out.dot = await inkOf('dot'); return out; });
   expect(res.spans, 'a numeral on d19~gem spans 3 or more faces').toBeGreaterThanOrEqual(3);
   expect(res.inside, 'filigree within half the margin of a numeral piece on any spanned face (KNOWN: a few px leak next to a foreshortened underline bar, see report)').toBeLessThanOrEqual(8); expect(res.free, 'control: without the keep-out the filigree reaches the numeral').toBeGreaterThan(0);
-  expect(res.ul['6'] - res.none['6'], 'underlined 6 has the underline ink (about 4 x 40 px)').toBeGreaterThan(80); expect(res.ul['2'], 'a 2 gets no underline').toBe(res.none['2']);
+  expect(res.ul['6'] - res.none['6'], 'underlined 6 has the underline ink (about 4 x 25 px at the capped size)').toBeGreaterThan(40); expect(res.ul['2'], 'a 2 gets no underline').toBe(res.none['2']);
   expect(res.dot['6'], 'dot mode on an edge layout is drawn as the underline (effectiveMark)').toBe(res.ul['6']);
 });
 

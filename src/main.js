@@ -13,7 +13,7 @@ import { effectiveMark, ambiguousLabels } from './faceink.js';
 import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, supportedSides, describeShape, faceHint, mappedTag, parseRoundId, roundId, hasRound, ROUND_MIN } from './oddball.js';
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
 import { buildGeometry, edgesFrames } from './geometry.js';
-import { straddlePlan, decalPieces, STRADDLE_FAMILIES } from './straddle.js';
+import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
 import { LOG_MAX, canonD, designOK, emptyBag, parseBag, slug, thumbKey, uniqueId, uniqueName } from './bagmodel.js';
@@ -312,10 +312,10 @@ function buildDiceNow(keepRoll){
         const val=new Map(); faces.forEach((f,i)=>{ for(let v=0;v<s.verts.length;v++) if(!f.idx.includes(v)) val.set(v,labs[i]); });
         opts={layout:'tips',tips:faces.map(f=>f.idx.map(v=>val.get(v)))};
       } else if(faces.length===6&&s.labels.length===6&&L.d6Style==='pips'&&!s.glyphs&&SH.layout!=='edges') opts={layout:'pips'};   // not on the read-down d6 trapezohedron: its numbers sit at the antipode, pips would print the face that is down
-      else if(SH.layout==='edges'&&!s.glyphs){ opts={layout:'edges',edges:SH.edgeNumbers(faces,labs)};
+      else if(SH.layout==='edges'&&!s.glyphs){ opts={layout:'edges',edges:SH.edgeNumbers(faces,labs),edgeK:decalScale(L.numSize)/(L.numSize/.65)};   // edgeK: the Size slider spans small..large on edge-numbered dice (straddle.js decalScale); the face frame scale stays numSize/.65
         if(L.numStraddle&&STRADDLE_FAMILIES.has(SH.family)){      // numerals centred on the edges between faces (straddle.js): one decal per value, projected into each face it overlaps; values that cannot straddle keep the in-face numerals
           const nCell=cellCap!=null?cellCap+1:faces.length, plan=straddlePlan(faces,labs), fr=edgesFrames(faces,SH.smooth&&SH.sides<5?0:L.radius,L.numSize,{cols:Math.ceil(Math.sqrt(nCell)),unit:LAYOUT_UNIT.edges*(faces.length>60?.5:1),cellCap}), fb=new Set(plan.fallback.map(String));
-          opts.edges=opts.edges.map(arr=>arr&&arr.filter(it=>fb.has(String(it.txt)))); opts.decals=decalPieces(plan,fr); opts.numScale=L.numSize/.65;   /* the Number size setting scales the decals like the in-face numerals */ opts.straddle={fallback:plan.fallback,n:plan.decals.length,hDie:plan.hDie}; } }   // long dice: numbers near the long edges, read the face that is down
+          opts.edges=opts.edges.map(arr=>arr&&arr.filter(it=>fb.has(String(it.txt)))); opts.decals=decalPieces(plan,fr); opts.numScale=decalScale(L.numSize);   /* the Number size setting scales the decals like the in-face numerals */ opts.straddle={fallback:plan.fallback,n:plan.decals.length,hDie:plan.hDie}; } }   // long dice: numbers near the long edges, read the face that is down
       if(faces.length>60) opts={...opts,shrink:.5};
       const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}:{...opts,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}), geo=buildGeometry(faces,atlas,SH.smooth&&SH.sides<5?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap});
       part={faces,labs,atlas,geo,straddle:opts.straddle||null};
@@ -553,11 +553,11 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
   /* the right column: the variants of N (default first, marked) */
   const showN=(n,scroll)=>{ shownN=n; nopts.forEach(b=>{ const on=+b.dataset.n===n; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); b.tabIndex=on?0:-1; if(on&&scroll) b.scrollIntoView({block:'nearest'}); });
     const vs=n===100?[]:variantList(SHAPES,n); { const all=n===100?[]:variantList(SHAPES,n,0), hv=all.filter(a=>!vs.some(v=>v.id===a.id)); hid.textContent=hv.length?`Hidden by the ${getFairMin()}% fairness setting (experimental): ${hv.map(a=>a.id).join(', ')}. Lower the slider to show ${hv.length>1?'them':'it'}.`:''; } rcol.replaceChildren(); entries=[]; rcol.setAttribute('aria-label',`Variants of d${n}`);
-    const rowsN=[]; for(const v of vs){ if(!v.variant&&v.id!=='d'+n) rowsN.push({...v,alias:true}); rowsN.push(v); }   // plain dN is listed too when it is shorthand for a variant (owner: 'it is an alias for d11~gem, list it for completeness')
+    const rowsN=[]; for(const v of vs){ if(!v.variant&&v.id!=='d'+n) rowsN.push({...v,alias:true}); if(v.barrelDefault){ rowsN.push({...v,alias:true,aliasFor:v.id+'~barrel'}); rowsN.push({...v,shown:v.id+'~barrel'}); } else rowsN.push(v); }   /* d3, d5, d7: plain dN is the barrel die: listed as an alias row and as dN~barrel (owner) */   // plain dN is listed too when it is shorthand for a variant (owner: 'it is an alias for d11~gem, list it for completeness')
     for(const v of rowsN){ const id=v.id, s=SHAPES[id], b=dieChoiceBtn(id,s), mp=mappedTag(SHAPES,id), ex=v.approx?' (approx.)':'', hn=hint(id);
-      b.className='mdent'; b.tabIndex=-1; b.setAttribute('role','option'); b.title=descOf(id); b.setAttribute('aria-label',`${v.alias?'d'+n+', alias for '+id:id}${mp}${ex}${v.variant?'':', default'}, ${facesWord(hn)}. ${descOf(id)}`); if(v.alias) b.classList.add('mdalias');
+      b.className='mdent'; b.tabIndex=-1; b.setAttribute('role','option'); b.title=descOf(id); b.setAttribute('aria-label',`${v.alias?'d'+n+', alias for '+(v.aliasFor||id):(v.shown||id)}${mp}${ex}${v.variant?'':', default'}, ${facesWord(hn)}. ${descOf(id)}`); if(v.alias) b.classList.add('mdalias');
       const chipN=(DIE_CHIP[id]||DIE_CHIP[id==='d12~rhombic'?'rd12':id])?chipEl(id==='d12~rhombic'?'rd12':id,liveChipJ(),{flat:true}):hexChip(liveChipJ(),s.sides||dieOfId(id).sides); chipN.classList.add('mdchip');
-      const nm=document.createElement('span'); nm.className='mdn'; nm.textContent=v.alias?'d'+n:id; const tag=v.alias?' alias for '+id:(v.variant?'':' default')+mp+ex; if(tag){ const t=document.createElement('em'); t.textContent=tag; nm.append(t); }
+      const nm=document.createElement('span'); nm.className='mdn'; nm.textContent=v.alias?'d'+n:(v.shown||id); const tag=v.alias?' alias for '+(v.aliasFor||id):(v.variant?'':' default')+mp+ex; if(tag){ const t=document.createElement('em'); t.textContent=tag; nm.append(t); }
       const f=document.createElement('small'); f.textContent=hn; b.append(chipN,nm,f); rcol.append(b); entries.push(b);
       b.addEventListener('mouseenter',()=>{ desc.textContent=descOf(id); }); b.addEventListener('focus',()=>{ desc.textContent=descOf(id); }); b.addEventListener('mouseleave',()=>{ desc.textContent=curDesc(); }); }
     const c=curBase(); const cur=entries.find(b=>b.dataset.id===c)||entries[0]; entries.forEach(x=>x.tabIndex=x===cur?0:-1); markSel(); };

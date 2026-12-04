@@ -454,7 +454,7 @@ const ROUND_LIST=()=>Object.keys(ROUND_MIN).join(', ');
 export function variantList(shapes,N,thr=FAIR_MIN){
   const base=shapes['d'+N]; if(!base) return [];
   const dv=defaultVariant(shapes,N,thr), dflt=dv?shapes['d'+N+'~'+dv]:base, row=(o,variant,id)=>({variant,id,mapped:o.family==='mapped',tuned:o.family==='tuned',approx:!!fairKind(o),label:o.label});
-  return [row(dflt,'',dv?'d'+N+'~'+dv:'d'+N),
+  return [{...row(dflt,'',dv?'d'+N+'~'+dv:'d'+N),...(!dv&&base.curved&&base.layout==='edges'?{barrelDefault:true}:{})},
     ...Object.values(shapes).filter(s=>s.variantOf==='d'+N&&!s.round&&!(dv&&s.variant===dv)&&!(!dv&&(s.variant==='mapped'||s.variant==='barrel'))&&fairOk(s,thr)).map(s=>row(s,s.variant,s.id))];
 }
 export const supportedSides=shapes=>[...new Set([...Object.keys(shapes).filter(k=>/^d\d+$/.test(k)).map(k=>+k.slice(1)),...Object.values(shapes).filter(s=>s.sides).map(s=>s.sides)])].filter(n=>n!==100).sort((a,b)=>a-b);

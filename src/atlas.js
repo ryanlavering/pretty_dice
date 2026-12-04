@@ -28,19 +28,19 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
     const kS=opts.layout==='edges'&&opts.shrink||1; if(kS!==1) cell=Math.round(cell*kS);   // many-faced read-down dice (tuned d61 and up): half-size cells, numerals and unit scaled to match (a 2560 px atlas took 49 s to boot on software GL)
     const mk=bgc=>{const c=document.createElement('canvas'); c.width=cols*cell; c.height=rows*cell; const g=c.getContext('2d'); g.fillStyle=bgc; g.fillRect(0,0,c.width,c.height); return [c,g];};
     const [bc,bg]=mk('#fff'), [mc,mg]=mk('#000'), weight=fontKey==='inter'?800:fontKey==='cinzel'?700:600, px=72, D=LAYOUT_UNIT.tips*kS, info=[];
-    const edgeWeight=fontKey==='inter'?900:fontKey==='cinzel'?900:800; let edgePx=px, h8=1;
+    const edgeWeight=weight; let edgePx=px, h8=1;   // edge weight = standard weight and no extra stroke: edge and straddling numerals used to be 25-140% chunkier (stem/cap ratio, see the design doc)
     if(opts.layout==='edges'){ bg.font=`${edgeWeight} 100px ${F.css}`; const m8=bg.measureText('8'); h8=m8.actualBoundingBoxAscent+m8.actualBoundingBoxDescent; edgePx=100*(EDGE_CAP*D)/h8; }
     labels.forEach((lab,i)=>{
       const cx=(i%cols+.5)*cell, cy=(Math.floor(i/cols)+.5)*cell, inf={halfDiag:1,keep:[]}; info.push(inf);
       const items=[];                                  // every numeral of this face as {txt,x,y,rot,css,weight,px,stroke,underline} (x,y from the cell centre, y down): drawn by drawFaceInk, which centres each on its INK
       if(opts.layout==='edges'){ for(const o of (opts.edges&&opts.edges[i])||[]){ const {txt,ang}=o;   // chunky: heavy weight, cap height EDGE_CAP of the face inradius (D px), a stroke on top for weight, centred EDGE_AT of the way to the edge so its outer end stays about 0.22 inradius inside the face edge (room for the stroke and the rounded rim); the two numerals of a face are staggered EDGE_STAGGER inradii along the long axis, one each way; o.r overrides EDGE_AT (0 = centred, no stagger)
           const th=ang*Math.PI/180, centred=o.r===0, Dn=D*(centred?0:EDGE_AT), st=centred?0:D*EDGE_STAGGER*(Math.cos(th)>0?1:-1), t=String(txt);
-          let epx=edgePx*(o.size!==undefined?o.size/EDGE_CAP:1); bg.font=`${edgeWeight} ${epx}px ${F.css}`; bg.textAlign='center'; let m=bg.measureText(t);
+          let epx=edgePx*(o.size!==undefined?o.size/EDGE_CAP:1)*(opts.edgeK||1); bg.font=`${edgeWeight} ${epx}px ${F.css}`; bg.textAlign='center'; let m=bg.measureText(t);
           if(o.size!==undefined){ const maxW=t.length*GLYPH_W*o.size*D, w=m.actualBoundingBoxLeft+m.actualBoundingBoxRight; if(w>maxW) epx*=maxW/w; }   // clip-safe numerals (oddball.js numBox): a font wider than the model box is shrunk to it
-          items.push({txt:t, x:o.x!==undefined?D*o.x:Dn*Math.cos(th), y:o.x!==undefined?-D*o.y:-Dn*Math.sin(th)-st, rot:-(th-Math.PI/2), css:F.css, weight:edgeWeight, px:epx, stroke:epx*.07, underline:ul&&amb.has(String(t))}); } }
+          items.push({txt:t, x:o.x!==undefined?D*o.x:Dn*Math.cos(th), y:o.x!==undefined?-D*o.y:-Dn*Math.sin(th)-st, rot:-(th-Math.PI/2), css:F.css, weight:edgeWeight, px:epx, stroke:0, underline:ul&&amb.has(String(t))}); } }
       if(opts.layout==='edges'&&opts.decals){ inf.decals=[]; opts.decals.forEach((Dc,di)=>{ const pc=Dc.pieces.find(q=>q.j===i); if(!pc) return;   // straddling numerals (straddle.js): this face's piece of the decal, the glyph drawn through the face's affine map
           bg.font=`${edgeWeight} 100px ${F.css}`; bg.textAlign='center'; const t=String(Dc.txt), k=Dc.h*(opts.numScale||1)/h8, mt=bg.measureText(t), fs=Math.min(1,t.length*GLYPH_W*Dc.h*(opts.numScale||1)/((mt.actualBoundingBoxLeft+mt.actualBoundingBoxRight)*k)), m=[pc.w[0]*k,pc.w[1]*k,-pc.w[2]*k,-pc.w[3]*k,pc.w[4],pc.w[5]];
-          Dc.ink={css:F.css,weight:edgeWeight,px:100*fs,stroke:100*fs*.07,underline:ul&&amb.has(String(t)),k}; items.push({txt:t,m,clip:pc.clip,...Dc.ink}); pc.m=m; inf.decals.push({k:di,m,clip:pc.clip}); }); }
+          Dc.ink={css:F.css,weight:edgeWeight,px:100*fs,stroke:0,underline:ul&&amb.has(String(t)),k}; items.push({txt:t,m,clip:pc.clip,...Dc.ink}); pc.m=m; inf.decals.push({k:di,m,clip:pc.clip}); }); }
       else if(opts.layout==='tips') for(let k=0;k<3;k++){                       // numbers sit in the corners, their tops pointing at the vertex
         const th=(90+120*k)*Math.PI/180; items.push({txt:String(opts.tips[i][k]), x:D*Math.cos(th), y:-D*Math.sin(th), rot:-(th-Math.PI/2), css:F.css, weight, px, stroke:0, underline:ul&&amb.has(String(opts.tips[i][k]))}); }
       for(const [pass,[g,fill,blur]] of [[bg,'#000',soft],[mg,'#fff',0.6]].entries()){

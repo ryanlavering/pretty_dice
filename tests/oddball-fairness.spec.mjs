@@ -81,3 +81,11 @@ test('plain dN is listed as an alias when it is shorthand for the gem (d35 at th
   const names = await page.locator('#mdvlist .mdent .mdn').evaluateAll(es => es.map(e => e.textContent));
   expect(names[0]).toMatch(/^d35\s*alias for d35~gem/); expect(names[1]).toMatch(/^d35~gem/);
 });
+
+test('d7~barrel is listed: plain d7 as an alias row, then d7~barrel (the default barrel die)', async ({ app }) => {
+  await app.open({ query: 'oddball&fair=96' }); await app.nav.toPlay();
+  const page = app.page; await page.locator('#mdbtn').click(); await page.locator('#mdnlist [data-n="7"]').click();
+  const names = await page.locator('#mdvlist .mdent .mdn').evaluateAll(es => es.map(e => e.textContent));
+  expect(names[0]).toMatch(/^d7\s*alias for d7~barrel/); expect(names[1]).toMatch(/^d7~barrel/); expect(names.some(n => /^d7~long/.test(n))).toBe(true);
+  await page.locator('#mdvlist .mdent').nth(1).click(); expect(await app.run(pd => pd.dice[0].shape || pd.state.shape)).toBeTruthy();
+});

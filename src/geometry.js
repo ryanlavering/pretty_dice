@@ -67,7 +67,7 @@ export function edgesFrames(faces, radius, numSize, o){
     const up=Math.abs(n.z)>.999?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize(), right=new THREE.Vector3().crossVectors(up,n);
     let r=1e9; for(let k=0;k<m;k++){const a=P[k],b=P[(k+1)%m],oo=new THREE.Vector3().subVectors(b,a).cross(n).normalize(); r=Math.min(r,-new THREE.Vector3().subVectors(C,a).dot(oo));}
     const ic=o.cellCap!=null?Math.min(i,o.cellCap):i;
-    return {C,n,up,right,r,opx:(numSize/.65)*r/o.unit,col:ic%o.cols,row:Math.floor(ic/o.cols),pts:P,reach:f.reach||null};
+    return {C,n,up,right,r,opx:(numSize/.65)*r/o.unit,col:ic%o.cols,row:Math.floor(ic/o.cols),pts:P,reach:f.reach||null,idx:f.idx};
   });
 }
 export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
