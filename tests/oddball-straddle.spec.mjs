@@ -99,7 +99,7 @@ test('@quick straddling numerals: filigree keeps out of the piece on every spann
   expect(res.spans, 'a numeral on d19~gem spans 3 or more faces').toBeGreaterThanOrEqual(3);
   expect(res.inside, 'no filigree inside the keep-out polygons of the numeral on any spanned face').toBe(0); expect(res.free, 'control: without the keep-out the filigree reaches the numeral').toBeGreaterThan(0);
   expect(res.ul['6'] - res.none['6'], 'underlined 6 has the underline ink (about 4 x 40 px)').toBeGreaterThan(80); expect(res.ul['2'], 'a 2 gets no underline').toBe(res.none['2']);
-  expect(res.dot['6'], 'dot mode: the decal carries no dot').toBe(res.none['6']);
+  expect(res.dot['6'], 'dot mode on an edge layout is drawn as the underline (effectiveMark)').toBe(res.ul['6']);
 });
 
 test('@quick the face frames used for the projection are the ones buildGeometry maps the atlas with (rim radius .04 and 0)', async ({ app }) => {

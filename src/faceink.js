@@ -1,6 +1,10 @@
 // Per-face ink: the one path that draws every numeral (and its underline) into a face's atlas cell, centred on the glyph INK (not the font box), and reports the tight keep-out boxes the filigree must avoid.
 // Pure canvas code (no three), so the solid export (docs/design/stl-3mf-export-design.md, E2) can call the same functions into a mask channel.
 
+/** Where a dot after 6 and 9 can be drawn: only the standard face-centre numeral layouts. Edge layouts (barrel, long, prism, gem, gum, mapped, straddling numerals) have no room beside the numeral, so a chosen 'dot' is drawn as the underline there. */
+export const dotSupported=layout=>layout!=='edges';
+/** The mark actually drawn: dot where unsupported becomes underline; none and underline are kept. */
+export const effectiveMark=(mark,layout)=>mark==='dot'&&!dotSupported(layout)?'underline':mark;
 export const UL_GAP=.09;
 export const UL_THICK=.075;      // underline: gap below the numeral ink and bar thickness, in ink heights (cap height)
 export const KEEP_PAD=.12;                    // filigree keep-out: pad around the numeral ink (and underline), in ink heights
