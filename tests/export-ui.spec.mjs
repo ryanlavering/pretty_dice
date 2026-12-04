@@ -1,0 +1,34 @@
+// Solid export panel (Save & export > "Export STL (3D print)"): reachable and fitting on a phone and a desktop, builds a file and hands it over
+// (a download link normally; the claude.ai artifact `downloads` capability, as a zip, when the viewer offers it).
+import { test, expect } from './helpers/app.mjs';
+
+for (const vp of [{ width: 390, height: 740 }, { width: 1280, height: 800 }]) {
+  test.describe(`${vp.width}x${vp.height}`, () => {
+    test.use({ viewport: vp });
+
+    test('button reachable, panel fits the screen, Export downloads an STL', async ({ app, page }) => {
+      await app.open({ query: 'shape=d6' });
+      const btn = page.locator('#exp3d'); await btn.scrollIntoViewIfNeeded(); await expect(btn).toBeVisible(); await expect(btn).toContainText('Export STL');
+      await btn.click(); const panel = page.locator('#exp3dpanel'); await expect(panel).toBeVisible();
+      for (const sel of ['#exp3dsize', '#exp3dorient', '#exp3ddepth', '#exp3dgo']) { await page.locator(sel).scrollIntoViewIfNeeded(); const b = await page.locator(sel).boundingBox(); expect(b.x, sel).toBeGreaterThanOrEqual(0); expect(b.x + b.width, sel).toBeLessThanOrEqual(vp.width + 1); }
+      const pb = await panel.boundingBox(); expect(pb.x + pb.width).toBeLessThanOrEqual(vp.width + 1);
+      await expect(page.locator('#exp3dtipflat')).toBeHidden();                       // only for tip-down
+      await page.selectOption('#exp3dorient', 'tip'); await expect(page.locator('#exp3dtipflat')).toBeVisible(); await page.selectOption('#exp3dorient', 'flat');
+      await page.fill('#exp3dsize', '18'); await page.locator('#exp3dsize').dispatchEvent('change');
+      expect(await app.run(pd => pd.state.sizeMm)).toBe(18);
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), page.click('#exp3dgo')]);
+      expect(dl.suggestedFilename()).toMatch(/^pretty-dice-d6-18mm\.stl$/);
+      await expect(page.locator('#exp3dstatus')).toContainText('triangles'); await expect(page.locator('#exp3dstatus')).toContainText('flat face down');
+      expect(await app.run(() => window.__lastExport.via)).toBe('download-link');
+    });
+
+    test('artifact viewer: the downloads capability gets a zip holding the STL', async ({ app, page }) => {
+      await page.addInitScript(() => { window.claude = { use: async n => n === 'downloads' ? { save: async r => { window.__saved = { filename: r.filename, size: r.data.size }; return { status: 'saved' }; } } : null }; });
+      await app.open({ query: 'shape=d6' });
+      const btn = page.locator('#exp3d'); await btn.scrollIntoViewIfNeeded(); await btn.click(); await page.locator('#exp3dgo').scrollIntoViewIfNeeded(); await page.click('#exp3dgo');
+      await page.waitForFunction(() => window.__saved, null, { timeout: 60_000 });
+      const sv = await page.evaluate(() => window.__saved); expect(sv.filename).toMatch(/^pretty-dice-d6-16mm\.zip$/); expect(sv.size).toBeGreaterThan(5000);
+      await expect(page.locator('#exp3dstatus')).toContainText('unzip');
+    });
+  });
+}
