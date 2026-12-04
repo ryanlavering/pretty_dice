@@ -32,7 +32,7 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
     if(opts.layout==='edges'){ bg.font=`${edgeWeight} 100px ${F.css}`; const m8=bg.measureText('8'); h8=m8.actualBoundingBoxAscent+m8.actualBoundingBoxDescent; edgePx=100*(EDGE_CAP*D)/h8; }
     labels.forEach((lab,i)=>{
       const cx=(i%cols+.5)*cell, cy=(Math.floor(i/cols)+.5)*cell, inf={halfDiag:1,keep:[]}; info.push(inf);
-      const items=[];                                  // every numeral of this face as {txt,x,y,rot,css,weight,px,stroke,underline} (x,y from the cell centre, y down): drawn by drawFaceInk, which centres each on its INK
+      const items=[]; inf.items=items;                 // (inf.items: the solid export re-draws these at print size) every numeral of this face as {txt,x,y,rot,css,weight,px,stroke,underline} (x,y from the cell centre, y down): drawn by drawFaceInk, which centres each on its INK
       if(opts.layout==='edges'){ for(const o of (opts.edges&&opts.edges[i])||[]){ const {txt,ang}=o;   // chunky: heavy weight, cap height EDGE_CAP of the face inradius (D px), a stroke on top for weight, centred EDGE_AT of the way to the edge so its outer end stays about 0.22 inradius inside the face edge (room for the stroke and the rounded rim); the two numerals of a face are staggered EDGE_STAGGER inradii along the long axis, one each way; o.r overrides EDGE_AT (0 = centred, no stagger)
           const th=ang*Math.PI/180, centred=o.r===0, Dn=D*(centred?0:EDGE_AT), st=centred?0:D*EDGE_STAGGER*(Math.cos(th)>0?1:-1), t=String(txt);
           let epx=edgePx*(o.size!==undefined?o.size/EDGE_CAP:1)*(opts.edgeK||1); bg.font=`${edgeWeight} ${epx}px ${F.css}`; bg.textAlign='center'; let m=bg.measureText(t);
@@ -67,7 +67,7 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
     mg.font=`${weight} ${px}px ${F.css}`; mg.textAlign='center'; const m=mg.measureText(txt);   // align must be set before measuring or the first label is off-centre
     const w=m.actualBoundingBoxLeft+m.actualBoundingBoxRight, h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent, hu=h/2+(ulA?(UL_GAP+UL_THICK)*h:0);
     const inf={halfDiag:Math.hypot(w/2,hu),keep:[]}; info.push(inf);            // text box half-diagonal in atlas px (underline included), used to fit it inside the face
-    const items=[{txt,x:0,y:0,rot:0,css:F.css,weight,px,stroke:0,underline:ulA}];
+    const items=[{txt,x:0,y:0,rot:0,css:F.css,weight,px,stroke:0,underline:ulA}]; inf.items=items;
     for(const [pass,[g,fill,blur]] of [[bg,'#000',soft],[mg,'#fff',0.6]].entries()){
       g.filter=blur?`blur(${blur}px)`:'none'; const keep=drawFaceInk(g,cx,cy,items,fill,cell); if(pass===0) inf.keep=keep;
       g.filter='none';

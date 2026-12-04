@@ -146,6 +146,8 @@ def src_bundle(main):   # inline the ./src/*.js modules the main module imports,
         first = False
         return head + f"const {destructure(m.group(1))} = __pdm['{m.group(2)}'];\n"
     return imp_main.sub(repl, main)
+def manifold_tag():   # the 3D export engine's wasm (about 0.7 MB as base64), read and instantiated by src/export-solid.js on the first export only (file:// cannot fetch a sibling .wasm)
+    return '<script type="application/octet-stream" id="manifold-wasm">' + base64.b64encode((v / 'manifold-3d/manifold.wasm').read_bytes()).decode() + '</script>\n'
 def sounds_tag():   # every sample file as base64, keyed like sounds/ ("best/x.wav", "best/manifest.json"); index.html reads window.__SOUNDS before fetching
     d = root / 'sounds'; files = {}
     for sub in ('best', 'kenney'):
@@ -166,13 +168,13 @@ if not m: sys.exit('bootstrap markers not found in index.html')
 
 if ARTIFACT:
     V = 'https://cdn.jsdelivr.net/npm/three@0.160.0/'
-    cdn = {'three': V + 'build/three.module.js', 'cannon-es': 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js', 'three/addons/': V + 'examples/jsm/'}
+    cdn = {'three': V + 'build/three.module.js', 'cannon-es': 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js', 'three/addons/': V + 'examples/jsm/', 'manifold-3d': 'https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js'}
     fl = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;800&family=Uncial+Antiqua&family=Metamorphous&display=swap'
     marker = "import * as GAMES from 'pd-games';"
     assert html.count(marker) == 1, 'index.html must import the engine with exactly: ' + marker
     html = html.replace(marker, games_bundle())
     flags = f"<script>window.__PD_RELEASE_TOUR='{TOUR_VERSION}';</script>" if RELEASE_TOUR else '<script>window.__PD_REVIEW=1;window.__PD_RETIRED=' + json.dumps(retired_cards()) + ';</script>'
-    out = html.replace(m.group(0), flags + '\n<script type="importmap">' + json.dumps({'imports': cdn}) + '</script>\n<link rel="stylesheet" href="' + fl + '">\n' + sounds_tag())
+    out = html.replace(m.group(0), flags + '\n<script type="importmap">' + json.dumps({'imports': cdn}) + '</script>\n<link rel="stylesheet" href="' + fl + '">\n' + manifold_tag() + sounds_tag())
     (root / 'dist').mkdir(exist_ok=True)
     p = root / ('dist/pretty-dice-release.html' if RELEASE_TOUR else 'dist/pretty-dice-artifact.html'); p.write_text(out); print(f'wrote {p} ({p.stat().st_size/1e6:.2f} MB)'); sys.exit(0)
 
@@ -180,6 +182,7 @@ imports = {
     **games_imports(),
     'three': js(v / 'three/build/three.module.js'),
     'cannon-es': js(v / 'cannon-es/dist/cannon-es.js'),
+    'manifold-3d': js(v / 'manifold-3d/manifold.js'),
 }
 addons = v / 'three/examples/jsm'
 for rel in ['environments/RoomEnvironment.js', 'loaders/OBJLoader.js', 'loaders/STLLoader.js', 'utils/BufferGeometryUtils.js']:
@@ -192,7 +195,7 @@ imports['three/addons/loaders/GLTFLoader.js'] = b64(gltf.replace("'../utils/Buff
 fonts = (v / 'fonts/fonts.css').read_text()
 fonts = re.sub(r'url\(([^)]+\.woff2)\)', lambda f: 'url(' + b64((v / 'fonts' / f.group(1)).read_bytes(), 'font/woff2') + ')', fonts)
 
-static = ('<script type="importmap">' + json.dumps({'imports': imports}) + '</script>\n<style>' + fonts + '</style>\n' + sounds_tag())
+static = ('<script type="importmap">' + json.dumps({'imports': imports}) + '</script>\n<style>' + fonts + '</style>\n' + manifold_tag() + sounds_tag())
 out = html.replace(m.group(0), static)
 (root / 'dist').mkdir(exist_ok=True)
 p = root / 'dist/pretty-dice-offline.html'

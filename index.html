@@ -9,8 +9,8 @@
 <script>
 /* Library loader: CDN first, then the local vendor/ folder if the CDN cannot be reached (offline use). ?libs=local or ?libs=cdn forces one. */
 (function(){
-  var V='three@0.160.0', CDN={"three":"https://cdn.jsdelivr.net/npm/"+V+"/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","three/addons/":"https://cdn.jsdelivr.net/npm/"+V+"/examples/jsm/"};
-  var LOCAL={"three":"./vendor/three/build/three.module.js","cannon-es":"./vendor/cannon-es/dist/cannon-es.js","three/addons/":"./vendor/three/examples/jsm/"};
+  var V='three@0.160.0', CDN={"three":"https://cdn.jsdelivr.net/npm/"+V+"/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","three/addons/":"https://cdn.jsdelivr.net/npm/"+V+"/examples/jsm/","manifold-3d":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"};
+  var LOCAL={"three":"./vendor/three/build/three.module.js","cannon-es":"./vendor/cannon-es/dist/cannon-es.js","three/addons/":"./vendor/three/examples/jsm/","manifold-3d":"./vendor/manifold-3d/manifold.js"};
   CDN["pd-games"]=LOCAL["pd-games"]="./games/index.js";   /* pure rules engine, see docs/design/games-engine.md; build-static.py inlines games/*.js */
   var FONTS_CDN="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;800&family=Uncial+Antiqua&family=Metamorphous&display=swap";
   var force=new URLSearchParams(location.search).get('libs');
@@ -252,6 +252,7 @@
     <div class="grid two"><button id="exppng">PNG</button><button id="expjpg">JPG</button></div>
     <div class="row" style="margin-top:6px"><label>Name</label><input id="dname" type="text" maxlength="80" placeholder="e.g. Giant club attack" style="flex:2;min-width:0;font:inherit;color:var(--ink);background:#1d212c;border:1px solid var(--line);border-radius:6px;padding:6px"></div>
     <div class="grid two" style="margin-top:6px"><button id="savejson">Save design</button><button id="loadjson">Load design</button></div>
+    <div id="exp3dhost" style="margin-top:6px"></div>
     <input type="file" id="bagfile" hidden>
     <input type="file" id="jsonfile" hidden>   <!-- no accept filter: phones label saved .json files text/plain or octet-stream and grey them out -->
   </div>
