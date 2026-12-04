@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { V, range, signs, PHI as PHI_ } from './util.js';
 import { TUNED, TUNED_META, TUNED_Q } from './oddball-tuned.js';
+import { isAmbiguous, UL_HALF_H } from './faceink.js';
 
 /* ---------- point groups as closed sets of 3x3 matrices (row-major arrays of 9) ---------- */
 const mul=(a,b)=>{ const o=new Array(9); for(let r=0;r<3;r++)for(let c=0;c<3;c++) o[r*3+c]=a[r*3]*b[c]+a[r*3+1]*b[3+c]+a[r*3+2]*b[6+c]; return o; };
@@ -106,7 +107,8 @@ export function itemPoint(f,o){ const fr=faceFrame(f), [x,y]=itemXY(o); return f
  *  (atlas.js shrinks the real text if a font is wider than the box), so the box covers the drawn glyph. */
 export const GLYPH_W=.9, GLYPH_H=1.1, GLYPH_STROKE=.05, NUM_CAP=1.1, NUM_MIN=.12, NUM_MARGIN=.1, NUM_GAP=.05;
 export const CELL_HALF=1.55;
-export const numBox=(txt,size)=>({hw:(String(txt).length*GLYPH_W/2+GLYPH_STROKE)*size, hh:(GLYPH_H/2+GLYPH_STROKE)*size});
+/* An ambiguous number (6, 9, 68 ...; faceink.js isAmbiguous) carries an underline below the ink, so its box reserves the room (symmetric about the ink centre, whether or not the underline setting is on, so a placement never depends on the setting). */
+export const numBox=(txt,size)=>({hw:(String(txt).length*GLYPH_W/2+GLYPH_STROKE)*size, hh:(Math.max(GLYPH_H/2,isAmbiguous(txt)?UL_HALF_H:0)+GLYPH_STROKE)*size});
 const clipHalf=(poly,ox,oy,c)=>{ const out=[]; for(let i=0;i<poly.length;i++){ const a=poly[i], b=poly[(i+1)%poly.length], da=a[0]*ox+a[1]*oy-c, db=b[0]*ox+b[1]*oy-c;
   if(da<=1e-12) out.push(a); if((da<=1e-12)!==(db<=1e-12)){ const t=da/(da-db); out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]); } } return out; };
 const nearestIn=(poly,hp,x,y)=>{ if(hp.every(([ox,oy,c])=>x*ox+y*oy<=c+1e-9)) return [x,y]; let best=null,bd=1e18;

@@ -66,7 +66,7 @@ const GRAV_LO=1/64, GRAV_HI=2;   // today's feel (.0436x, about 1/23) lies below
 /* PD-169 rework, measured: a die dropped 10 u in the live sim takes 0.7666 s at -34 u/s2 vs sqrt(2h/g)=0.7670 s (world.step(1/60,dt,4): no time scale, no speed multiplier; damping .04/s is negligible), so the 0.0436x factor is exact: at true 1x a 20 mm d20 falls 16 u (0.2 m) in 0.2 s and today's table is about 4.8x slower than real life in time (1/23 the gravity). A throw is scaled by throwK() so it covers the same path at any gravity. */
 const gravFromPos=p=>GRAV_LO*Math.pow(GRAV_HI/GRAV_LO,Math.max(0,Math.min(1,p))), gravToPos=x=>Math.log(Math.max(GRAV_LO,Math.min(GRAV_HI,x))/GRAV_LO)/Math.log(GRAV_HI/GRAV_LO);
 const DEFAULTS={gravity:GRAV_DEF, shape:'d20', oddPick:'', substrate:'swirl', palettes:{}, paint:'#ffffff', paintMode:'auto', scale:1.6, radius:.04, font:'cinzel',
-  shake:false, numSize:.65, numRot:0, d4Style:'tips', d6Style:'numbers', panel:0, panelDepth:.5, numRaised:false, numPaint:true, patina:0, filigree:'none', filiFill:true, enamelSame:true, enamel:'#c9a24a', numDepth:2.2, numSoft:3, spin:.3, bounce:.4, fricDice:.15, fricMat:.2, zoom:1, rollZoom:1, glitter:.5, bubbles:.3, clarity:.6, randshape:false, sound:false, soundBk:'mix', soundMix:.9, soundMixMode:'layer', surfaceMat:'leather', ringLevel:.5, spatialWidth:.5, rumble:false, autoReroll:false, volume:.6, inclusion:'none', inclSize:.7, inclTurn:35, inclY:0, polish:.5, stone:'marble', stoneAccent:.5, notation:'2d6+d20+3', off:[11,23,37], seed:1, randsub:true, expsize:'2048'};
+  shake:false, numSize:.65, numRot:0, d4Style:'tips', d6Style:'numbers', panel:0, panelDepth:.5, numRaised:false, numPaint:true, numUnderline:true, patina:0, filigree:'none', filiFill:true, enamelSame:true, enamel:'#c9a24a', numDepth:2.2, numSoft:3, spin:.3, bounce:.4, fricDice:.15, fricMat:.2, zoom:1, rollZoom:1, glitter:.5, bubbles:.3, clarity:.6, randshape:false, sound:false, soundBk:'mix', soundMix:.9, soundMixMode:'layer', surfaceMat:'leather', ringLevel:.5, spatialWidth:.5, rumble:false, autoReroll:false, volume:.6, inclusion:'none', inclSize:.7, inclTurn:35, inclY:0, polish:.5, stone:'marble', stoneAccent:.5, notation:'2d6+d20+3', off:[11,23,37], seed:1, randsub:true, expsize:'2048'};
 const state=structuredClone(DEFAULTS); bindState(state);
 const STORE='prettydice.v1', BAG_STORE='prettydice.bag.v1';
 let bag=null;   // the dice bag (see docs/design/dice-bag-design.md); null until boot builds or restores it
@@ -298,7 +298,7 @@ function buildDiceNow(keepRoll){
   specs.forEach(s=>{
     const own=s.design?lookFor(s.design):null, L=own||state;   // the look this die is made from
     const R=Math.max(...s.verts.map(v=>v.length())); s.verts.forEach(v=>v.multiplyScalar(1/R));
-    const key=[s.name,s.labels.join(','),L.font,L.numSoft,L.d4Style,L.d6Style,L.radius,L.numSize,L.numRot,L.panel,L.panelDepth,L.filigree,s.glyphs?s.glyphs.map(g=>g.id).join(','):''].join('|');
+    const key=[s.name,s.labels.join(','),L.font,L.numSoft,L.numUnderline,L.d4Style,L.d6Style,L.radius,L.numSize,L.numRot,L.panel,L.panelDepth,L.filigree,s.glyphs?s.glyphs.map(g=>g.id).join(','):''].join('|');
     let part=nextParts.get(key)||partCache.get(key);
     if(!part){
       const SH=SHAPES[s.id]||{}; let faces=hull(s.verts), labs=SH.labelFaces?SH.labelFaces(faces):assignLabels(faces,s.labels), cellCap=null;
@@ -311,7 +311,7 @@ function buildDiceNow(keepRoll){
       } else if(faces.length===6&&s.labels.length===6&&L.d6Style==='pips'&&!s.glyphs&&SH.layout!=='edges') opts={layout:'pips'};   // not on the read-down d6 trapezohedron: its numbers sit at the antipode, pips would print the face that is down
       else if(SH.layout==='edges'&&!s.glyphs) opts={layout:'edges',edges:SH.edgeNumbers(faces,labs)};   // long dice: numbers near the long edges, read the face that is down
       if(faces.length>60) opts={...opts,shrink:.5};
-      const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize}:opts), geo=buildGeometry(faces,atlas,SH.smooth&&SH.sides<5?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap});
+      const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize,underline:L.numUnderline}:{...opts,underline:L.numUnderline}), geo=buildGeometry(faces,atlas,SH.smooth&&SH.sides<5?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap});
       part={faces,labs,atlas,geo};
     }
     nextParts.set(key,part);
@@ -404,7 +404,7 @@ const lookHistoryReset=()=>{ clearTimeout(hTimer); hTimer=null; history=[snapsho
 function loadLookNow(json,name,rebuild=false){ bagLoading++; try{ applyDesign(name!=null?{...json,name}:json); }finally{ bagLoading--; } if(rebuild) ensureFont(state.font).then(()=>buildDice()); lookHistoryReset(); }   // a look-only load whose state change is synchronous and which leaves the dice rebuild to the caller (a rebuild after the fact would drop the lobby's Play room)
 
 /* ---------- undo / redo of design settings ---------- */
-const DESIGN_KEYS=['inclusion','inclSize','inclTurn','inclY','polish','shape','substrate','stone','stoneAccent','palettes','paint','paintMode','scale','off','radius','font','numSize','numRot','numDepth','numSoft','d4Style','d6Style','panel','panelDepth','numRaised','numPaint','patina','filigree','filiFill','enamelSame','enamel','glitter','bubbles','clarity','notation','seed'];
+const DESIGN_KEYS=['inclusion','inclSize','inclTurn','inclY','polish','shape','substrate','stone','stoneAccent','palettes','paint','paintMode','scale','off','radius','font','numSize','numRot','numDepth','numSoft','d4Style','d6Style','panel','panelDepth','numRaised','numPaint','numUnderline','patina','filigree','filiFill','enamelSame','enamel','glitter','bubbles','clarity','notation','seed'];
 const snapshot=()=>JSON.stringify(Object.fromEntries(DESIGN_KEYS.map(k=>[k,state[k]])));
 let history=[], hIdx=-1, hTimer=null;
 function checkpoint(){                                   // record the current design if it differs from the last recorded one
@@ -657,7 +657,7 @@ function syncUI(){
   { const {c,mod}=counts(); STEP_TYPES.forEach(t=>document.querySelector(`#steppers [data-n="${t}"]`).textContent=c[t]); $('modv').textContent=mod; if(document.activeElement!==$('notation')) $('notation').value=curNotation(); if(parseNotation(state.notation).error===undefined) $('noterr').textContent=''; }
   $('stonectl').hidden=state.substrate!=='marble'; $('stone').value=state.stone;
   $('incl').value=state.inclusion; $('inclctl').hidden=state.inclusion==='none'; $('epoxyctl').hidden=state.substrate!=='epoxy'; $('randshape').checked=state.randshape;
-  reliefSync(); $('numpaint').checked=state.numPaint; $('filigree').value=state.filigree; $('filifill').checked=state.filiFill; $('enamelsame').checked=state.enamelSame; $('enamel').value=state.enamel; $('enamel').disabled=state.enamelSame;
+  reliefSync(); $('numpaint').checked=state.numPaint; $('numul').checked=state.numUnderline; $('filigree').value=state.filigree; $('filifill').checked=state.filiFill; $('enamelsame').checked=state.enamelSame; $('enamel').value=state.enamel; $('enamel').disabled=state.enamelSame;
   $('d4style').value=state.d4Style; $('d6style').value=state.d6Style; $('font').value=state.font; $('numrotv').textContent=state.numRot+'°';
 }
 const NUM_MIN=.45, NUM_MAX=5;   // number size, as a fraction of the face inradius: tiny print is no use, jumbo print is cropped by the face edges on purpose
@@ -685,6 +685,7 @@ const panelRelief=()=>setTimeout(()=>{ if(state.panel<=0&&state.numRaised){ chec
 $('panel').addEventListener('input',panelRelief); $('panel').addEventListener('change',panelRelief);
 $('numstyle').onchange=e=>{ checkpoint(); state.numRaised=e.target.value==='raised'; applyLook(); };
 $('numpaint').onchange=e=>{ checkpoint(); state.numPaint=e.target.checked; applyLook(); };
+$('numul').onchange=e=>{ checkpoint(); state.numUnderline=e.target.checked; scheduleRebuild(); applyLook(); };   // underline under 6, 9 and other numbers that read as another number upside down: it is drawn into the atlas, so the dice are rebuilt
 $('filigree').onchange=e=>{ checkpoint(); state.filigree=e.target.value; scheduleRebuild(); applyLook(); };
 $('filifill').onchange=e=>{ checkpoint(); state.filiFill=e.target.checked; applyLook(); };
 $('enamelsame').onchange=e=>{ checkpoint(); state.enamelSame=e.target.checked; applyLook(); };
@@ -727,7 +728,7 @@ $('exppng').onclick=()=>exportImage('png'); $('expjpg').onclick=()=>exportImage(
 /* ---------- design file: versioned JSON (see docs/design/design-format.md) ---------- */
 function designToJSON(){ return {format:'pretty-dice', version:1, name:($('dname').value||'').trim().slice(0,80), shape:state.shape, substrate:state.substrate, colors:[...state.colors],
   paint:state.paint, paint_mode:state.paintMode, pattern:{scale:state.scale, offset:[...state.off], seed:state.seed},
-  finish:{polish:state.polish}, inclusion:{type:state.inclusion==='custom'?'none':state.inclusion,size:state.inclSize,turn_deg:state.inclTurn,height:state.inclY}, notation:state.notation, stone:{type:state.stone,accent:state.stoneAccent}, edge_radius:state.radius, resin:{glitter:state.glitter,bubbles:state.bubbles,clarity:state.clarity}, numbers:{font:state.font, size:state.numSize, rotation_deg:state.numRot, d4_style:state.d4Style, d6_style:state.d6Style, depth:state.numDepth, softness:state.numSoft},
+  finish:{polish:state.polish}, inclusion:{type:state.inclusion==='custom'?'none':state.inclusion,size:state.inclSize,turn_deg:state.inclTurn,height:state.inclY}, notation:state.notation, stone:{type:state.stone,accent:state.stoneAccent}, edge_radius:state.radius, resin:{glitter:state.glitter,bubbles:state.bubbles,clarity:state.clarity}, numbers:{font:state.font, size:state.numSize, rotation_deg:state.numRot, d4_style:state.d4Style, d6_style:state.d6Style, depth:state.numDepth, softness:state.numSoft, underline:state.numUnderline},
   relief:{panel:state.panel, panel_depth:state.panelDepth, numbers:state.numRaised?'raised':'inset', paint_numbers:state.numPaint, patina:state.patina}, filigree:{style:state.filigree, filled:state.filiFill, enamel:state.enamelSame?null:state.enamel}}; }
 /* A validated design file as a look: an object with the same keys as `state` (colours in .colors). Pure, so the dice of a mixed set can each use their own. */
 function lookFromDesign(d){
@@ -743,7 +744,7 @@ function lookFromDesign(d){
   L.radius=num(d.edge_radius,0,.15,.04); L.polish=num((d.finish||{}).polish,0,1,.5);
   { const ic=d.inclusion||{}; L.inclusion=MODELS[ic.type]?ic.type:'none'; L.inclSize=num(ic.size,.15,.9,.55); L.inclTurn=num(ic.turn_deg,-180,180,0); L.inclY=num(ic.height,-.6,.6,0); } const rs=d.resin||{}; L.glitter=num(rs.glitter,0,1,.5); L.bubbles=num(rs.bubbles,0,1,.3); L.clarity=num(rs.clarity,.2,1,.6);
   L.font=FONTS[n.font]?n.font:'cinzel'; L.numSize=num(n.size,NUM_MIN,NUM_MAX,.65); L.numRot=num(n.rotation_deg,-180,180,0); L.d4Style=n.d4_style==='center'?'center':'tips'; L.d6Style=n.d6_style==='pips'?'pips':'numbers';
-  L.numDepth=num(n.depth,0,6,2.2); L.numSoft=num(n.softness,.5,10,3);
+  L.numUnderline=n.underline!==false; L.numDepth=num(n.depth,0,6,2.2); L.numSoft=num(n.softness,.5,10,3);
   { const rl=d.relief||{}, fg=d.filigree||{}; L.panel=num(rl.panel,0,.3,0); L.panelDepth=num(rl.panel_depth,0,1,.5); L.numRaised=rl.numbers==='raised'&&L.panel>0;   /* PD-142.38.14: raised numbers need a face panel; older saves with Raised and no panel load as Inset */ L.numPaint=rl.paint_numbers!==false; L.patina=num(rl.patina,0,1,0);
     L.filigree=['scroll','beads','deco'].includes(fg.style)?fg.style:'none'; L.filiFill=fg.filled!==false; L.enamelSame=!hex(fg.enamel); L.enamel=hex(fg.enamel)?fg.enamel:'#c9a24a'; }
   return L;
@@ -944,7 +945,7 @@ function picGear(){ if(picKit) return picKit; const sc=new THREE.Scene(); sc.env
 async function picDie(j){
   const L=lookFromDesign(j); await ensureFont(L.font);
   const spec=SHAPES.d20, verts=spec.verts(), R=Math.max(...verts.map(v=>v.length())); verts.forEach(v=>v.multiplyScalar(1/R));
-  const faces=hull(verts), labs=assignLabels(faces,spec.labels), atlas=makeAtlas(faces.length,labs,L.font,L.numSoft,false,L.filigree!=='none'?{big:true,numSize:L.numSize}:{}),
+  const faces=hull(verts), labs=assignLabels(faces,spec.labels), atlas=makeAtlas(faces.length,labs,L.font,L.numSoft,false,L.filigree!=='none'?{big:true,numSize:L.numSize,underline:L.numUnderline}:{underline:L.numUnderline}),
     geo=buildGeometry(faces,atlas,spec.smooth&&spec.sides<5?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft}), uni=makeUniforms(), mat=makeMaterial(atlas,uni);
   paintLook(L,uni,[mat]);
   const mesh=new THREE.Mesh(geo,mat);
