@@ -8,7 +8,8 @@ export const STRADDLE_FAMILIES=new Set(['odd','long','tuned']);   // registry fa
 export const TILT_MAX=58*Math.PI/180;                              // a face tilted more than this from the decal plane would distort the glyph too much: it is left out of the union
 export const MIN_REL=.4;                                           // a straddling numeral must have a cap height of at least this many inradii of its face, or that value keeps the in-face numerals
 export const DECAL_CAP=.4;                                         // a straddling numeral is at most this fraction of the extent (2 x inradius) of a typical numbered face: cap height <= 2 x .4 x median inradius = .8 inradii
-export const DECAL_SMALL_EXP=3, DECAL_BIG_MAX=1.5;                 // Size slider -> glyph scale: numSize/.65 above the default (at most DECAL_BIG_MAX), (numSize/.65)^3 below it, so the slider minimum (.45) prints at a third of the default
+export const DECAL_SMALL_EXP=3;
+export const DECAL_BIG_MAX=1.5;                 // Size slider -> glyph scale: numSize/.65 above the default (at most DECAL_BIG_MAX), (numSize/.65)^3 below it, so the slider minimum (.45) prints at a third of the default
 export function decalScale(numSize){ const k=numSize/.65; return k>=1?Math.min(DECAL_BIG_MAX,k):Math.pow(k,DECAL_SMALL_EXP); }
 const GRID=9, V3=THREE.Vector3, CELL_FIT=1.5;   // CELL_FIT: a piece must stay within this many inradii of its face centre (the atlas cell holds about 1.6 at the default Number size)
 
