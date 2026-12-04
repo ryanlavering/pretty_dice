@@ -67,6 +67,7 @@ const flight = (app, x, vel) => app.run((pd, a) => {
   pd.setGravity(a.x === 'def' ? pd.GRAV.DEF : a.x);
   pd.reseed(118);   // the launch speed is 13 + 7*rng(): the same draw in every run, or the ratios below measure the rng (reload-dependent), not the gravity scaling
   pd.startRoll(true, false, a.vel);
+  pd.bodies.forEach((q, i) => { if (i) { q.position.set(100 + 5 * i, 90, 0); q.velocity.set(0, 0, 0); q.angularVelocity.set(0, 0, 0); } });   // the other dice are parked: the apron clamp moves dice that lie near the tray edge, and a neighbour meeting die 0 in the air would be measured instead of the gravity scaling
   const b = pd.bodies, y0 = pd.TABLE_Y, x0 = b[0].position.x, vy0 = b[0].velocity.y; let top = -1e9, reach = 0, air = 0, left = false;
   for (let i = 0; i < 1500; i++) { pd.drift(1); const y = b[0].position.y; top = Math.max(top, y - y0);
     if (y - y0 > 3) left = true; if (left && y - y0 < 1.4) { reach = Math.abs(b[0].position.x - x0); air = i / 60; break; } }
@@ -74,7 +75,7 @@ const flight = (app, x, vel) => app.run((pd, a) => {
 }, { x, vel });
 
 test('a flick throws the same arc at low, default and high gravity (PD-199: the arc is the same up to the extra lift above default gravity; launch speed and airtime scale with sqrt g)', async ({ app, page }) => {
-  await app.open({ query: 'seed=5' });
+  await app.open({ query: 'seed=5&shape=custom&notation=12d6' });   // a wide tray: the flick must not meet the wall slab in the first instants, or the apex measures the bounce
   const vel = { x: 22, z: 0 };
   const def = await flight(app, 'def', vel);
   expect(def.g).toBe(34); expect(def.top).toBeGreaterThan(3); expect(def.air).toBeGreaterThan(.2);
