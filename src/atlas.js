@@ -1,6 +1,6 @@
 // Number atlas: the bump and paint-mask canvases with the face numbers, pips or d4 tip numbers (4.1 factoring step S3).
 import * as THREE from 'three';
-import { drawFaceInk, isAmbiguous, UL_GAP, UL_THICK } from './faceink.js';
+import { drawFaceInk, ambiguousLabels, UL_GAP, UL_THICK } from './faceink.js';
 
 /* ---------- number atlas (bump + paint mask) ---------- */
 const LITE_CLIP=typeof location!=='undefined'&&new URLSearchParams(location.search).has('lite');
@@ -15,12 +15,12 @@ export const EDGE_STAGGER=.4;   // long dice (layout 'edges'): numeral cap heigh
 export const LAYOUT_UNIT={tips:80, pips:140, edges:80};                 // atlas px that correspond to one face inradius (geometry scales to match)
 // opts.layout: 'edges' -> opts.edges[i] = [{txt,ang}...] numbers near the long edges of face i, tops pointing at the edge (ang degrees in the face's UV basis, 0 = +u); null labels draw blank; 'tips' -> opts.tips[i] = the 3 corner numbers of triangular face i; 'pips' -> labels are 1..6 drawn as dots
 export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2: percentile (tens) die prints 00, 10 ... 90
-  const cols=Math.ceil(Math.sqrt(N)), rows=Math.ceil(N/cols), F=FONTS[fontKey]||FONTS.cinzel, mark=opts.mark||'dot', ul=mark==='underline';   // opts.mark: 'dot' (default: plain 6 and 9 print "6." "9.", not on the percentile die), 'underline' (ambiguous numbers, faceink.js isAmbiguous, get an underline), 'none'
+  const cols=Math.ceil(Math.sqrt(N)), rows=Math.ceil(N/cols), F=FONTS[fontKey]||FONTS.cinzel, mark=opts.mark||'dot', ul=mark==='underline', amb=opts.amb||ambiguousLabels(labels,pad2);   // opts.mark: 'dot' (default: plain 6 and 9 print "6." "9.", not on the percentile die), 'underline' (ambiguous numbers, faceink.js isAmbiguous, get an underline), 'none'
   let cell=opts.big?384:256;
   if(opts.big&&opts.numSize&&!opts.layout){      // PD-142.38.16: the filigree reaches the face corners (triangle circumradius = 2 x inradius); small print makes the face large in atlas px, so grow the cell until the corner fits
     const m=document.createElement('canvas').getContext('2d'), pxm=labels.some(l=>l!=null&&(pad2?String(l).padStart(2,'0'):String(l)).length>1)?112:136, wt=fontKey==='inter'?800:fontKey==='cinzel'?700:600;
     m.font=`${wt} ${pxm}px ${F.css}`; m.textAlign='center';
-    let hd=1; for(const l of labels){ if(l==null) continue; if(l&&typeof l==='object'){ hd=Math.max(hd,80); continue; } const t=(pad2?String(l).padStart(2,'0'):String(l))+(mark==='dot'&&!pad2&&(l===6||l===9)?'.':''), b=m.measureText(t); hd=Math.max(hd,Math.hypot(b.actualBoundingBoxLeft+b.actualBoundingBoxRight,b.actualBoundingBoxAscent+b.actualBoundingBoxDescent)/2); }
+    let hd=1; for(const l of labels){ if(l==null) continue; if(l&&typeof l==='object'){ hd=Math.max(hd,80); continue; } const t=(pad2?String(l).padStart(2,'0'):String(l))+(mark==='dot'&&amb.has(pad2?String(l).padStart(2,'0'):String(l))?'.':''), b=m.measureText(t); hd=Math.max(hd,Math.hypot(b.actualBoundingBoxLeft+b.actualBoundingBoxRight,b.actualBoundingBoxAscent+b.actualBoundingBoxDescent)/2); }
     const need=2*2.1*hd/opts.numSize;                       // cell side so the farthest corner (2.1 x inradius, a little margin) stays inside
     cell=Math.min(Math.floor(4096/cols), 768, Math.max(384, Math.ceil(need/32)*32)); }
   const ks=opts.shrink||1; if(ks!==1&&!opts.layout) cell=Math.round(cell*ks);   // many-faced oddballs (d120): a smaller cell and print keep the atlas texture small (software GL needed ~40 s for a 2816 px atlas)
@@ -37,12 +37,12 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
           const th=ang*Math.PI/180, centred=o.r===0, Dn=D*(centred?0:EDGE_AT), st=centred?0:D*EDGE_STAGGER*(Math.cos(th)>0?1:-1), t=String(txt);
           let epx=edgePx*(o.size!==undefined?o.size/EDGE_CAP:1); bg.font=`${edgeWeight} ${epx}px ${F.css}`; bg.textAlign='center'; let m=bg.measureText(t);
           if(o.size!==undefined){ const maxW=t.length*GLYPH_W*o.size*D, w=m.actualBoundingBoxLeft+m.actualBoundingBoxRight; if(w>maxW) epx*=maxW/w; }   // clip-safe numerals (oddball.js numBox): a font wider than the model box is shrunk to it
-          items.push({txt:t, x:o.x!==undefined?D*o.x:Dn*Math.cos(th), y:o.x!==undefined?-D*o.y:-Dn*Math.sin(th)-st, rot:-(th-Math.PI/2), css:F.css, weight:edgeWeight, px:epx, stroke:epx*.07, underline:ul}); } }
+          items.push({txt:t, x:o.x!==undefined?D*o.x:Dn*Math.cos(th), y:o.x!==undefined?-D*o.y:-Dn*Math.sin(th)-st, rot:-(th-Math.PI/2), css:F.css, weight:edgeWeight, px:epx, stroke:epx*.07, underline:ul&&amb.has(String(t))}); } }
       if(opts.layout==='edges'&&opts.decals){ inf.decals=[]; opts.decals.forEach((Dc,di)=>{ const pc=Dc.pieces.find(q=>q.j===i); if(!pc) return;   // straddling numerals (straddle.js): this face's piece of the decal, the glyph drawn through the face's affine map
           bg.font=`${edgeWeight} 100px ${F.css}`; bg.textAlign='center'; const t=String(Dc.txt), k=Dc.h*(opts.numScale||1)/h8, mt=bg.measureText(t), fs=Math.min(1,t.length*GLYPH_W*Dc.h*(opts.numScale||1)/((mt.actualBoundingBoxLeft+mt.actualBoundingBoxRight)*k)), m=[pc.w[0]*k,pc.w[1]*k,-pc.w[2]*k,-pc.w[3]*k,pc.w[4],pc.w[5]];
-          Dc.ink={css:F.css,weight:edgeWeight,px:100*fs,stroke:100*fs*.07,underline:ul,k}; items.push({txt:t,m,clip:pc.clip,...Dc.ink}); pc.m=m; inf.decals.push({k:di,m,clip:pc.clip}); }); }
+          Dc.ink={css:F.css,weight:edgeWeight,px:100*fs,stroke:100*fs*.07,underline:ul&&amb.has(String(t)),k}; items.push({txt:t,m,clip:pc.clip,...Dc.ink}); pc.m=m; inf.decals.push({k:di,m,clip:pc.clip}); }); }
       else if(opts.layout==='tips') for(let k=0;k<3;k++){                       // numbers sit in the corners, their tops pointing at the vertex
-        const th=(90+120*k)*Math.PI/180; items.push({txt:String(opts.tips[i][k]), x:D*Math.cos(th), y:-D*Math.sin(th), rot:-(th-Math.PI/2), css:F.css, weight, px, stroke:0, underline:ul}); }
+        const th=(90+120*k)*Math.PI/180; items.push({txt:String(opts.tips[i][k]), x:D*Math.cos(th), y:-D*Math.sin(th), rot:-(th-Math.PI/2), css:F.css, weight, px, stroke:0, underline:ul&&amb.has(String(opts.tips[i][k]))}); }
       for(const [pass,[g,fill,blur]] of [[bg,'#000',soft],[mg,'#fff',0.6]].entries()){
         g.fillStyle=fill; g.filter=blur?`blur(${blur}px)`:'none';
         if(opts.layout==='pips'){ for(const [px_,py_] of PIPS[lab]||[]){ g.beginPath(); g.arc(cx+px_*70,cy-py_*70,21,0,7); g.fill(); } }
@@ -63,11 +63,11 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
       /* the stroke after the fill adds a little weight: thin outline glyphs have to read at phone size */ const [vx,vy,gw,gh]=(lab.vb||'0 0 100 100').split(/[ ,]+/).map(Number), side=px*1.5, kk=side/Math.max(gw,gh), p2=lab._p2||(lab._p2=new Path2D(lab.path)); info.push({halfDiag:Math.hypot(side,side)/2});
       for(const [g,fill,blur] of [[bg,'#000',soft],[mg,'#fff',0.6]]){ g.save(); if(LITE_CLIP){ g.beginPath(); g.rect(cx-cell/2-8,cy-cell/2-8,cell+16,cell+16); g.clip(); } /* ?lite only (test-only profile): clipped to its cell, the blur's temporary layer is cell-sized instead of atlas-sized (seconds per build in software rendering). Not for production: it changes a few blur-edge values by 1 level, so the real render path is untouched */ g.fillStyle=fill; g.filter=blur?`blur(${blur}px)`:'none'; g.translate(cx-side/2+(side-gw*kk)/2,cy-side/2+(side-gh*kk)/2); g.scale(kk,kk); g.translate(-vx,-vy); g.fill(p2,'nonzero'); g.lineJoin='round'; g.lineWidth=Math.max(gw,gh)*.035; g.strokeStyle=fill; g.stroke(p2); g.restore(); g.filter='none'; }
       return; }
-    const txt=show(lab)+(mark==='dot'&&!pad2&&(lab===6||lab===9)?'.':'');
+    const isA=amb.has(show(lab)), txt=show(lab)+(mark==='dot'&&isA?'.':'');
     mg.font=`${weight} ${px}px ${F.css}`; mg.textAlign='center'; const m=mg.measureText(txt);   // align must be set before measuring or the first label is off-centre
-    const w=m.actualBoundingBoxLeft+m.actualBoundingBoxRight, h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent, hu=h/2+(ul&&isAmbiguous(txt)?(UL_GAP+UL_THICK)*h:0);
+    const w=m.actualBoundingBoxLeft+m.actualBoundingBoxRight, h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent, hu=h/2+(ul&&isA?(UL_GAP+UL_THICK)*h:0);
     const inf={halfDiag:Math.hypot(w/2,hu),keep:[]}; info.push(inf);            // text box half-diagonal in atlas px (underline included), used to fit it inside the face
-    const items=[{txt,x:0,y:0,rot:0,css:F.css,weight,px,stroke:0,underline:ul}];
+    const items=[{txt,x:0,y:0,rot:0,css:F.css,weight,px,stroke:0,underline:ul&&isA}];
     for(const [pass,[g,fill,blur]] of [[bg,'#000',soft],[mg,'#fff',0.6]].entries()){
       g.filter=blur?`blur(${blur}px)`:'none'; const keep=drawFaceInk(g,cx,cy,items,fill,cell); if(pass===0) inf.keep=keep;
       g.filter='none';

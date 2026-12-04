@@ -1,6 +1,7 @@
 // Numerals that straddle an edge (docs/design/oddball-dice-design.md, "Straddling numerals"): on barrel, gem and gum dice the numeral for a result sits ON the edge (or vertex) where faces meet, so part of the glyph lies on each adjoining face and it reads as one numeral across the bend.
 // A numeral is a flat DECAL: a glyph on a plane through its anchor with normal n; every face the glyph overlaps shows the orthographic projection of the decal onto that face (one affine map per face, see decalPieces), so the pieces line up by construction for any number of faces.
 import * as THREE from 'three';
+import { ambiguousLabels } from './faceink.js';
 import { antipode, faceFrame, numBox, NUM_CAP, NUM_MARGIN, NUM_GAP } from './oddball.js';
 
 export const STRADDLE_FAMILIES=new Set(['odd','long','tuned']);   // registry families whose numerals straddle edges (the solids keep one numeral inside its face)
@@ -23,7 +24,7 @@ function decalFrame(nd,ni){
  *  fallback = values that could not straddle (no feasible edge anchor with a readable size): those keep their in-face numerals. */
 export function straddlePlan(faces,labs){
   const fr=faces.map(f=>{ try{ return faceFrame(f); }catch(e){ return {r:.3}; } }), numbered=faces.map((f,j)=>labs[j]!=null);
-  const out=[], fallback=[], work=[], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const amb=ambiguousLabels(labs), out=[], fallback=[], work=[], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const FJ=faces.map((g,j)=>{ const f=fr[j]; return numbered[j]&&f.C?{n:g.n.toArray(),d:g.n.dot(g.pts[0]),C:f.C.toArray(),rt:f.right.toArray(),up:f.up.toArray(),r:f.r}:null; });
   faces.forEach((f,i)=>{ if(labs[i]==null) return;
     const {q,hits}=antipode(faces,i), ni=f.n, rref=Math.max(...hits.map(h=>fr[h].r)), capH=NUM_CAP*rref, txt=String(labs[i]);
@@ -34,7 +35,7 @@ export function straddlePlan(faces,labs){
     for(const A of pts){ if(seen.some(s=>s.distanceToSquared(A)<1e-10)) continue; seen.push(A);
       const at=(nd,fr_,h)=>{ const Nn=nd.toArray(), Ar=A.toArray(), Rr=fr_.right.toArray(), Ur=fr_.up.toArray(); // projected polygons of the faces within TILT_MAX of nd; samples of the margin box inside any of them
         const pol=[]; faces.forEach((g,j)=>{ if(!numbered[j]||g.n.angleTo(nd)>TILT_MAX) return; const poly=g.pts.map(p=>[p.clone().sub(A).dot(fr_.right),p.clone().sub(A).dot(fr_.up)]); pol.push({j,poly,sg:area2(poly)>=0?1:-1,nN:dot(FJ[j].n,Nn)}); });
-        const {hw,hh}=numBox(txt,h), ex=hw+NUM_MARGIN*rref, ey=hh+NUM_MARGIN*rref, hit=new Set(); let ok=true;
+        const {hw,hh}=numBox(txt,h,amb.has(txt)), ex=hw+NUM_MARGIN*rref, ey=hh+NUM_MARGIN*rref, hit=new Set(); let ok=true;
         for(let a=0;a<GRID&&ok;a++) for(let b=0;b<GRID;b++){ const x=-ex+2*ex*a/(GRID-1), y=-ey+2*ey*b/(GRID-1); let any=false; for(const P of pol) if(inPoly(P.poly,x,y,P.sg)){ any=true; hit.add(P.j);
             const q=FJ[P.j], p0=[Ar[0]+x*Rr[0]+y*Ur[0],Ar[1]+x*Rr[1]+y*Ur[1],Ar[2]+x*Rr[2]+y*Ur[2]], t=(q.d-dot(q.n,p0))/P.nN, d=[p0[0]+t*Nn[0]-q.C[0],p0[1]+t*Nn[1]-q.C[1],p0[2]+t*Nn[2]-q.C[2]];
             if(Math.abs(dot(d,q.rt))>CELL_FIT*q.r||Math.abs(dot(d,q.up))>CELL_FIT*q.r){ ok=false; break; } }
@@ -50,7 +51,7 @@ export function straddlePlan(faces,labs){
     work.push({i,txt,rref,cands,hmax:Math.max(...cands.map(c=>c.hmax)),q}); });
   const hs=work.map(w=>w.hmax).sort((a,b)=>a-b), hDie=hs.length?hs[(hs.length-1)>>1]:0;
   // place every numeral at the die size x f; two decals may not overlap (they can share a face). The die size shrinks (f < 1) when neighbours clash, which beats dropping values to the in-face print: the best f minimises fallbacks + 0.4 n (1 - f)
-  const clash=(placed,c,h,txt,gap)=>{ const b=numBox(txt,h), g=NUM_GAP*gap; for(const o of placed){ const dist=c.A.distanceTo(o.A); if(dist>Math.hypot(b.hw,b.hh)+Math.hypot(o.hw,o.hh)+g+1e-9) continue;
+  const clash=(placed,c,h,txt,gap)=>{ const b=numBox(txt,h,amb.has(txt)), g=NUM_GAP*gap; for(const o of placed){ const dist=c.A.distanceTo(o.A); if(dist>Math.hypot(b.hw,b.hh)+Math.hypot(o.hw,o.hh)+g+1e-9) continue;
       for(let a=0;a<=8;a++) for(let e=0;e<=8;e++){ const x=-b.hw-g/2+(2*b.hw+g)*a/8, y=-b.hh-g/2+(2*b.hh+g)*e/8, P=c.A.clone().addScaledVector(c.frm.right,x).addScaledVector(c.frm.up,y).sub(o.A);
         if(Math.abs(P.dot(o.n))<.5*(o.hh+o.hw)&&Math.abs(P.dot(o.right))<o.hw+g/2&&Math.abs(P.dot(o.up))<o.hh+g/2) return true; } }
     return false; };
@@ -58,9 +59,9 @@ export function straddlePlan(faces,labs){
     for(const w of work){ const h=Math.min(w.hmax,hDie*f); let pick=null;
       if(h>=MIN_REL*w.rref) for(const c of w.cands){ if(c.hmax<h-1e-9) continue; const r=c.at(c.nd,c.frm,h); if(!r.ok||r.hit.size<2||clash(placed,c,h,w.txt,w.rref)) continue; if(!pick||c.dist<pick.c.dist-1e-9) pick={c,r}; }
       if(!pick){ fb.push(labs[w.i]); continue; }
-      const {c,r}=pick, tilt=Math.max(...[...r.hit].map(j=>faces[j].n.angleTo(c.nd)))*180/Math.PI, bx=numBox(w.txt,h);
+      const {c,r}=pick, tilt=Math.max(...[...r.hit].map(j=>faces[j].n.angleTo(c.nd)))*180/Math.PI, bx=numBox(w.txt,h,amb.has(w.txt));
       placed.push({A:c.A,n:c.nd,right:c.frm.right,up:c.frm.up,hw:bx.hw,hh:bx.hh});
-      res.push({txt:w.txt,i:w.i,A:c.A.toArray(),n:c.nd.toArray(),up:c.frm.up.toArray(),right:c.frm.right.toArray(),h,faces:[...r.hit].sort((a,b)=>a-b),tilt,rel:h/w.rref}); }
+      res.push({txt:w.txt,ul:amb.has(w.txt),i:w.i,A:c.A.toArray(),n:c.nd.toArray(),up:c.frm.up.toArray(),right:c.frm.right.toArray(),h,faces:[...r.hit].sort((a,b)=>a-b),tilt,rel:h/w.rref}); }
     return {res,fb,f,cost:fb.length+.4*work.length*(1-f)}; };
   let best=null; for(const f of [1,.92,.84,.76,.68,.6,.52]){ const t=place(f); if(!best||t.cost<best.cost-1e-9) best=t; if(!t.fb.length) break; }
   out.push(...best.res); fallback.push(...best.fb);

@@ -45,7 +45,7 @@ async function inkCentres(app, { fonts, texts, layout, underline }) {
     for (const fk of a.fonts) { const F = A.FONTS[fk]; if (F.load) await document.fonts.load(F.load);
       for (const txt of a.texts) for (const rot of [0, 90, 180, 270]) {
         const edges = [[{ txt, ang: 90 - rot, x: 0.3, y: -0.2, size: 0.8 }]];
-        const at = a.layout === 'edges' ? A.makeAtlas(1, [1], fk, 0, false, { layout: 'edges', edges, mark: a.underline ? 'underline' : 'none' }) : A.makeAtlas(1, [Number(txt)], fk, 0, false, { mark: a.underline ? 'underline' : 'none' });
+        const at = a.layout === 'edges' ? A.makeAtlas(1, [1], fk, 0, false, { layout: 'edges', edges, amb: new Set(['6', '9', '66', '68', '99'].filter(t => t === txt)), mark: a.underline ? 'underline' : 'none' }) : A.makeAtlas(1, [Number(txt)], fk, 0, false, { amb: new Set(['6', '9', '66', '68', '99'].filter(t => t === txt)), mark: a.underline ? 'underline' : 'none' });
         const c = at.mask.image, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
         for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4] > 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
         const tx = at.cell / 2 + (a.layout === 'edges' ? at.unit * 0.3 : 0), ty = at.cell / 2 + (a.layout === 'edges' ? at.unit * 0.2 : 0);
@@ -68,8 +68,13 @@ test('@quick numerals are centred on their glyph ink (not the font box): every f
 test('@quick underline: ambiguous numbers (6 9 68 69 99 ...) get one below the ink without moving the ink centre; others never; off draws none', async ({ app }) => {
   test.setTimeout(240_000);
   await app.open({ query: 'oddball' });
-  const amb = await app.run(async () => { const { isAmbiguous } = await import('/src/faceink.js'); const all = ['6', '9', '66', '68', '69', '86', '89', '96', '98', '99', '16', '19', '60', '90', '106'], none = ['0', '1', '2', '3', '4', '5', '7', '8', '10', '11', '12', '18', '20', '25', '80', '88', '27', '67', '49']; return { yes: all.filter(isAmbiguous).length === all.length, no: none.filter(isAmbiguous) }; });
-  expect(amb.yes).toBe(true); expect(amb.no).toEqual([]);
+  const amb = await app.run(async () => { const { ambiguousLabels } = await import('/src/faceink.js'); const r = (n, f = 1) => Array.from({ length: n }, (_, i) => i + f), A = (l, p) => [...ambiguousLabels(l, p)].sort(); const d10 = r(10, 0), d00 = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90];
+    return { d6: A(r(6)), d4: A(r(4)), d7: A(r(7)), d9: A(r(9)), d10: A(d10), d12: A(r(12)), d16: A(r(16)), d19: A(r(19)), d20: A(r(20)), d100: A(d00, true), d100plain: A(d00, false), d69: A([6, 9, 69, 96, 11]), solo: A([6, 8, 16, 61]), glyphs: A(['sun', 'moon', '6']), nul: A([null, 6, 9, null]), custom: A([6, 19, 61, 91]) }; });
+  expect(amb.d6).toEqual([]); expect(amb.d4).toEqual([]); expect(amb.d7).toEqual([]);
+  for (const k of ['d9', 'd10', 'd12', 'd16', 'd20']) expect(amb[k], k).toEqual(['6', '9']);
+  expect(amb.d19, 'd19: 16 and 19 turn into 91 and 61, not on the die').toEqual(['6', '9']);
+  expect(amb.d100, 'd%: 60 turns into 09, not on the die').toEqual([]); expect(amb.d100plain).toEqual([]);
+  expect(amb.d69, '69 and 96 read the same turned, so they are never marked').toEqual(['6', '9']); expect(amb.solo, '6 alone: 9 absent').toEqual([]); expect(amb.glyphs).toEqual([]); expect(amb.nul).toEqual(['6', '9']); expect(amb.custom).toEqual(['19', '61']);
   for (const layout of ['edges', 'centre']) {
     const off = await inkCentres(app, { fonts: ['cinzel', 'inter', 'georgia', 'uncial'], texts: ['6', '9', '66', '68', '99', '8', '12'], layout, underline: false });
     const on = await inkCentres(app, { fonts: ['cinzel', 'inter', 'georgia', 'uncial'], texts: ['6', '9', '66', '68', '99', '8', '12'], layout, underline: true });
@@ -84,13 +89,13 @@ test('@quick the underline lies below the ink in the numeral frame, inside the c
   test.setTimeout(240_000);
   await app.open({ query: 'oddball' });
   const r = await app.run(async () => {
-    const O = await import('/src/oddball.js'), F = await import('/src/faceink.js'); const b6 = O.numBox('6', 1), b1 = O.numBox('1', 1), b66 = O.numBox('66', 1);
-    return { hh6: b6.hh, hh1: b1.hh, hw66: b66.hw, hh66: b66.hh, need: F.UL_HALF_H + O.GLYPH_STROKE };
+    const O = await import('/src/oddball.js'), F = await import('/src/faceink.js'); const b6 = O.numBox('6', 1, true), b1 = O.numBox('1', 1, false), b66 = O.numBox('66', 1, true), b6n = O.numBox('6', 1, false);
+    return { hh6n: b6n.hh, hh6: b6.hh, hh1: b1.hh, hw66: b66.hw, hh66: b66.hh, need: F.UL_HALF_H + O.GLYPH_STROKE };
   });
-  expect(r.hh6).toBeGreaterThanOrEqual(r.need - 1e-9); expect(r.hh6).toBeGreaterThan(r.hh1); expect(r.hh66).toBeCloseTo(r.hh6, 9);
+  expect(r.hh6).toBeGreaterThanOrEqual(r.need - 1e-9); expect(r.hh6).toBeGreaterThan(r.hh1); expect(r.hh6n, 'a number that is not ambiguous on this die reserves no underline room').toBeCloseTo(r.hh1, 9); expect(r.hh66).toBeCloseTo(r.hh6, 9);
 });
 
-test('@quick filigree keeps out of the numerals: the tight ink box (with the underline and a small pad) is untouched, the rest of the face still gets ornament', async ({ app }) => {
+test('@quick filigree keeps out of the numerals: nothing within the glyph-shaped margin of the ink (with the underline) is touched, the rest of the face still gets ornament', async ({ app }) => {
   test.setTimeout(240_000);
   await app.open({ query: 'oddball' });
   const res = await app.run(async () => {
@@ -101,13 +106,16 @@ test('@quick filigree keeps out of the numerals: the tight ink box (with the und
         const before = at.mask.image.getContext('2d').getImageData(0, 0, at.cell, at.cell).data.slice(), D = at.unit, S = 1.0 * D, poly = [[-S, -S], [S, -S], [S, S], [-S, S]];
         G.drawFiligree(at, 0, 0, poly, S, 0.03 * S, style, 3, keepOn ? at.info[0].keep : []);
         return { at, before, after: at.mask.image.getContext('2d').getImageData(0, 0, at.cell, at.cell).data }; };
-      const A1 = mk(true), A0 = mk(false), cell = A1.at.cell, keep = A1.at.info[0].keep; let inside = 0, insideFree = 0, outside = 0, big = 0;
-      for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) { const i = (y * cell + x) * 4, px = x + 0.5 - cell / 2, py = y + 0.5 - cell / 2;
-        const isIn = keep.some(k => { const c = Math.cos(-k.rot), s = Math.sin(-k.rot), lx = (px - k.x) * c - (py - k.y) * s, ly = (px - k.x) * s + (py - k.y) * c; return lx > k.l + 1.5 && lx < k.r - 1.5 && ly > k.t + 1.5 && ly < k.b - 1.5; });
-        const d1 = Math.abs(A1.after[i + 1] - A1.before[i + 1]), d0 = Math.abs(A0.after[i + 1] - A0.before[i + 1]);
-        if (isIn) { if (d1 > 0) inside++; if (d0 > 0) insideFree++; } else if (d1 > 0) outside++; }
-      big = keep.length; out[style] = { inside, insideFree, outside, keepN: big }; }
+      const A1 = mk(true), A0 = mk(false), cell = A1.at.cell, keep = A1.at.info[0].keep, ink = new Uint8Array(cell * cell), near = new Uint8Array(cell * cell), far = new Uint8Array(cell * cell);
+      const box = k => (px, py) => { const c = Math.cos(-k.rot), s = Math.sin(-k.rot), lx = (px - k.x) * c - (py - k.y) * s, ly = (px - k.x) * s + (py - k.y) * c; return lx > k.l && lx < k.r && ly > k.t && ly < k.b; };
+      const inBox = keep.map(box); let corner = 0, nearHit = 0, nearFree = 0, outside = 0;
+      for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) if (A1.before[(y * cell + x) * 4 + 1] > 100) ink[y * cell + x] = 1;
+      for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) if (ink[y * cell + x]) { const px = x + 0.5 - cell / 2, py = y + 0.5 - cell / 2, ki = inBox.findIndex(f => f(px, py)); if (ki < 0) continue; const r = Math.ceil(keep[ki].m - 1.5);   // within m (less the antialias edge) of any ink pixel: no filigree
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r && x + dx >= 0 && y + dy >= 0 && x + dx < cell && y + dy < cell) near[(y + dy) * cell + x + dx] = 1; }
+      for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) { const i = (y * cell + x) * 4, px = x + 0.5 - cell / 2, py = y + 0.5 - cell / 2, d1 = Math.abs(A1.after[i + 1] - A1.before[i + 1]), d0 = Math.abs(A0.after[i + 1] - A0.before[i + 1]);
+        if (near[y * cell + x]) { if (d1 > 0) nearHit++; if (d0 > 0) nearFree++; } else if (d1 > 0) { outside++; if (inBox.some(f => f(px, py))) corner++; } }
+      out[style] = { keepN: keep.length, nearHit, nearFree, outside, corner, m: keep[0].m, hasGlyph: keep.every(k => k.txt && k.font && k.tf && k.m > 0) }; }
     return out;
   });
-  for (const [style, r] of Object.entries(res)) { expect(r.keepN, style).toBe(2); expect(r.inside, `${style}: filigree drawn inside a numeral keep-out box`).toBe(0); expect(r.insideFree, `${style}: control: without the keep-out the filigree does reach the numerals`).toBeGreaterThan(0); expect(r.outside, `${style}: filigree still drawn elsewhere`).toBeGreaterThan(200); }
+  for (const [style, r] of Object.entries(res)) { expect(r.keepN, style).toBe(2); expect(r.hasGlyph, `${style}: keep data carries the glyph text, font, frame and margin (export)`).toBe(true); expect(r.nearHit, `${style}: filigree within the margin m of the ink`).toBe(0); expect(r.nearFree, `${style}: control: without the keep-out the filigree does reach the numerals`).toBeGreaterThan(0); expect(r.outside, `${style}: filigree still drawn elsewhere`).toBeGreaterThan(200); expect(r.corner, `${style}: filigree is allowed in the corners of the old rectangle`).toBeGreaterThan(0); }
 });

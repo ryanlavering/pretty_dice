@@ -4,7 +4,7 @@ import { V, range, signs, PHI as PHI_ } from './util.js';
 import { TUNED, TUNED_META, TUNED_Q } from './oddball-tuned.js';
 import { GUM_FLATS } from './oddball-gum.js';
 import { FAIR_DEFAULT, fairPct, fairKind, fairText, passesFair } from './oddball-fairness.js';
-import { isAmbiguous, UL_HALF_H } from './faceink.js';
+import { ambiguousLabels, UL_HALF_H } from './faceink.js';
 
 /* ---------- point groups as closed sets of 3x3 matrices (row-major arrays of 9) ---------- */
 const mul=(a,b)=>{ const o=new Array(9); for(let r=0;r<3;r++)for(let c=0;c<3;c++) o[r*3+c]=a[r*3]*b[c]+a[r*3+1]*b[3+c]+a[r*3+2]*b[6+c]; return o; };
@@ -117,8 +117,8 @@ export const NUM_MIN=.12;
 export const NUM_MARGIN=.1;
 export const NUM_GAP=.05;
 export const CELL_HALF=1.55;
-/* An ambiguous number (6, 9, 68 ...; faceink.js isAmbiguous) carries an underline below the ink, so its box reserves the room (symmetric about the ink centre, whether or not the underline setting is on, so a placement never depends on the setting). */
-export const numBox=(txt,size)=>({hw:(String(txt).length*GLYPH_W/2+GLYPH_STROKE)*size, hh:(Math.max(GLYPH_H/2,isAmbiguous(txt)?UL_HALF_H:0)+GLYPH_STROKE)*size});
+/* An ambiguous number (one that reads as another number of the same die upside down; faceink.js ambiguousLabels, passed as ul) carries an underline below the ink, so its box reserves the room (symmetric about the ink centre, whether or not the underline setting is on, so a placement never depends on the setting). */
+export const numBox=(txt,size,ul)=>({hw:(String(txt).length*GLYPH_W/2+GLYPH_STROKE)*size, hh:(Math.max(GLYPH_H/2,ul?UL_HALF_H:0)+GLYPH_STROKE)*size});
 const clipHalf=(poly,ox,oy,c)=>{ const out=[]; for(let i=0;i<poly.length;i++){ const a=poly[i], b=poly[(i+1)%poly.length], da=a[0]*ox+a[1]*oy-c, db=b[0]*ox+b[1]*oy-c;
   if(da<=1e-12) out.push(a); if((da<=1e-12)!==(db<=1e-12)){ const t=da/(da-db); out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]); } } return out; };
 const nearestIn=(poly,hp,x,y)=>{ if(hp.every(([ox,oy,c])=>x*ox+y*oy<=c+1e-9)) return [x,y]; let best=null,bd=1e18;
@@ -135,7 +135,7 @@ export function boxCorners(b){ const t=b.ang*Math.PI/180, a=[Math.sin(t),-Math.c
 /** Try to place `items` (each {txt,ang,exact}) on one face at cap height `size`: every box inside the face polygon with NUM_MARGIN, boxes apart. Returns the positions or null. edges = [ox,oy,dist] in inradius units. */
 function fitFace(edges,items,size){
   const big=3, regs=[], lim=[[1,0,CELL_HALF],[-1,0,CELL_HALF],[0,1,CELL_HALF],[0,-1,CELL_HALF]];   // lim: the atlas cell holds +-CELL_HALF inradii around the face centre
-  for(const it of items){ const {hw,hh}=numBox(it.txt,size), t=it.ang*Math.PI/180, a=[Math.sin(t),-Math.cos(t)], u=[Math.cos(t),Math.sin(t)];
+  for(const it of items){ const {hw,hh}=numBox(it.txt,size,it.ul), t=it.ang*Math.PI/180, a=[Math.sin(t),-Math.cos(t)], u=[Math.cos(t),Math.sin(t)];
     let poly=[[-big,-big],[big,-big],[big,big],[-big,big]]; const hp=[];
     for(const [ox,oy,dist] of [...edges,...lim]){ const c=dist-NUM_MARGIN-(hw*Math.abs(ox*a[0]+oy*a[1])+hh*Math.abs(ox*u[0]+oy*u[1])); hp.push([ox,oy,c]); poly=clipHalf(poly,ox,oy,c); if(!poly.length) return null; }
     regs.push({poly,hp,hw,hh}); }
@@ -153,7 +153,7 @@ function fitFace(edges,items,size){
  *  Clip-safe placement: the antipode is the start; the numeral box (numBox) is moved to the nearest spot where it lies fully inside the face polygon with NUM_MARGIN, and the size is only reduced when no such spot exists (largest size that fits, at most NUM_CAP; one size per die = the median of the per-face maxima, smaller where a face needs it).
  *  An antipode on an edge or vertex goes to the neighbouring face that has the fewest numerals so far, then the most room; `exact` is the unmoved antipode. */
 export function antipodeItems(faces,labs){
-  const out=faces.map(()=>[]), fr=faces.map(faceFrame);
+  const out=faces.map(()=>[]), fr=faces.map(faceFrame), amb=ambiguousLabels(labs);
   faces.forEach((f,i)=>{ if(labs[i]==null) return;
     let {q,hits}=antipode(faces,i);
     if(!hits.some(h=>labs[h]!=null)){   // the antipode lies on a void face (the sphere gap of a ~gum die): the numeral goes on the numbered flat nearest that direction, at the point where the ray meets its plane (fitFace pulls it inside)
@@ -164,7 +164,7 @@ export function antipodeItems(faces,labs){
     const j=hits.reduce((a,b)=>{ const sa=score(a), sb=score(b); for(let k=0;k<3;k++){ if(Math.abs(sa[k]-sb[k])>1e-6) return sb[k]<sa[k]?b:a; } return a; });
     const F=fr[j], d=q.clone().sub(F.C), nj=faces[j].n, u=faces[i].n.clone().negate(); u.addScaledVector(nj,-u.dot(nj));
     const ang=u.length()<.25?90:Math.atan2(u.dot(F.up),u.dot(F.right))*180/Math.PI;
-    out[j].push({txt:labs[i],x:d.dot(F.right)/F.r,y:d.dot(F.up)/F.r,ang,src:i,size:NUM_CAP,exact:[d.dot(F.right)/F.r,d.dot(F.up)/F.r]}); });
+    out[j].push({txt:labs[i],ul:amb.has(String(labs[i])),x:d.dot(F.right)/F.r,y:d.dot(F.up)/F.r,ang,src:i,size:NUM_CAP,exact:[d.dot(F.right)/F.r,d.dot(F.up)/F.r]}); });
   const edgesOf=(f,F)=>{ const P=f.pts, m=P.length; return P.map((a,k)=>{ const b=P[(k+1)%m], o=new THREE.Vector3().subVectors(b,a).cross(f.n).normalize(); return [o.dot(F.right),o.dot(F.up),-new THREE.Vector3().subVectors(F.C,a).dot(o)/F.r]; }); };
   const fmax=[], E=[];
   faces.forEach((f,j)=>{ const items=out[j]; if(!items.length) return; E[j]=edgesOf(f,fr[j]);

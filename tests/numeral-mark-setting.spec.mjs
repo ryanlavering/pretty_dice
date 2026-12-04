@@ -29,9 +29,9 @@ test('@quick 6/9 mark: dotSupported rule; a chosen dot is drawn as the underline
     const F = await import('/src/faceink.js'), out = { rule: [F.dotSupported('edges'), F.dotSupported(undefined), F.effectiveMark('dot', 'edges'), F.effectiveMark('dot', undefined), F.effectiveMark('none', 'edges'), F.effectiveMark('underline', undefined)] };
     out.def = pd.state.numMark;
     const ink = async (id, mark) => { pd.state.numMark = mark; pd.state.shape = id; pd.state.notation = id; await pd.buildDice(); const c = pd.dice[0].atlas.mask.image, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 0; i < d.length; i += 4) k += d[i] + d[i + 1] + d[i + 2]; return k; };
-    for (const id of ['d20', 'd7', 'd11~gem']) { out[id] = { none: await ink(id, 'none'), ul: await ink(id, 'underline'), dot: await ink(id, 'dot') }; }
+    for (const id of ['d20', 'd9', 'd11~gem']) { out[id] = { none: await ink(id, 'none'), ul: await ink(id, 'underline'), dot: await ink(id, 'dot') }; }
     return out; });
   expect(r.rule).toEqual([false, true, 'underline', 'dot', 'none', 'underline']); expect(r.def).toBe('underline');
   expect(r.d20.dot, 'd20: dot draws "6." (not the underline)').not.toBe(r.d20.ul); expect(r.d20.dot).not.toBe(r.d20.none); expect(r.d20.ul).not.toBe(r.d20.none);
-  for (const id of ['d7', 'd11~gem']) { expect(r[id].dot, `${id}: dot is drawn as the underline`).toBe(r[id].ul); expect(r[id].none, `${id}: none draws less`).toBeLessThan(r[id].ul); }
+  for (const id of ['d9', 'd11~gem']) { expect(r[id].dot, `${id}: dot is drawn as the underline`).toBe(r[id].ul); expect(r[id].none, `${id}: none draws less`).toBeLessThan(r[id].ul); }
 });

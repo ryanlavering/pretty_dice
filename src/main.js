@@ -9,7 +9,7 @@ import { PHI, mulberry32, pick, range } from './util.js';
 import { SymGSSolver, permuteCollider, rollOrderRng } from './contact-order.js';
 import { ENGINE_VERSION, WALLS_DEFAULT, APRON_DEFAULT, WALLH_DEFAULT } from './engine-version.js';
 import { SHAPES, assignLabels, hull, canonShape, registerRound } from './polyhedra.js';
-import { effectiveMark } from './faceink.js';
+import { effectiveMark, ambiguousLabels } from './faceink.js';
 import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, supportedSides, describeShape, faceHint, mappedTag, parseRoundId, roundId, hasRound, ROUND_MIN } from './oddball.js';
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
 import { buildGeometry, edgesFrames } from './geometry.js';
@@ -317,7 +317,7 @@ function buildDiceNow(keepRoll){
           const nCell=cellCap!=null?cellCap+1:faces.length, plan=straddlePlan(faces,labs), fr=edgesFrames(faces,SH.smooth&&SH.sides<5?0:L.radius,L.numSize,{cols:Math.ceil(Math.sqrt(nCell)),unit:LAYOUT_UNIT.edges*(faces.length>60?.5:1),cellCap}), fb=new Set(plan.fallback.map(String));
           opts.edges=opts.edges.map(arr=>arr&&arr.filter(it=>fb.has(String(it.txt)))); opts.decals=decalPieces(plan,fr); opts.numScale=L.numSize/.65;   /* the Number size setting scales the decals like the in-face numerals */ opts.straddle={fallback:plan.fallback,n:plan.decals.length,hDie:plan.hDie}; } }   // long dice: numbers near the long edges, read the face that is down
       if(faces.length>60) opts={...opts,shrink:.5};
-      const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize,mark:effectiveMark(L.numMark,opts.layout)}:{...opts,mark:effectiveMark(L.numMark,opts.layout)}), geo=buildGeometry(faces,atlas,SH.smooth&&SH.sides<5?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap});
+      const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,big:true,numSize:L.numSize,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}:{...opts,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}), geo=buildGeometry(faces,atlas,SH.smooth&&SH.sides<5?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap});
       part={faces,labs,atlas,geo,straddle:opts.straddle||null};
     }
     nextParts.set(key,part);
