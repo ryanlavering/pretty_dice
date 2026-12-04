@@ -23,14 +23,21 @@ export function drawNumeral(g, txt, x, y, rot, o){
   return {w,h,ul,keep:{x,y,rot,l:-hw-pad,r:hw+pad,t:top-pad,b:bottom+pad}};
 }
 
-/** All of one face's ink: items = [{txt,x,y,rot,css,weight,px,stroke,underline}] (x,y in px from the cell centre (cx,cy), y down). Returns the keep-out boxes (cell-centre coordinates). */
-export function drawFaceInk(g, cx, cy, items, fill){
-  const keep=[]; for(const it of items){ const k=drawNumeral(g,it.txt,cx+it.x,cy+it.y,it.rot,{css:it.css,weight:it.weight,px:it.px,stroke:it.stroke,underline:it.underline,fill}).keep; k.x=it.x; k.y=it.y; keep.push(k); }
+/** All of one face's ink: items = [{txt,x,y,rot,css,weight,px,stroke,underline}] (x,y in px from the cell centre (cx,cy), y down). Returns the keep-out boxes (cell-centre coordinates; a straddling piece gives {poly}). An item with `m` (+ `clip`) is one face's piece of a straddling numeral. */
+export function drawFaceInk(g, cx, cy, items, fill, cell){
+  const keep=[];
+  for(const it of items){
+    if(it.m){ /* a piece of a straddling numeral (straddle.js decal): the glyph is drawn through the affine map it.m (glyph px -> cell px from the cell centre), clipped to this face's polygon it.clip (and the cell), so the pieces on the faces it spans line up */
+      g.save(); g.beginPath(); g.rect(cx-cell/2,cy-cell/2,cell,cell); g.clip(); g.beginPath(); it.clip.forEach(([px,py],i)=>i?g.lineTo(cx+px,cy+py):g.moveTo(cx+px,cy+py)); g.closePath(); g.clip();
+      g.translate(cx,cy); g.transform(...it.m);
+      const k=drawNumeral(g,it.txt,0,0,0,{css:it.css,weight:it.weight,px:it.px,stroke:it.stroke,underline:it.underline,fill}).keep, [a,b,c,d,e,f]=it.m;
+      g.restore(); keep.push({poly:[[k.l,k.t],[k.r,k.t],[k.r,k.b],[k.l,k.b]].map(([X,Y])=>[a*X+c*Y+e,b*X+d*Y+f])}); continue; }
+    const k=drawNumeral(g,it.txt,cx+it.x,cy+it.y,it.rot,{css:it.css,weight:it.weight,px:it.px,stroke:it.stroke,underline:it.underline,fill}).keep; k.x=it.x; k.y=it.y; keep.push(k); }
   return keep;
 }
 
 /** Clip g (origin at the cell centre) so nothing is drawn inside the keep-out boxes of the face. */
 export function clipOutKeep(g, cell, keep){
-  for(const k of keep||[]){ const c=Math.cos(k.rot), s=Math.sin(k.rot); g.beginPath(); g.rect(-cell/2,-cell/2,cell,cell);
-    [[k.l,k.t],[k.r,k.t],[k.r,k.b],[k.l,k.b]].forEach(([a,b],i)=>{ const px=k.x+a*c-b*s, py=k.y+a*s+b*c; i?g.lineTo(px,py):g.moveTo(px,py); }); g.closePath(); g.clip('evenodd'); }
+  for(const k of keep||[]){ const c=Math.cos(k.rot||0), s=Math.sin(k.rot||0); g.beginPath(); g.rect(-cell/2,-cell/2,cell,cell);
+    (k.poly||[[k.l,k.t],[k.r,k.t],[k.r,k.b],[k.l,k.b]].map(([a,b])=>[k.x+a*c-b*s,k.y+a*s+b*c])).forEach(([px,py],i)=>{ i?g.lineTo(px,py):g.moveTo(px,py); }); g.closePath(); g.clip('evenodd'); }
 }

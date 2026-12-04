@@ -44,6 +44,28 @@ export function drawFiligree(atlas,col,row,poly,rp,insetPx,style,soft,keep){    
 
 /* Many-faced oddballs (d120, shrink atlas): the faces are small triangles, so each numeral is fitted to its own face (a 2-digit number is not held to the size of '120') and the print is 1.25 x larger; the text box corner then sits at .81 of the inradius, inside the .78 rim limit with the glyph stroke, which is the box diagonal, not the glyph. */
 const SMALL_FACE_FILL=1.25;
+
+/** The face frames buildGeometry builds for layout 'edges' (shrunk, rounded faces; up = the die's long axis projected on the face, right = up x n), computed without an atlas so the numerals that straddle edges can be projected into each face's cell before the atlas is drawn.
+ *  o = {cols, unit, cellCap}: atlas columns, atlas px per face inradius (atlas.unit) and the numbered-cell cap of truncated spheres. Returns [{C,n,up,right,r,opx,col,row,pts}] with pts the (rounded) face corners; the cell px of a point p of face i is ((p-C).right/opx, -(p-C).up/opx) from the cell centre. */
+export function edgesFrames(faces, radius, numSize, o){
+  if(radius>0){
+    const R=Math.min(radius, 0.3*Math.min(...faces.map(f=>f.d))), byV=new Map(); faces.forEach(f=>f.idx.forEach(v=>{if(!byV.has(v))byV.set(v,[]); byV.get(v).push(f);}));
+    const SV=new Map();
+    for(const [v,fs] of byV){ const A=new THREE.Matrix3().set(0,0,0,0,0,0,0,0,0), b=new THREE.Vector3(), e=A.elements;
+      for(const f of fs){ const n=f.n, q=[n.x,n.y,n.z]; for(let r=0;r<3;r++)for(let c=0;c<3;c++) e[c*3+r]+=q[r]*q[c]; b.addScaledVector(n,f.d-R); }
+      SV.set(v,b.applyMatrix3(A.invert())); }
+    faces=faces.map(f=>({...f, pts:f.idx.map(v=>SV.get(v).clone().addScaledVector(f.n,R))}));
+  }
+  return faces.map((f,i)=>{
+    const P=f.pts, n=f.n, m=P.length, p0=P[0], C=new THREE.Vector3(); let A=0;
+    for(let k=1;k<m-1;k++){const a=new THREE.Vector3().subVectors(P[k],p0).cross(new THREE.Vector3().subVectors(P[k+1],p0)).length(); C.add(new THREE.Vector3().add(p0).add(P[k]).add(P[k+1]).multiplyScalar(a/3)); A+=a;}
+    C.multiplyScalar(1/A);
+    const up=Math.abs(n.z)>.999?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize(), right=new THREE.Vector3().crossVectors(up,n);
+    let r=1e9; for(let k=0;k<m;k++){const a=P[k],b=P[(k+1)%m],oo=new THREE.Vector3().subVectors(b,a).cross(n).normalize(); r=Math.min(r,-new THREE.Vector3().subVectors(C,a).dot(oo));}
+    const ic=o.cellCap!=null?Math.min(i,o.cellCap):i;
+    return {C,n,up,right,r,opx:(numSize/.65)*r/o.unit,col:ic%o.cols,row:Math.floor(ic/o.cols),pts:P};
+  });
+}
 export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
   const pos=[],nor=[],uv=[],cb=[],rc=[]; let curRC=0; const panelF=opts.panel||0;
   let curCell=[0,0,1,1];

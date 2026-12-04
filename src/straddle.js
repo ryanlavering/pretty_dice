@@ -1,0 +1,80 @@
+// Numerals that straddle an edge (docs/design/oddball-dice-design.md, "Straddling numerals"): on barrel and tuned dice the numeral for a result sits ON the edge (or vertex) where faces meet, so part of the glyph lies on each adjoining face and it reads as one numeral across the bend.
+// A numeral is a flat DECAL: a glyph on a plane through its anchor with normal n; every face the glyph overlaps shows the orthographic projection of the decal onto that face (one affine map per face, see decalPieces), so the pieces line up by construction for any number of faces.
+import * as THREE from 'three';
+import { antipode, faceFrame, numBox, NUM_CAP, NUM_MARGIN, NUM_GAP } from './oddball.js';
+
+export const STRADDLE_FAMILIES=new Set(['odd','long','tuned']);   // registry families whose numerals straddle edges (the solids keep one numeral inside its face)
+export const TILT_MAX=58*Math.PI/180;                              // a face tilted more than this from the decal plane would distort the glyph too much: it is left out of the union
+export const MIN_REL=.4;                                           // a straddling numeral must have a cap height of at least this many inradii of its face, or that value keeps the in-face numerals
+const GRID=9, V3=THREE.Vector3, CELL_FIT=1.5;   // CELL_FIT: a piece must stay within this many inradii of its face centre (the atlas cell holds about 1.6 at the default Number size)
+
+const inPoly=(poly,x,y,sg)=>{ for(let k=0;k<poly.length;k++){ const a=poly[k], b=poly[(k+1)%poly.length]; if(sg*((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))<-1e-7) return false; } return true; };
+const area2=poly=>{ let s=0; for(let k=0;k<poly.length;k++){ const a=poly[k], b=poly[(k+1)%poly.length]; s+=a[0]*b[1]-b[0]*a[1]; } return s; };
+
+/** Decal frame for the numeral of face i at anchor A with normal nd: up = the numeral's top (the up-slope, -n_i projected on the plane; a flat top uses the die's long axis), right = up x nd (as buildGeometry's face frames). */
+function decalFrame(nd,ni){
+  let up=ni.clone().negate(); up.addScaledVector(nd,-up.dot(nd));
+  if(up.length()<.25){ up=new V3(0,0,1).addScaledVector(nd,-nd.z); if(up.length()<.25) up=new V3(1,0,0).addScaledVector(nd,-nd.x); }
+  up.normalize(); return {up,right:new V3().crossVectors(up,nd)};
+}
+
+/** Plan the straddling numerals of a read-down die. faces = hull faces (unrounded), labs = value per face (null = no numeral). Returns {decals, fallback, hDie}:
+ *  decals[k] = {txt,i,A,n,up,right,h,faces,tilt,rel} (A, n, up, right: arrays; h = cap height in world units; faces = the face indices the glyph box (with margin) overlaps; tilt = largest face tilt in degrees; rel = h / the largest inradius at the antipode);
+ *  fallback = values that could not straddle (no feasible edge anchor with a readable size): those keep their in-face numerals. */
+export function straddlePlan(faces,labs){
+  const fr=faces.map(f=>{ try{ return faceFrame(f); }catch(e){ return {r:.3}; } }), numbered=faces.map((f,j)=>labs[j]!=null);
+  const out=[], fallback=[], work=[], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const FJ=faces.map((g,j)=>{ const f=fr[j]; return numbered[j]&&f.C?{n:g.n.toArray(),d:g.n.dot(g.pts[0]),C:f.C.toArray(),rt:f.right.toArray(),up:f.up.toArray(),r:f.r}:null; });
+  faces.forEach((f,i)=>{ if(labs[i]==null) return;
+    const {q,hits}=antipode(faces,i), ni=f.n, rref=Math.max(...hits.map(h=>fr[h].r)), capH=NUM_CAP*rref, txt=String(labs[i]);
+    // candidate anchors: the antipode itself, the nearest point of each edge of the faces it touches, their vertices and edge midpoints
+    const pts=[q.clone()]; for(const h of hits){ const P=faces[h].pts, m=P.length; for(let k=0;k<m;k++){ const a=P[k], b=P[(k+1)%m], ab=b.clone().sub(a), t=Math.max(0,Math.min(1,q.clone().sub(a).dot(ab)/ab.lengthSq()));
+      pts.push(a.clone().addScaledVector(ab,t),a.clone().addScaledVector(ab,.5),a.clone()); } }
+    const cands=[]; const seen=[];
+    for(const A of pts){ if(seen.some(s=>s.distanceToSquared(A)<1e-10)) continue; seen.push(A);
+      const at=(nd,fr_,h)=>{ const Nn=nd.toArray(), Ar=A.toArray(), Rr=fr_.right.toArray(), Ur=fr_.up.toArray(); // projected polygons of the faces within TILT_MAX of nd; samples of the margin box inside any of them
+        const pol=[]; faces.forEach((g,j)=>{ if(!numbered[j]||g.n.angleTo(nd)>TILT_MAX) return; const poly=g.pts.map(p=>[p.clone().sub(A).dot(fr_.right),p.clone().sub(A).dot(fr_.up)]); pol.push({j,poly,sg:area2(poly)>=0?1:-1,nN:dot(FJ[j].n,Nn)}); });
+        const {hw,hh}=numBox(txt,h), ex=hw+NUM_MARGIN*rref, ey=hh+NUM_MARGIN*rref, hit=new Set(); let ok=true;
+        for(let a=0;a<GRID&&ok;a++) for(let b=0;b<GRID;b++){ const x=-ex+2*ex*a/(GRID-1), y=-ey+2*ey*b/(GRID-1); let any=false; for(const P of pol) if(inPoly(P.poly,x,y,P.sg)){ any=true; hit.add(P.j);
+            const q=FJ[P.j], p0=[Ar[0]+x*Rr[0]+y*Ur[0],Ar[1]+x*Rr[1]+y*Ur[1],Ar[2]+x*Rr[2]+y*Ur[2]], t=(q.d-dot(q.n,p0))/P.nN, d=[p0[0]+t*Nn[0]-q.C[0],p0[1]+t*Nn[1]-q.C[1],p0[2]+t*Nn[2]-q.C[2]];
+            if(Math.abs(dot(d,q.rt))>CELL_FIT*q.r||Math.abs(dot(d,q.up))>CELL_FIT*q.r){ ok=false; break; } }
+          if(!any) ok=false; if(!ok) break; }
+        return {ok,hit}; };
+      // the decal plane: normal = mean normal of the faces the glyph spans, found from the top view (-n_i) at a trial size
+      let nd=ni.clone().negate(), f0=decalFrame(nd,ni), r0=at(nd,f0,.6*capH); if(!r0.hit.size) continue;
+      const nn=new V3(); r0.hit.forEach(j=>nn.add(faces[j].n)); if(nn.length()<1e-6) continue; nd=nn.normalize(); const frm=decalFrame(nd,ni);
+      let lo=0, hi=capH, best=0, bestHit=null; const r1=at(nd,frm,capH);
+      if(r1.ok){ best=capH; bestHit=r1.hit; } else { for(let it=0;it<12;it++){ const mid=(lo+hi)/2, r=at(nd,frm,mid); if(r.ok){ lo=mid; best=mid; bestHit=r.hit; } else hi=mid; } }
+      if(best>0&&bestHit&&bestHit.size>=2) cands.push({A,nd,frm,hmax:best,dist:A.distanceTo(q),at}); }
+    if(!cands.length||Math.max(...cands.map(c=>c.hmax))<MIN_REL*rref){ fallback.push(labs[i]); return; }
+    work.push({i,txt,rref,cands,hmax:Math.max(...cands.map(c=>c.hmax)),q}); });
+  const hs=work.map(w=>w.hmax).sort((a,b)=>a-b), hDie=hs.length?hs[(hs.length-1)>>1]:0;
+  // place every numeral at the die size x f; two decals may not overlap (they can share a face). The die size shrinks (f < 1) when neighbours clash, which beats dropping values to the in-face print: the best f minimises fallbacks + 0.4 n (1 - f)
+  const clash=(placed,c,h,txt,gap)=>{ const b=numBox(txt,h), g=NUM_GAP*gap; for(const o of placed){ const dist=c.A.distanceTo(o.A); if(dist>Math.hypot(b.hw,b.hh)+Math.hypot(o.hw,o.hh)+g+1e-9) continue;
+      for(let a=0;a<=8;a++) for(let e=0;e<=8;e++){ const x=-b.hw-g/2+(2*b.hw+g)*a/8, y=-b.hh-g/2+(2*b.hh+g)*e/8, P=c.A.clone().addScaledVector(c.frm.right,x).addScaledVector(c.frm.up,y).sub(o.A);
+        if(Math.abs(P.dot(o.n))<.5*(o.hh+o.hw)&&Math.abs(P.dot(o.right))<o.hw+g/2&&Math.abs(P.dot(o.up))<o.hh+g/2) return true; } }
+    return false; };
+  const place=f=>{ const placed=[], res=[], fb=[];
+    for(const w of work){ const h=Math.min(w.hmax,hDie*f); let pick=null;
+      if(h>=MIN_REL*w.rref) for(const c of w.cands){ if(c.hmax<h-1e-9) continue; const r=c.at(c.nd,c.frm,h); if(!r.ok||r.hit.size<2||clash(placed,c,h,w.txt,w.rref)) continue; if(!pick||c.dist<pick.c.dist-1e-9) pick={c,r}; }
+      if(!pick){ fb.push(labs[w.i]); continue; }
+      const {c,r}=pick, tilt=Math.max(...[...r.hit].map(j=>faces[j].n.angleTo(c.nd)))*180/Math.PI, bx=numBox(w.txt,h);
+      placed.push({A:c.A,n:c.nd,right:c.frm.right,up:c.frm.up,hw:bx.hw,hh:bx.hh});
+      res.push({txt:w.txt,i:w.i,A:c.A.toArray(),n:c.nd.toArray(),up:c.frm.up.toArray(),right:c.frm.right.toArray(),h,faces:[...r.hit].sort((a,b)=>a-b),tilt,rel:h/w.rref}); }
+    return {res,fb,f,cost:fb.length+.4*work.length*(1-f)}; };
+  let best=null; for(const f of [1,.92,.84,.76,.68,.6,.52]){ const t=place(f); if(!best||t.cost<best.cost-1e-9) best=t; if(!t.fb.length) break; }
+  out.push(...best.res); fallback.push(...best.fb);
+  return {decals:out,fallback,hDie:hDie*(best?best.f:1)};
+}
+
+/** The affine map of each face a decal covers. frames = edgesFrames() (rounded faces, cell px). Returns per decal [{j, w:[a,b,c,d,e,f], clip}]: w maps decal-plane world coordinates (u right, v up) to cell px from the cell centre (x' = a u + c v + e, y' = b u + d v + f);
+ *  clip = the face polygon in the same px, grown a little (the glyph is only clipped to the face, the cell outside it is not sampled). */
+export function decalPieces(plan,frames){
+  return plan.decals.map(D=>{ const A=new V3(...D.A), R=new V3(...D.right), U=new V3(...D.up), N=new V3(...D.n);
+    const pieces=D.faces.map(j=>{ const F=frames[j], nj=F.n, dj=nj.dot(F.pts[0]);
+      const px=(u,v)=>{ const p0=A.clone().addScaledVector(R,u).addScaledVector(U,v), t=(dj-nj.dot(p0))/nj.dot(N); p0.addScaledVector(N,t); const d=p0.sub(F.C); return [d.dot(F.right)/F.opx,-d.dot(F.up)/F.opx]; };
+      const p00=px(0,0), p10=px(1,0), p01=px(0,1), w=[p10[0]-p00[0],p10[1]-p00[1],p01[0]-p00[0],p01[1]-p00[1],p00[0],p00[1]];
+      const poly=F.pts.map(p=>{ const d=p.clone().sub(F.C); return [d.dot(F.right)/F.opx,-d.dot(F.up)/F.opx]; }), cx=poly.reduce((s,p)=>s+p[0],0)/poly.length, cy=poly.reduce((s,p)=>s+p[1],0)/poly.length, rad=Math.max(1,poly.reduce((s,p)=>s+Math.hypot(p[0]-cx,p[1]-cy),0)/poly.length), k=1+2/rad;
+      return {j,w,clip:poly.map(p=>[cx+(p[0]-cx)*k,cy+(p[1]-cy)*k]),face:poly}; });
+    return {...D,pieces}; });
+}
