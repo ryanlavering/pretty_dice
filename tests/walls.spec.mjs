@@ -50,3 +50,12 @@ test('@quick a die resting in the apron is thrown from inside the tray edge, so 
   expect(r.x0).toBeLessThan(r.hx - r.r);   // started inside the true wall
   expect(r.top).toBeGreaterThan(2);        // and rose freely
 });
+
+test('@slow 20d12: dice that settle wide of the default view ease the camera out until every die is on screen', async ({ app }) => {
+  test.setTimeout(120_000);
+  await app.page.setViewportSize({ width: 1280, height: 720 });
+  await app.open({ query: 'oddball&shape=custom&notation=20d12', seed: 7 });
+  const out = await app.run(async pd => { const wait = ms => new Promise(r => setTimeout(r, ms)), bad = []; for (let t = 0; t < 4; t++) { pd.simRoll({ rerolls: 0 }); await wait(3200);
+    const dock = document.querySelector('#qbar').getBoundingClientRect().top; let n = 0; for (let i = 0; i < pd.bodies.length; i++) { const s = pd.bodyScreen(i); if (s.x < 0 || s.x > innerWidth || s.y < 0 || s.y > dock) n++; } bad.push(n); } return bad; });
+  expect(out).toEqual([0, 0, 0, 0]);
+});

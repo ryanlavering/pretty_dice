@@ -1584,6 +1584,7 @@ let topHold=false, topBlend=0;     // hold the total (or the t key) in the roll 
 function holdTop(on){ topHold=!!on&&rolling; $('result').classList.toggle('peek',topHold); document.body.classList.toggle('peek',topHold); }
 let placed=false, placing=false;   // placed: the dice are set out on the mat at rest, no roll yet (the next roll throws them from where they lie)
 let world=null, bodies=[], rolling=false, rollT=0, restT=0, settled=false, retries=0, freeTries=0, camBlend=0;
+let rollFit=1;   // temporary camera pull-back (1 = the default roll view): dice that settle wide of the view ease it out until they are all in, and it eases back at the next throw
 const ROLL_DIR={y:.788,z:.615}, ROLL_AZ=-Math.PI/2;   // roll view: camera 90° to the left, higher up (the tray is wide along z, which is screen-horizontal from there)
 let diceMat,matMat,ccDD,ccDM;
 const throwK=()=>Math.max(.5,Math.min(8,Math.sqrt(-gravityY()/GRAV_OLD)));   // PD-169: velocities and spins scale with sqrt(g) so a throw flies the same arc (same apex, same reach, same turns) at any gravity; exactly 1 at the default
@@ -2009,8 +2010,12 @@ const loop=(t,dtOver)=>{          // dtOver: fixed step from the test API (__pd.
   updateFx(dt); updateRolling(dt);
   camBlend+=((rolling?1:0)-camBlend)*(1-Math.exp(-dt*3));
   topBlend+=((topHold&&rolling?1:0)-topBlend)*(dtOver!=null?1:1-Math.exp(-dt*9));
+  { let want=1; if(rolling&&settled&&camBlend>.9&&bodies.length&&!topHold){ const dk=document.getElementById('qbar'), H=innerHeight||1, bot=Math.max(-.94,1-2*((dk?dk.getBoundingClientRect().top:H)-6)/H), v=new THREE.Vector3(); let over=0;
+      for(const b of bodies){ v.set(b.position.x,b.position.y,b.position.z).project(camera); const m=.1; over=Math.max(over,(Math.abs(v.x)+m)/.94,(v.y+m)/.94,v.y<0&&bot<0?(-v.y+m)/(-bot):0); }   // each die's centre plus a die-sized margin must sit inside the screen edges and above the dock
+      want=THREE.MathUtils.clamp(rollFit*over,1,1.5); }
+    rollFit+=(want-rollFit)*(1-Math.exp(-dt*(want>rollFit?2.5:1.2))); if(Math.abs(rollFit-1)<.002&&want===1) rollFit=1; }
   { const tgt=new THREE.Vector3(0,-camBlend,0), L=THREE.MathUtils.lerp, tan=Math.tan(THREE.MathUtils.degToRad(16));
-    const ap=rollWall&&rollWall.coin?rollWall.apron*.5:0, rd=Math.max(9.76,(rollHalf.z+.5+ap)/(tan*camera.aspect),(rollHalf.x+ap)*ROLL_DIR.y/tan+1/tan)*state.rollZoom;   // owner: the pre-apron default view stays; only coin trays keep half the apron in view (the apron beyond is reached by a flick from the edge, which is clamped inward)   // default roll distance keeps the whole tray in view for this stage shape; zoom is the user's multiplier on top
+    const ap=rollWall&&rollWall.coin?rollWall.apron*.5:0, rd=Math.max(9.76,(rollHalf.z+.5+ap)/(tan*camera.aspect),(rollHalf.x+ap)*ROLL_DIR.y/tan+1/tan)*state.rollZoom*rollFit;   // owner: the pre-apron default view stays; only coin trays keep half the apron in view (the apron beyond is reached by a flick from the edge, which is clamped inward)   // default roll distance keeps the whole tray in view for this stage shape; zoom is the user's multiplier on top
     const showZ=Math.max(baseZ,needHalfW/(tan*camera.aspect))*state.zoom;
     const off=new THREE.Vector3(0,camBlend*rd*ROLL_DIR.y,L(showZ,rd*ROLL_DIR.z,camBlend)).sub(tgt);
     const r=off.length(), az=L(views.show.az,views.roll.az,camBlend), el=L(views.show.el,views.roll.el,camBlend), th=Math.atan2(off.x,off.z)+az+ROLL_AZ*camBlend, ph=L(THREE.MathUtils.clamp(Math.asin(off.y/r)+el,rolling||camBlend>.5?.12:-1.4,1.4),1.5,topBlend);
