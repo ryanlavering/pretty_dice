@@ -1,4 +1,4 @@
-// Compare harness counts with the quasi-static model for a tuned die: node tools/oddball/compare-model.mjs d29~tuned counts.log
+// Compare harness counts with the quasi-static model for a tuned die: node tools/oddball/compare-model.mjs d29~gem counts.log
 // counts.log = output of fairness.mjs (the "counts" line). Prints per-label model p, measured p, and the correlation / worst gap.
 import { chromium } from '@playwright/test';
 import { readFileSync } from 'node:fs';

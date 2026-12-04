@@ -11,7 +11,7 @@ try {
   for (const spec of args) {
     const [id, fl] = spec.split(':'), page = await browser.newPage({ viewport: { width: 700, height: 1000 } });
     page.on('pageerror', e => console.error('[pageerror]', e.message));
-    await page.goto(`${base}/index.html?libs=local&oddball&lite&seed=3&shape=${encodeURIComponent(id)}`);
+    await page.goto(`${base}/index.html?libs=local&oddball&lite&fair=0&seed=3&shape=${encodeURIComponent(id)}`);
     await page.waitForFunction(() => window.__ready && window.__pd, null, { timeout: 90_000 });
     await page.evaluate(async () => { await document.fonts.ready; window.__pd.simRoll({ rerolls: 6 }); });
     const labs = await page.evaluate(() => window.__pd.dice[0].labs), list = fl ? fl.split(',').map(t => t[0] === 'v' ? labs.indexOf(+t.slice(1)) : +t) : [0, 1];   // 'v3' = the face that gives result 3

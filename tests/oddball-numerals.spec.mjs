@@ -28,7 +28,7 @@ test('@quick every numeral on every read-down shape lies inside its face polygon
   await app.open({ query: 'oddball' });
   const res = await measure(app), ids = Object.keys(res);
   expect(ids.length).toBeGreaterThan(40);
-  for (const id of ['d24~pent', 'd12~triakis', 'd8~scalenohedron', 'd24~hexakis', 'd7', 'd7~long', 'd7~longface', 'd3~longface']) expect(ids, id).toContain(id);
+  for (const id of ['d24~pent', 'd12~triakis', 'd8~scalenohedron', 'd24~hexakis', 'd7', 'd7~long', 'd3~long']) expect(ids, id).toContain(id);
   const rows = ids.map(id => `${id}: n=${res[id].n} outside=${res[id].outside} overlaps=${res[id].overlaps} minSlack=${res[id].minSlack.toFixed(3)} size min/med=${res[id].minSize.toFixed(2)}/${res[id].medSize.toFixed(2)}`);
   console.log(rows.join('\n'));
   for (const id of ids) { expect(res[id].outside, `${id}: numerals clipped by a face edge`).toBe(0); expect(res[id].overlaps, `${id}: overlapping numerals`).toBe(0); expect(res[id].minSlack, `${id}: slack`).toBeGreaterThanOrEqual(MARGIN - 1e-6);

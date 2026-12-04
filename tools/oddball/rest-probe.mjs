@@ -10,7 +10,7 @@ try {
     await Promise.all(Array.from({ length: pages }, async (_, k) => {
       const page = await browser.newPage({ viewport: { width: 700, height: 500 } });
       await page.addInitScript(() => { window.__restLog = true; });
-      await page.goto(`${base}/index.html?libs=local&oddball&lite&seed=${seed * 100 + k}&shape=custom&notation=1${id}${process.env.NOSTAB ? "&nostab" : ""}${process.env.XQ ? "&" + process.env.XQ : ""}`);
+      await page.goto(`${base}/index.html?libs=local&oddball&lite&fair=0&seed=${seed * 100 + k}&shape=custom&notation=1${id}${process.env.NOSTAB ? "&nostab" : ""}${process.env.XQ ? "&" + process.env.XQ : ""}`);
       await page.waitForFunction(() => window.__ready && window.__pd, null, { timeout: 90_000 });
       for (let t = 0; t < per; t++) {
         const r = await page.evaluate(() => { const pd = window.__pd, n0 = pd.restLog.length; pd.simRoll({ rerolls: 0 }); return pd.restLog.slice(n0).filter(x => x.kick == null); });

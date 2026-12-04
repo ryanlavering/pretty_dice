@@ -10,7 +10,7 @@ try {
   for (const id of ids) {
     const page = await browser.newPage({ viewport: { width: 700, height: 1000 } });
     page.on('pageerror', e => console.error('[pageerror]', e.message));
-    await page.goto(`${base}/index.html?libs=local&oddball&lite&seed=3&shape=${encodeURIComponent(id)}`);
+    await page.goto(`${base}/index.html?libs=local&oddball&lite&fair=0&seed=3&shape=${encodeURIComponent(id)}`);
     await page.waitForFunction(() => window.__ready && window.__pd, null, { timeout: 90_000 });
     await page.evaluate(async ({ roll, zoom, el }) => { const pd = window.__pd; await document.fonts.ready; if (roll) pd.simRoll({ rerolls: 6 }); else pd.setView({ az: 0.5, el: el, zoom: zoom || 1 }); pd.pause(); pd.renderOnce(); }, { roll, zoom: +(process.env.ZOOM || 0), el: +(process.env.EL || 0.2) });
     await page.screenshot({ path: `${out}/${id.replace('~', '_')}${roll ? '-roll' : ''}.png`, clip: { x: 0, y: 0, width: 700, height: 470 } }); await page.close();

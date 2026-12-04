@@ -8,7 +8,7 @@ const rounds = opt('--rounds', 4), per = opt('--per', 1200), pages = opt("--page
 await ensureServer(); const browser = await launch(); const { table, meta } = await readTable();
 try {
   for (const N of Ns) {
-    const id = `d${N}~tuned`; let planes = unpack(table[N]), best = null, gain = gain0, t0 = Date.now(), done = 0, prevChi = Infinity;
+    const id = `d${N}~gem`; let planes = unpack(table[N]), best = null, gain = gain0, t0 = Date.now(), done = 0, prevChi = Infinity;
     for (let r = 0; r < rounds; r++) {
       const m = await measure(browser, id, { throws: per * N, pages, seed: 40 + r, override: { [N]: pack(planes) } }); done++;
       const n = m.total, p = m.counts.slice(1).map(c => c / n * N), c = chi2(m.counts), lim = crit(N - 1);

@@ -60,7 +60,7 @@ const SHARED_VIEWPORT = { width: 960, height: 600 };
 /** Boot (or re-boot) the shared worker page: empty storage, seed 1, paused, and the booted state kept for reset(). */
 const bootShared = async (page, again = false) => {
   if (again) await page.evaluate(async () => { localStorage.clear(); sessionStorage.clear(); }).catch(() => {});
-  await page.goto(`/index.html?libs=local&multipoop&seed=1${LITE}`); await ready(page);
+  await page.goto(`/index.html?libs=local&multipoop&seed=1&fair=0${LITE}`); await ready(page);
   await page.evaluate(() => { window.__pd.pause(); window.__pdBoot = structuredClone(window.__pd.state); window.__pdGames = localStorage.getItem('prettydice.games'); window.__pdGprefs = structuredClone(window.__pd.gprefs); });
 };
 
@@ -80,7 +80,7 @@ export const test = base.extend({
           for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
           sessionStorage.setItem('pd-test-seeded', '1');
         }, storage);
-        await page.goto(`/index.html?libs=local${secret ? '&multipoop' : ''}&seed=${seed}${lite ? LITE : ''}${query ? '&' + query : ''}`);
+        await page.goto(`/index.html?libs=local${secret ? '&multipoop' : ''}&seed=${seed}${lite ? LITE : ''}${query ? '&' + query : ''}${/fair=/.test(query) ? '' : '&fair=0'}`);   // Pass 5b: oddball specs see every approximate die (the 98% default hides unrated ones); a spec passes fair=98 (query) to test the default
         await ready(page);
       },
     };

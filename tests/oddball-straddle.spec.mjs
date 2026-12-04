@@ -1,7 +1,7 @@
 // Straddling numerals (docs/design/oddball-dice-design.md, "Straddling numerals"): on barrel and tuned dice the numeral sits ON the edge between faces, drawn as a decal projected into every face it overlaps.
 import { test, expect } from './helpers/app.mjs';
 
-const SHAPES = ['d5', 'd7', 'd11~longface', 'd7~prism', 'd11~tuned', 'd19~tuned'];
+const SHAPES = ['d5', 'd7', 'd11~long', 'd7~prism', 'd11~gem', 'd19~gem'];
 
 /** Build the die with sharp edges (radius 0: no rim strip, so the pieces meet exactly) and return what the pixel checks need. */
 async function reconstruct(app, id, mark = 'none') {
@@ -31,7 +31,7 @@ async function reconstruct(app, id, mark = 'none') {
   }, { id, mark });
 }
 
-test('@quick straddling numerals: the pieces on the spanned faces, mapped back into the decal plane, reproduce the whole glyph (no gaps, no stray ink, no overlap): d5, d7, d11~longface, d7~prism, d11~tuned, d19~tuned', async ({ app }) => {
+test('@quick straddling numerals: the pieces on the spanned faces, mapped back into the decal plane, reproduce the whole glyph (no gaps, no stray ink, no overlap): d5, d7, d11~long, d7~prism, d11~gem, d19~gem', async ({ app }) => {
   test.setTimeout(280_000);
   await app.open({ query: 'oddball' });
   let most = 0;
@@ -51,7 +51,7 @@ test('@quick straddling plan: fits inside the union of the faces, tilt and size 
   await app.open({ query: 'oddball' });
   const res = await app.run(async pd => {
     const S = await import('/src/straddle.js'), O = await import('/src/oddball.js'), P = await import('/src/polyhedra.js'), out = {};
-    for (const id of ['d3', 'd5', 'd7', 'd9~longface', 'd7~long', 'd7~prism', 'd7~gum', 'd11~tuned', 'd19~tuned', 'd37~tuned', 'd12~triakis']) {
+    for (const id of ['d3', 'd5', 'd7', 'd9~long', 'd7~prism', 'd7~gum', 'd9~gum', 'd11~gem', 'd19~gem', 'd37~gem', 'd12~triakis']) {
       const o = P.ODDBALLS.find(x => x.id === id); const v = o.verts(), R = Math.max(...v.map(x => x.length())); v.forEach(x => x.multiplyScalar(1 / R));
       const faces = P.hull(v), labs = o.labelFaces ? o.labelFaces(faces) : P.assignLabels(faces, o.labels), plan = S.straddlePlan(faces, labs);
       let bad = 0, minSpan = 99, maxTilt = 0, minRel = 99;
@@ -67,7 +67,7 @@ test('@quick straddling plan: fits inside the union of the faces, tilt and size 
     const j = pd.designToJSON(); out.json = j.numbers.straddle; delete j.numbers.straddle; await pd.loadDesign(JSON.parse(JSON.stringify(j))); out.old = pd.state.numStraddle; j.numbers.straddle = false; await pd.loadDesign(JSON.parse(JSON.stringify(j))); out.offLoad = pd.state.numStraddle;
     return out; });
   console.log(Object.entries(res).filter(([k]) => k.startsWith('d')).map(([k, v]) => `${k}: n=${v.n}/${v.faces} fallback=[${v.fallback}] minSpan=${v.minSpan} maxTilt=${v.maxTilt.toFixed(0)} minRel=${v.minRel.toFixed(2)}`).join('\n'));
-  for (const id of ['d5', 'd7', 'd9~longface', 'd7~long', 'd11~tuned', 'd19~tuned', 'd37~tuned']) { const r = res[id]; expect(r.fallback.length, `${id}: fallbacks`).toBeLessThanOrEqual(3); expect(r.bad, `${id}: glyph box inside the union`).toBe(0); expect(r.minSpan, id).toBeGreaterThanOrEqual(2); expect(r.maxTilt, id).toBeLessThanOrEqual(58.01); expect(r.minRel, id).toBeGreaterThanOrEqual(0.4); }
+  for (const id of ['d5', 'd7', 'd9~long', 'd11~gem', 'd19~gem', 'd37~gem']) { const r = res[id]; expect(r.fallback.length, `${id}: fallbacks`).toBeLessThanOrEqual(3); expect(r.bad, `${id}: glyph box inside the union`).toBe(0); expect(r.minSpan, id).toBeGreaterThanOrEqual(2); expect(r.maxTilt, id).toBeLessThanOrEqual(58.01); expect(r.minRel, id).toBeGreaterThanOrEqual(0.4); }
   expect(res.d3.n, 'd3: bends of 120 degrees: every numeral falls back to the in-face print').toBe(0); expect(res.d3.fallback.length).toBe(3);
   expect(res['d12~triakis'].n >= 0).toBe(true);
   expect(res.off.decals).toBe(null); expect(res.on.n).toBe(7);
@@ -79,7 +79,7 @@ test('@quick straddling numerals: filigree keeps out of the piece on every spann
   await app.open({ query: 'oddball' });
   const res = await app.run(async pd => {
     const G = await import('/src/geometry.js'), gm = await import('/src/geometry.js'); const out = {};
-    pd.state.radius = 0; pd.state.numMark = 'underline'; pd.state.numSize = 0.65; pd.state.shape = 'd19~tuned'; pd.state.notation = 'd19~tuned'; await pd.buildDice();
+    pd.state.radius = 0; pd.state.numMark = 'underline'; pd.state.numSize = 0.65; pd.state.shape = 'd19~gem'; pd.state.notation = 'd19~gem'; await pd.buildDice();
     const d = pd.dice[0], at = d.atlas, cell = at.cell, big = at.decals.reduce((a, b) => (b.pieces.length > a.pieces.length ? b : a)); out.spans = big.pieces.length;
     let inside = 0, free = 0, outside = 0;
     for (const pc of big.pieces) { const col = pc.j % at.cols, row = Math.floor(pc.j / at.cols), keep = at.info[pc.j].keep.filter(k => k.poly);
@@ -96,7 +96,7 @@ test('@quick straddling numerals: filigree keeps out of the piece on every spann
     const inkOf = async mark => { pd.state.numMark = mark; pd.state.shape = 'd7'; pd.state.notation = 'd7'; await pd.buildDice(); const a = pd.dice[0].atlas, c = a.mask.image, dd = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, r = {};
       for (const D of a.decals) { let n = 0; for (const pc of D.pieces) { const col = pc.j % a.cols, row = Math.floor(pc.j / a.cols); for (let y = 0; y < a.cell; y++) for (let x = 0; x < a.cell; x++) if (dd[((row * a.cell + y) * c.width + col * a.cell + x) * 4] > 128) n++; } r[D.txt] = n; } return r; };
     out.none = await inkOf('none'); out.ul = await inkOf('underline'); out.dot = await inkOf('dot'); return out; });
-  expect(res.spans, 'a numeral on d19~tuned spans 3 or more faces').toBeGreaterThanOrEqual(3);
+  expect(res.spans, 'a numeral on d19~gem spans 3 or more faces').toBeGreaterThanOrEqual(3);
   expect(res.inside, 'no filigree inside the keep-out polygons of the numeral on any spanned face').toBe(0); expect(res.free, 'control: without the keep-out the filigree reaches the numeral').toBeGreaterThan(0);
   expect(res.ul['6'] - res.none['6'], 'underlined 6 has the underline ink (about 4 x 40 px)').toBeGreaterThan(80); expect(res.ul['2'], 'a 2 gets no underline').toBe(res.none['2']);
   expect(res.dot['6'], 'dot mode: the decal carries no dot').toBe(res.none['6']);
@@ -107,7 +107,7 @@ test('@quick the face frames used for the projection are the ones buildGeometry 
   await app.open({ query: 'oddball' });
   const res = await app.run(async pd => {
     const out = [];
-    for (const rad of [0.04, 0]) for (const id of ['d7', 'd11~tuned']) {
+    for (const rad of [0.04, 0]) for (const id of ['d7', 'd11~gem']) {
       pd.state.radius = rad; pd.state.numSize = 0.9; pd.state.shape = id; pd.state.notation = id; await pd.buildDice(); const d = pd.dice[0], at = d.atlas, pos = d.geo.attributes.position, uv = d.geo.attributes.uv, W = at.cols * at.cell, H = at.rows * at.cell; let worst = 0;
       for (const D of at.decals) for (const pc of D.pieces) { // the triangle (C, P0, P1) of face j: its uv in cell px must equal the piece polygon corners
         const col = pc.j % at.cols, row = Math.floor(pc.j / at.cols), cx = (col + 0.5) * at.cell, cy = (row + 0.5) * at.cell;

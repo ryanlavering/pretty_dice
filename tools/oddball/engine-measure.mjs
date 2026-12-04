@@ -1,5 +1,5 @@
 // Measure the real engine's face frequencies for a tuned die with several pages in parallel (same throw loop as fairness.mjs --dice 1).
-// measure('d29~tuned', {throws, pages, seed, override}) -> {counts (index = label), faces:[{n:[x,y,z], lab}], ms}
+// measure('d29~gem', {throws, pages, seed, override}) -> {counts (index = label), faces:[{n:[x,y,z], lab}], ms}
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 const PORT = process.env.PD_PORT || '8125'; export const base = 'http://127.0.0.1:' + PORT;
@@ -16,8 +16,8 @@ export async function measure(browser, id, { throws = 2000, pages = 8, seed = 11
   const per = Math.ceil(throws / pages);
   await Promise.all(Array.from({ length: pages }, async (_, k) => {
     const page = await browser.newPage({ viewport: { width: 700, height: 500 } });
-    if (override) await page.addInitScript(o => { globalThis.__TUNED_OVERRIDE = o; }, override);
-    await page.goto(`${base}/index.html?libs=local&oddball&lite&seed=${seed * 100 + k}&shape=custom&notation=1${id}`);
+    if (override) await page.addInitScript(([o, g]) => { globalThis[g] = o; }, [override, id.includes('~gum') ? '__GUM_OVERRIDE' : '__TUNED_OVERRIDE']);
+    await page.goto(`${base}/index.html?libs=local&oddball&lite&seed=${seed * 100 + k}&fair=0&shape=custom&notation=1${id}`);
     await page.waitForFunction(() => window.__ready && window.__pd, null, { timeout: 90_000 });
     if (k === 0) faces = await page.evaluate(() => { const d = window.__pd.dice[0]; return d.faces.map((f, i) => ({ n: [f.n.x, f.n.y, f.n.z], lab: d.labs[i] })); });
     for (let t = 0; t < per; t++) {

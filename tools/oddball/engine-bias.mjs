@@ -1,12 +1,12 @@
 // Engine contact-order bias baseline (docs/design/oddball-dice-design.md, "Engine contact-order fix").
 // One die per throw, fixed seeds, lite render, several pages in parallel. Reports chi2 (0.999 limit), max per-face relative deviation, void rate on the first settle and the first-settle time (simT) mean / p10 / p90.
-// Usage: node tools/oddball/engine-bias.mjs [--mult 100] [--min-throws 2000] [--pages 12] [--seed 11] [id ...]   (id = notation after the 1, e.g. d97~tuned; default = the nine baseline dice)
+// Usage: node tools/oddball/engine-bias.mjs [--mult 100] [--min-throws 2000] [--pages 12] [--seed 11] [id ...]   (id = notation after the 1, e.g. d97~gem; default = the nine baseline dice)
 import { ensureServer, stopServer, launch, chi2, crit, base } from './engine-measure.mjs';
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? +args.splice(i, 2)[1] : d; };
 const mult = opt('--mult', 100), minThrows = opt('--min-throws', 2000), pages = opt('--pages', 12), seed = opt('--seed', 11);
 const qI = args.indexOf('--q'), xq = qI >= 0 ? args.splice(qI, 2)[1] : '';   // extra query string, e.g. nostab
 const coI = args.indexOf('--co'), co = coI >= 0 ? args.splice(coI, 2)[1] : null;   // ?co= contact-order switch: 0 none, sym, perm, sym,perm (default of the app)
-const ids = args.length ? args : ['d6', 'd20', 'd2', 'd11', 'd29', 'd37~tuned', 'd97~tuned', 'd97', 'd7'];
+const ids = args.length ? args : ['d6', 'd20', 'd2', 'd11', 'd29', 'd37~gem', 'd97~gem', 'd97', 'd7'];
 await ensureServer(); const browser = await launch();
 try {
   for (const id of ids) {
@@ -14,7 +14,7 @@ try {
     await Promise.all(Array.from({ length: pages }, async (_, k) => {
       const page = await browser.newPage({ viewport: { width: 700, height: 500 } });
       page.on('pageerror', e => console.error(`[pageerror] ${e.message}`));
-      await page.goto(`${base}/index.html?libs=local&oddball&lite&seed=${seed * 100 + k}&shape=custom&notation=1${id}${co != null ? '&co=' + co : ''}${xq ? '&' + xq : ''}`);
+      await page.goto(`${base}/index.html?libs=local&oddball&lite&fair=0&seed=${seed * 100 + k}&shape=custom&notation=1${id}${co != null ? '&co=' + co : ''}${xq ? '&' + xq : ''}`);
       await page.waitForFunction(() => window.__ready && window.__pd, null, { timeout: 90_000 });
       for (let t = 0; t < per; t++) {
         const r = await page.evaluate(() => { const pd = window.__pd, o = pd.simRoll({ rerolls: 0 }), v = o.dice.filter(d => d.label == null).length, simT = o.simT; let g = 0; for (; g < 6 && pd.leans.some(Boolean); g++) { pd.rerollLeansNow(); pd.settleRoll(); } return { v, simT, labels: pd.faces }; });

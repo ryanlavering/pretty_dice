@@ -3,7 +3,7 @@ import { test, expect } from './helpers/app.mjs';
 
 // Phase 0 shapes keep their 20-roll smoke test; Phase 1 adds one smoke test (8 rolls) per new family.
 const SHAPES = ['d2', 'd2~square', 'd3', 'd5', 'd7', 'd18', 'd24', 'd30', 'd120'];
-const FAMILY_SMOKE = ['d3~long', 'd5~long', 'd7~long', 'd7~longface', 'd7~prism', 'd3~d6', 'd2~d6', 'd5~d10', 'd7~d14', 'd12~tetartoid', 'd12~deltoidal', 'd24~hexakis', 'd24~dyakis', 'd24~pent', 'd48', 'd60', 'd60~pent', 'd4~rhombic', 'd6~rhombohedron', 'd6~trapezohedron', 'd8~scalenohedron', 'd12~scalenohedron', 'd22', 'd28'];
+const FAMILY_SMOKE = ['d3~long', 'd5~long', 'd7~long', 'd7~prism', 'd3~d6', 'd2~d6', 'd5~d10', 'd7~d14', 'd12~tetartoid', 'd12~deltoidal', 'd24~hexakis', 'd24~dyakis', 'd24~pent', 'd48', 'd60', 'd60~pent', 'd4~rhombic', 'd6~rhombohedron', 'd6~trapezohedron', 'd8~scalenohedron', 'd12~scalenohedron', 'd22', 'd28'];
 
 test('@quick oddball geometry over the whole registry: N numbered faces, labels 1..N (or the mapped multiplicity), congruent and equidistant numbered faces, stable faces = numbered set', async ({ app }) => {
   await app.open({ query: 'oddball' });
@@ -118,12 +118,12 @@ test('@quick oddball read-down shapes print result v at the antipode of the face
           if (it.exact && it.src === i) { const e = fr[j].C.clone().addScaledVector(fr[j].right, it.exact[0] * fr[j].r).addScaledVector(fr[j].up, it.exact[1] * fr[j].r); exactErr = e.distanceTo(q); } }));
         rows.push({ v: labs[i], bestRel, exactErr, count, hits: hits.length, onSelf: hits.includes(i) });
       });
-      out[o.id] = { layout: 'edges', n: rows.length, maxRel: Math.max(...rows.map(r => r.bestRel)), maxExact: Math.max(...rows.map(r => r.exactErr ?? 0)), minCount: Math.min(...rows.map(r => r.count)), antiSolid: rows.every(r => r.exactErr != null), onSelf: rows.some(r => r.onSelf) };
+      out[o.id] = { layout: 'edges', n: rows.length, maxRel: Math.max(...rows.map(r => r.bestRel)), maxExact: Math.max(...rows.map(r => r.exactErr ?? 0)), minCount: Math.min(...rows.map(r => r.count)), antiSolid: !o.gum && rows.every(r => r.exactErr != null), onSelf: rows.some(r => r.onSelf) };
     }
     return out;
   });
   const ids = Object.keys(res);
-  for (const id of ['d3', 'd5', 'd7', 'd3~long', 'd5~long', 'd7~long', 'd7~longface', 'd7~prism', 'd12~tetartoid', 'd24~pent', 'd12~triakis']) expect(ids, `${id} is read-down`).toContain(id);
+  for (const id of ['d3', 'd5', 'd7', 'd3~long', 'd5~long', 'd7~long', 'd7~prism', 'd12~tetartoid', 'd24~pent', 'd12~triakis']) expect(ids, `${id} is read-down`).toContain(id);
   // the only read-down shapes that keep their old printing: the d4 isohedra (corner numbers, 'tips' layout)
   expect(ids.filter(id => res[id].layout !== 'edges').sort(), 'read-down shapes keeping the old printing').toEqual(['d4~disphenoid', 'd4~rhombic']);
   for (const id of ids) {
@@ -243,17 +243,3 @@ test('@quick name audit: every named solid has the faces, vertices, edges and fa
   expect(res['d24~tetrakis'][4]).toBe(res['d24~hexakis'][4]);
 });
 
-test('@quick d7~gum: a valid convex solid with 7 faces, three-fold symmetric, no parallel faces, numerals fit', async ({ app }) => {
-  await app.open({ query: 'oddball' });
-  const r = await app.run(async () => {
-    const P = await import('/src/polyhedra.js'), O = await import('/src/oddball.js'), o = P.ODDBALLS.find(x => x.id === 'd7~gum');
-    const f = P.hull(o.verts()), n = f.map(x => x.n), c3 = (a, b) => { const q = Math.cos(2 * Math.PI / 3), s = Math.sin(2 * Math.PI / 3); return { x: q * a.x - s * a.y, y: s * a.x + q * a.y, z: a.z }; };
-    const sym = n.every(a => { const t = c3(a, 0); return n.some(b => Math.abs(b.x - t.x) + Math.abs(b.y - t.y) + Math.abs(b.z - t.z) < 1e-3); });
-    const parallel = n.some((a, i) => n.some((b, j) => j !== i && a.dot(b) < -0.999));
-    const labs = o.labelFaces ? o.labelFaces(f) : P.assignLabels(f, o.labels);
-    return { nf: f.length, sym, parallel, desc: O.describeShape(P.SHAPES, 'd7~gum'), listed: O.variantList(P.SHAPES, 7).map(v => v.id), read: o.read, family: o.family };
-  });
-  expect(r.nf).toBe(7); expect(r.sym).toBe(true); expect(r.parallel).toBe(false); expect(r.listed).toContain('d7~gum'); expect(r.desc).toMatch(/experimental/); expect(r.read).toBe('down');
-  const g = await app.run(pd => { const p = pd.parseNotation('3d7~gum', true); return p.error || pd.fmtNotation(p.terms, p.mod, p.group); });
-  expect(g).toBe('3d7~gum');
-});

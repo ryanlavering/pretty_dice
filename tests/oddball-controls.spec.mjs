@@ -7,18 +7,18 @@ test('@quick grammar: canonical form, aliases, case and spacing', async ({ share
   await app.reset(1);
   const r = await app.run(pd => {
     const f = s => { const p = pd.parseNotation(s, true); return p.error ? 'ERR ' + p.error : pd.fmtNotation(p.terms, p.mod, p.group); };
-    const o = {}; for (const s of ['d7~long', '3d7~long', ' 3 D7 ~ LONG ', 'd7~sphere', 'd7~round', 'd7', 'rd12', '2rd12', 'RD12', 'd12~rhombic', 'd12~rhomb', 'd12~RHOMBIC', 'd14', 'd16', 'd3~d6', 'd2~square', 'd2~flat', 'd2~bevel', 'd12~sphere',
-      'd12~pentagonal', 'd24~pentagonal', 'd24~pent', 'd24~scal', 'd8~scalenohedron', 'd8~scal', 'd6~trap', 'd7~pointed', 'd7~prism', 'd7~prismatic', 'd7~longface', 'd7~faced', 'd5~faceted', 'd5~d10', 'd7~d14']) o[s] = f(s);
+    const o = {}; for (const s of ['d7~long', '3d7~long', ' 3 D7 ~ LONG ', 'd7~barrel', 'd7~sphere', 'd7~round', 'd7', 'rd12', '2rd12', 'RD12', 'd12~rhombic', 'd12~rhomb', 'd12~RHOMBIC', 'd14', 'd16', 'd3~d6', 'd2~square', 'd2~flat', 'd2~bevel', 'd12~sphere', 'd12~barrel',
+      'd12~pentagonal', 'd24~pentagonal', 'd24~pent', 'd24~scal', 'd8~scalenohedron', 'd8~scal', 'd6~trap', 'd7~pointed', 'd7~prism', 'd7~prismatic', 'd7~longface', 'd7~gem', 'd7~faced', 'd5~faceted', 'd5~d10', 'd7~d14']) o[s] = f(s);
     return o;
   });
   expect(r['d7~long']).toBe('1d7~long'); expect(r['3d7~long']).toBe('3d7~long'); expect(r[' 3 D7 ~ LONG ']).toBe('3d7~long');
-  // Pass 3 item 1: no legacy aliases; only rd12 (saved settings) and the default's own name ~sphere survive
-  expect(r['d7~sphere']).toBe('1d7'); expect(r['d7']).toBe('1d7'); expect(r['d12~sphere']).toMatch(/^ERR/);
+  // Pass 3 item 1 / Pass 5b: no legacy aliases; only rd12 (saved settings) and the default's own name ~barrel survive (~sphere, ~longface and ~tuned are retired)
+  expect(r['d7~barrel']).toBe('1d7'); expect(r['d7']).toBe('1d7'); expect(r['d12~barrel']).toMatch(/^ERR/); expect(r['d7~sphere']).toMatch(/^ERR/); expect(r['d12~sphere']).toMatch(/^ERR/); expect(r['d7~longface']).toMatch(/^ERR/); expect(r['d7~gem']).toBe('1d7~gem');
   for (const s of ['d7~round', 'd2~bevel', 'd2~flat', 'd12~rhomb', 'd12~pentagonal', 'd24~pentagonal', 'd8~scal', 'd6~trap', 'd7~pointed', 'd7~prismatic', 'd7~faced', 'd5~faceted']) expect(r[s], s).toMatch(/^ERR/);
   for (const s of ['rd12', 'RD12', 'd12~rhombic', 'd12~RHOMBIC']) expect(r[s], s).toBe('1d12~rhombic');
   expect(r['2rd12']).toBe('2d12~rhombic'); expect(r['d14']).toBe('1d14'); expect(r['d16']).toBe('1d16'); expect(r['d3~d6']).toBe('1d3~d6'); expect(r['d2~square']).toBe('1d2~square');
   expect(r['d24~pent']).toBe('1d24~pent'); expect(r['d24~scal']).toMatch(/^ERR/);   // d24 has no scalenohedron
-  expect(r['d8~scalenohedron']).toBe('1d8~scalenohedron'); expect(r['d7~prism']).toBe('1d7~prism'); expect(r['d7~longface']).toBe('1d7~longface'); expect(r['d5~d10']).toBe('1d5~d10'); expect(r['d7~d14']).toBe('1d7~d14');
+  expect(r['d8~scalenohedron']).toBe('1d8~scalenohedron'); expect(r['d7~prism']).toBe('1d7~prism'); expect(r['d5~d10']).toBe('1d5~d10'); expect(r['d7~d14']).toBe('1d7~d14');
 });
 
 test('@quick grammar: errors list the valid variants for that N', async ({ shared: app }) => {
@@ -54,18 +54,18 @@ test('@quick registry: the standard row is standard only; every oddball is reach
   expect(r.row).toEqual(STANDARD_ROW);
   expect(r.nl.slice(0, 6)).toEqual([2, 3, 4, 5, 6, 7]); expect(r.nl.at(-1)).toBe(120); expect(new Set(r.nl).size).toBe(r.nl.length); expect(r.nl).not.toContain(100); expect([...r.nl].sort((a, b) => a - b)).toEqual(r.nl);
   expect(r.groups).toEqual(['d2 to d8', 'd9 to d25', 'd26 to d120']);
-  expect(r.v[2]).toEqual(expect.arrayContaining(['d2', 'd2~square', 'd2~d6'])); expect(r.v[3]).toEqual(['d3', 'd3~long', 'd3~longface', 'd3~d6']);
-  expect(r.v[4]).toEqual(expect.arrayContaining(['d4', 'd4~disphenoid', 'd4~rhombic'])); expect(r.v[7]).toEqual(['d7', 'd7~long', 'd7~longface', 'd7~prism', 'd7~d14', 'd7~gum']);
+  expect(r.v[2]).toEqual(expect.arrayContaining(['d2', 'd2~square', 'd2~d6'])); expect(r.v[3]).toEqual(['d3', 'd3~long', 'd3~d6']);
+  expect(r.v[4]).toEqual(expect.arrayContaining(['d4', 'd4~disphenoid', 'd4~rhombic'])); expect(r.v[7]).toEqual(['d7', 'd7~long', 'd7~prism', 'd7~d14', 'd7~gem', 'd7~gum']);
   expect(r.v[12]).toEqual(expect.arrayContaining(['d12', 'd12~rhombic', 'd12~triakis', 'd12~tetartoid'])); expect(r.v[14]).toContain('d14'); expect(r.v[16]).toContain('d16');
   expect(r.v[24]).toEqual(expect.arrayContaining(['d24', 'd24~hexakis', 'd24~pent'])); expect(r.v[120]).toEqual(['d120']); expect(r.v[22]).toEqual(['d22']);
-  expect(r.v[37]).toEqual(['d37', 'd37~tuned']); expect(r.v[9]).toEqual(['d9', 'd9~long', 'd9~longface', 'd9~d18', 'd9~tuned']);
+  expect(r.v[37]).toEqual(['d37', 'd37~gem']); expect(r.v[9]).toEqual(['d9', 'd9~long', 'd9~d18', 'd9~gem', 'd9~gum']);
   expect(r.mapped).toEqual(['d3~d6']);
 });
 
 test('@quick More dice: the face-count hint counts numbered faces (long dice: sides, not end facets)', async ({ shared: app }) => {
   await app.reset(1);
-  const r = await app.run(async () => { const O = await import('/src/oddball.js'), P = await import('/src/polyhedra.js'); const h = id => O.faceHint(P.SHAPES[id]); return { l3: h('d3~long'), lf3: h('d3~longface'), l7: h('d7~long'), s7: h('d7'), p: h('d7~prism'), c: h('d2'), m: h('d3~d6'), t: h('d24~hexakis'), tu: h('d29~tuned'), m37: h('d37'), n: O.numberedFaces(P.SHAPES['d11~long']) }; });
-  expect(r).toEqual({ l3: '3f', lf3: '3f', l7: '7f', s7: '7f', p: '7f', c: 'coin', m: '6f', t: '24f', tu: '29f', m37: '37f', n: 11 });
+  const r = await app.run(async () => { const O = await import('/src/oddball.js'), P = await import('/src/polyhedra.js'); const h = id => O.faceHint(P.SHAPES[id]); return { l3: h('d3~long'), l7: h('d7~long'), s7: h('d7'), p: h('d7~prism'), c: h('d2'), m: h('d3~d6'), t: h('d24~hexakis'), tu: h('d29~gem'), m37: h('d37'), n: O.numberedFaces(P.SHAPES['d11~long']) }; });
+  expect(r).toEqual({ l3: '3f', l7: '7f', s7: '7f', p: '7f', c: 'coin', m: '6f', t: '24f', tu: '29f', m37: '37f', n: 11 });
 });
 
 test('More dice: open, pick N on the left and a variant on the right, Any N box, undo, persistence, description, ARIA', async ({ app }) => {
@@ -77,13 +77,13 @@ test('More dice: open, pick N on the left and a variant on the right, Any N box,
   await expect(page.locator('#mdnlist')).toHaveAttribute('role', 'listbox'); await expect(page.locator('#mdvlist')).toHaveAttribute('role', 'listbox');
   // choosing N fills the right column; the default is marked, mapped and experimental variants are labelled; the description follows the hovered variant
   await page.locator('#mdnlist [data-n="3"]').click();
-  await expect(page.locator('#mdvlist .mdent')).toHaveCount(4); await expect(page.locator('#mdvlist .mdent').first()).toContainText('default');
+  await expect(page.locator('#mdvlist .mdent')).toHaveCount(3); await expect(page.locator('#mdvlist .mdent').first()).toContainText('default');
   await page.locator('#mdvlist [data-id="d3~d6"]').hover(); await expect(page.locator('#mddesc')).toContainText('Mapped'); await expect(page.locator('#mddesc')).toContainText('Reads the top face'); await expect(page.locator('#mdvlist [data-id="d3~d6"]')).toContainText('(mapped)');
   await page.locator('#mdvlist [data-id="d3~long"]').hover(); await expect(page.locator('#mddesc')).toContainText('Reads the face on the table');
-  await page.locator('#mdnlist [data-n="9"]').click(); await expect(page.locator('#mdvlist [data-id="d9~tuned"]')).toContainText('(experimental)');
+  await page.locator('#mdnlist [data-n="9"]').click(); await expect(page.locator('#mdvlist [data-id="d9~gem"]')).toContainText('(approx.)');
   // any N: typing selects it on the left and lists its variants; invalid N gives a message
   await page.locator('#mdn').fill('7'); await expect(page.locator('#mdnlist [data-n="7"]')).toHaveAttribute('aria-selected', 'true');
-  expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toEqual(['d7', 'd7~long', 'd7~longface', 'd7~prism', 'd7~d14', 'd7~gum']);
+  expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toEqual(['d7', 'd7~long', 'd7~prism', 'd7~d14', 'd7~gem', 'd7~gum']);
   await page.locator('#mdn').fill('121'); await expect(page.locator('#mdmsg')).toContainText('2 to 120'); await page.locator('#mdn').fill('1'); await expect(page.locator('#mdmsg')).toContainText('2 to 120');
   await page.locator('#mdn').fill('12'); expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toContain('d12~rhombic');
   await page.locator('#mdn').fill('48'); expect(await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id))).toEqual(['d48']); await expect(page.locator('#mdmsg')).toContainText('no variants');
@@ -109,7 +109,7 @@ test('More dice: keyboard (Enter opens, arrows within a column, Left/Right betwe
   await expect(page.locator('#mdpanel')).toBeVisible(); await expect(page.locator('#mdn')).toBeFocused();
   await page.keyboard.press('ArrowDown'); const nOpt = n => page.locator(`#mdnlist [data-n="${n}"]`); await expect(page.locator('#mdnlist .mdnopt:focus')).toHaveCount(1);
   await page.keyboard.press('Home'); await expect(nOpt(2)).toBeFocused(); await expect(page.locator('#mdvlist .mdent').first()).toHaveAttribute('data-id', 'd2');
-  await page.keyboard.press('ArrowDown'); await expect(nOpt(3)).toBeFocused(); await expect(page.locator('#mdvlist .mdent')).toHaveCount(4);   // moving through the left column shows variants without applying a die
+  await page.keyboard.press('ArrowDown'); await expect(nOpt(3)).toBeFocused(); await expect(page.locator('#mdvlist .mdent')).toHaveCount(3);   // moving through the left column shows variants without applying a die
   expect(await app.run(pd => pd.state.shape)).toBe('d20');
   await page.keyboard.press('ArrowRight'); await expect(page.locator('#mdvlist .mdent').first()).toBeFocused();
   await page.keyboard.press('ArrowDown'); await expect(page.locator('#mdvlist .mdent').nth(1)).toBeFocused(); await page.keyboard.press('End'); await expect(page.locator('#mdvlist .mdent').last()).toBeFocused(); await page.keyboard.press('Home'); await expect(page.locator('#mdvlist .mdent').first()).toBeFocused();

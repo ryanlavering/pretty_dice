@@ -6,7 +6,7 @@ for (const o of P.ODDBALLS) {
   const v = o.verts(), R = Math.max(...v.map(x => x.length())); v.forEach(x => x.multiplyScalar(1 / R));
   const faces = P.hull(v), labs = o.labelFaces ? o.labelFaces(faces) : P.assignLabels(faces, o.labels);
   if (o.layout !== 'edges' || !o.edgeNumbers) { console.log(o.id, 'tips/other', faces.length); continue; }
-  if (o.id.includes('~long') || o.id === 'd7~prism' || /^d\d$/.test(o.id)) { console.log(o.id, 'edge layout'); continue; }
+  if (o.id === 'd7~prism' || /^d\d$/.test(o.id)) { console.log(o.id, 'edge layout'); continue; }
   const items = o.edgeNumbers(faces, labs), cnt = items.map(a => a.length), fr = faces.map(O.faceFrame);
   const num = labs.filter(l => l != null).length;
   let moved = 0, maxMove = 0, minRad = 9; items.forEach(a => a.forEach(it => { const m = Math.hypot(it.x - it.exact[0], it.y - it.exact[1]); maxMove = Math.max(maxMove, m); }));
