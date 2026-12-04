@@ -24,6 +24,14 @@ try {
     const st = await p.evaluate(() => { const d = window.__pd.dice[0]; return d && d.straddle ? { n: d.straddle.n, fb: d.straddle.fallback.length } : null; });
     if (!st || !(st.n > 0)) errs.push(`${id}: straddle plan empty in the bundle (${JSON.stringify(st)}): a lost export?`);
   }
+  await p.goto('file://' + root + '/dist/pretty-dice-artifact.html?lite&fair=0&seed=3&shape=custom&notation=1d7~gem');   // owner checks in the bundle: d7~gem builds, gum is listed for N 5..13, d9 resolves to the gem when its record passes
+  await p.waitForFunction(() => window.__pd && window.__pd.dice && window.__pd.dice.length, null, { timeout: 90000 }).catch(e => errs.push('d7~gem: no dice: ' + e.message));
+  const own = await p.evaluate(() => { const pd = window.__pd, ids = n => pd.variantList(pd.SHAPES, n, 0).map(v => v.id); return { gem7: pd.dice[0] && pd.dice[0].name, nf: pd.dice[0] && pd.dice[0].faces.length, gum: [5, 7, 9, 11, 13].map(n => ids(n).includes('d' + n + '~gum')), gem7list: ids(7).includes('d7~gem') }; });
+  if (!own.nf || !own.gum.every(Boolean) || !own.gem7list) errs.push('gum / d7~gem missing in the bundle: ' + JSON.stringify(own));
+  await p.goto('file://' + root + '/dist/pretty-dice-artifact.html?lite&fair=96&seed=3&shape=custom&notation=1d9');
+  await p.waitForFunction(() => window.__pd && window.__pd.dice && window.__pd.dice.length, null, { timeout: 90000 }).catch(e => errs.push('d9: no dice: ' + e.message));
+  const d9 = await p.evaluate(() => window.__pd.parseNotation('d9', true).terms[0].variant);
+  if (d9 !== 'gem') errs.push('d9 does not resolve to the gem at a 96% setting in the bundle (got ' + d9 + ')');
   await p.goto('file://' + root + '/dist/pretty-dice-artifact.html?lite&seed=3&shape=custom&notation=1d20');   // the underline mark in the bundle
   await p.waitForFunction(() => window.__pd && window.__pd.dice && window.__pd.dice.length, null, { timeout: 90000 }).catch(e => errs.push('d20: no dice: ' + e.message));
   const ink = await p.evaluate(async () => { const pd = window.__pd, out = {}; for (const mark of ['none', 'underline']) { pd.state.numMark = mark; pd.state.shape = 'd20'; pd.state.notation = 'd20'; await pd.buildDice();

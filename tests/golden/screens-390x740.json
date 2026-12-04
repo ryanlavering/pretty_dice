@@ -224,6 +224,11 @@
     "cls": "mdcol",
     "shown": false
    },
+   "mdhid": {
+    "tag": "div",
+    "cls": "mdroundends",
+    "shown": false
+   },
    "mdround": {
     "tag": "div",
     "cls": "mdround",
@@ -494,16 +499,6 @@
     "cls": "",
     "shown": false
    },
-   "nummark": {
-    "tag": "select",
-    "cls": "",
-    "shown": false
-   },
-   "numstraddle": {
-    "tag": "input",
-    "cls": "",
-    "shown": false
-   },
    "paint": {
     "tag": "input",
     "cls": "",
@@ -526,6 +521,16 @@
    },
    "d6style": {
     "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "nummark": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "numstraddle": {
+    "tag": "input",
     "cls": "",
     "shown": false
    },
@@ -1675,6 +1680,11 @@
     "cls": "mdcol",
     "shown": false
    },
+   "mdhid": {
+    "tag": "div",
+    "cls": "mdroundends",
+    "shown": false
+   },
    "mdround": {
     "tag": "div",
     "cls": "mdround",
@@ -2042,38 +2052,13 @@
     "value": "on",
     "checked": true
    },
-   "nummark": {
-    "tag": "select",
-    "cls": "",
-    "shown": true,
-    "box": [
-     192,
-     1494,
-     180,
-     33
-    ],
-    "value": "dot"
-   },
-   "numstraddle": {
-    "tag": "input",
-    "cls": "",
-    "shown": true,
-    "box": [
-     22,
-     1542,
-     13,
-     13
-    ],
-    "value": "on",
-    "checked": true
-   },
    "paint": {
     "tag": "input",
     "cls": "",
     "shown": true,
     "box": [
      328,
-     1570,
+     1494,
      44,
      30
     ],
@@ -2085,7 +2070,7 @@
     "shown": true,
     "box": [
      192,
-     1612,
+     1536,
      180,
      33
     ],
@@ -2097,7 +2082,7 @@
     "shown": true,
     "box": [
      192,
-     1657,
+     1581,
      180,
      33
     ],
@@ -2109,7 +2094,7 @@
     "shown": true,
     "box": [
      192,
-     1702,
+     1626,
      180,
      33
     ],
@@ -2121,11 +2106,36 @@
     "shown": true,
     "box": [
      192,
-     1747,
+     1671,
      180,
      33
     ],
     "value": "pips"
+   },
+   "nummark": {
+    "tag": "select",
+    "cls": "",
+    "shown": true,
+    "box": [
+     192,
+     1716,
+     180,
+     33
+    ],
+    "value": "dot"
+   },
+   "numstraddle": {
+    "tag": "input",
+    "cls": "",
+    "shown": true,
+    "box": [
+     22,
+     1764,
+     13,
+     13
+    ],
+    "value": "on",
+    "checked": true
    },
    "numsize": {
     "tag": "input",
@@ -3250,6 +3260,11 @@
     "cls": "mdcol",
     "shown": false
    },
+   "mdhid": {
+    "tag": "div",
+    "cls": "mdroundends",
+    "shown": false
+   },
    "mdround": {
     "tag": "div",
     "cls": "mdround",
@@ -3617,38 +3632,13 @@
     "value": "on",
     "checked": true
    },
-   "nummark": {
-    "tag": "select",
-    "cls": "",
-    "shown": true,
-    "box": [
-     192,
-     1494,
-     180,
-     33
-    ],
-    "value": "dot"
-   },
-   "numstraddle": {
-    "tag": "input",
-    "cls": "",
-    "shown": true,
-    "box": [
-     22,
-     1542,
-     13,
-     13
-    ],
-    "value": "on",
-    "checked": true
-   },
    "paint": {
     "tag": "input",
     "cls": "",
     "shown": true,
     "box": [
      328,
-     1570,
+     1494,
      44,
      30
     ],
@@ -3660,7 +3650,7 @@
     "shown": true,
     "box": [
      192,
-     1612,
+     1536,
      180,
      33
     ],
@@ -3672,7 +3662,7 @@
     "shown": true,
     "box": [
      192,
-     1657,
+     1581,
      180,
      33
     ],
@@ -3684,7 +3674,7 @@
     "shown": true,
     "box": [
      192,
-     1702,
+     1626,
      180,
      33
     ],
@@ -3696,11 +3686,36 @@
     "shown": true,
     "box": [
      192,
-     1747,
+     1671,
      180,
      33
     ],
     "value": "pips"
+   },
+   "nummark": {
+    "tag": "select",
+    "cls": "",
+    "shown": true,
+    "box": [
+     192,
+     1716,
+     180,
+     33
+    ],
+    "value": "dot"
+   },
+   "numstraddle": {
+    "tag": "input",
+    "cls": "",
+    "shown": true,
+    "box": [
+     22,
+     1764,
+     13,
+     13
+    ],
+    "value": "on",
+    "checked": true
    },
    "numsize": {
     "tag": "input",
@@ -4842,6 +4857,11 @@
     "cls": "mdcol",
     "shown": false
    },
+   "mdhid": {
+    "tag": "div",
+    "cls": "mdroundends",
+    "shown": false
+   },
    "mdround": {
     "tag": "div",
     "cls": "mdround",
@@ -5112,16 +5132,6 @@
     "cls": "",
     "shown": false
    },
-   "nummark": {
-    "tag": "select",
-    "cls": "",
-    "shown": false
-   },
-   "numstraddle": {
-    "tag": "input",
-    "cls": "",
-    "shown": false
-   },
    "paint": {
     "tag": "input",
     "cls": "",
@@ -5144,6 +5154,16 @@
    },
    "d6style": {
     "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "nummark": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "numstraddle": {
+    "tag": "input",
     "cls": "",
     "shown": false
    },

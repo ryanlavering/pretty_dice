@@ -542,7 +542,8 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
   fairLab(); frow.append(flab,fin,fval,fnote);
   fin.addEventListener('input',fairLab);
   fin.addEventListener('change',()=>{ state.fairMin=+fin.value; setFairMin(state.fairMin); save(); fairLab(); if(shownN) showN(shownN,false); desc.textContent=curDesc(); });
-  panel.append(nrow,msg,cols,rrow,frow,desc);
+  const hid=document.createElement('div'); hid.id='mdhid'; hid.className='mdroundends'; hid.setAttribute('aria-live','polite');   // which approximate variants the fairness setting hides at this N
+  panel.append(nrow,msg,cols,hid,rrow,frow,desc);
   let entries=[], shownN=0;
   const curId=()=>selShape(), curBase=()=>{ const c=curId(), r=c&&parseRoundId(c); return r?r.base:c; };   // a rounded die (d48~round=40) highlights its base entry
   const curDesc=()=>{ const c=curId(); return c&&isOddId(c)&&SHAPES[c]?descOf(c):DEFAULT_DESC; };
@@ -550,7 +551,7 @@ for(const [id,s] of Object.entries(SHAPES)){ if(isOddId(id)) continue; const b=d
   const markSel=()=>{ const c=curBase(); entries.forEach(b=>{ b.classList.toggle('on',b.dataset.id===c); b.setAttribute('aria-selected',String(b.dataset.id===c)); }); };
   /* the right column: the variants of N (default first, marked) */
   const showN=(n,scroll)=>{ shownN=n; nopts.forEach(b=>{ const on=+b.dataset.n===n; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); b.tabIndex=on?0:-1; if(on&&scroll) b.scrollIntoView({block:'nearest'}); });
-    const vs=n===100?[]:variantList(SHAPES,n); rcol.replaceChildren(); entries=[]; rcol.setAttribute('aria-label',`Variants of d${n}`);
+    const vs=n===100?[]:variantList(SHAPES,n); { const all=n===100?[]:variantList(SHAPES,n,0), hv=all.filter(a=>!vs.some(v=>v.id===a.id)); hid.textContent=hv.length?`Hidden by the ${getFairMin()}% fairness setting (experimental): ${hv.map(a=>a.id).join(', ')}. Lower the slider to show ${hv.length>1?'them':'it'}.`:''; } rcol.replaceChildren(); entries=[]; rcol.setAttribute('aria-label',`Variants of d${n}`);
     for(const v of vs){ const id=v.id, s=SHAPES[id], b=dieChoiceBtn(id,s), mp=mappedTag(SHAPES,id), ex=v.approx?' (approx.)':'', hn=hint(id);
       b.className='mdent'; b.tabIndex=-1; b.setAttribute('role','option'); b.title=descOf(id); b.setAttribute('aria-label',`${id}${mp}${ex}${v.variant?'':', default'}, ${facesWord(hn)}. ${descOf(id)}`);
       const chipN=(DIE_CHIP[id]||DIE_CHIP[id==='d12~rhombic'?'rd12':id])?chipEl(id==='d12~rhombic'?'rd12':id,liveChipJ(),{flat:true}):hexChip(liveChipJ(),s.sides||dieOfId(id).sides); chipN.classList.add('mdchip');

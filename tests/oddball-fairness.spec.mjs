@@ -41,7 +41,8 @@ test('@quick fairness: variant lists hide approximate dice below the threshold; 
     O.setFairMin(98); const n1 = pd.parseNotation('d9~gem', true); out.note = n1.note; out.fell = n1.terms[0].variant || null;
     O.setFairMin(0); const n2 = pd.parseNotation('d9~gem', true); out.noteOff = n2.note || null; out.gem = n2.terms[0].variant;
     O.setFairMin(96); const n3 = pd.parseNotation('d35', true); out.plain35 = n3.terms[0].variant || null; out.fmt = pd.fmtNotation(n3.terms, n3.mod, n3.group); const n4 = pd.parseNotation('d35~mapped', true); out.mapped35 = n4.error || n4.terms[0].variant;
-    O.setFairMin(98); const n5 = pd.parseNotation('d35', true); out.plain35_98 = n5.terms[0].variant || null; const n6 = pd.parseNotation('d7~barrel', true); out.barrel = n6.error || n6.terms[0].variant || 'default';
+    out.def9_96 = O.defaultVariant(S, 9, 96); out.def7_96 = O.defaultVariant(S, 7, 96); out.def5_96 = O.defaultVariant(S, 5, 96); out.v9_96 = ids(9, 96); O.setFairMin(96); const q1 = pd.parseNotation('d9', true), q2 = pd.parseNotation('d9~barrel', true), q3 = pd.parseNotation('d7', true); out.p9 = q1.terms[0].variant || null; out.b9 = q2.terms[0].variant || null; out.p7 = q3.terms[0].variant || null;
+    O.setFairMin(98); out.b9_98 = pd.parseNotation('d9~barrel', true).terms[0].variant || null; out.p9_98 = pd.parseNotation('d9', true).terms[0].variant || null; const n5 = pd.parseNotation('d35', true); out.plain35_98 = n5.terms[0].variant || null; const n6 = pd.parseNotation('d7~barrel', true); out.barrel = n6.error || n6.terms[0].variant || 'default';
     out.desc = O.describeShape(S, 'd9~gem'); out.descLong = O.describeShape(S, 'd9~long'); out.getMin = O.getFairMin(); O.setFairMin(was);   // the shared page keeps its own threshold for the specs that follow
     return out;
   });
@@ -51,6 +52,7 @@ test('@quick fairness: variant lists hide approximate dice below the threshold; 
   expect(r.v35_96[0]).toBe('d35~gem'); expect(r.v35_96).toContain('d35~mapped');
   expect(r.note).toMatch(/d9~gem is .*% fair, below your 98% setting/); expect(r.fell).toBeNull(); expect(r.noteOff).toBeNull(); expect(r.gem).toBe('gem');
   expect(r.plain35).toBe('gem'); expect(r.fmt).toBe('1d35~gem'); expect(r.mapped35).toBe('mapped'); expect(r.plain35_98).toBeNull(); expect(r.barrel).toBe('default');
+  expect(r.def9_96).toBe('gem'); expect(r.def7_96).toBeNull(); expect(r.def5_96).toBeNull(); expect(r.v9_96[0]).toBe('d9~gem'); expect(r.v9_96).toContain('d9~barrel'); expect(r.p9).toBe('gem'); expect(r.b9).toBe('barrel'); expect(r.p7).toBeNull(); expect(r.b9_98).toBeNull(); expect(r.p9_98).toBeNull();   // d3, d5, d7 keep the barrel; from d9 a passing gem is plain dN
   expect(r.desc).toMatch(/Experimental \(\d+\.\d% fair\)/); expect(r.descLong).not.toMatch(/% fair/);
 });
 
@@ -62,7 +64,7 @@ test('slider in More dice: default 98, hides and shows approximate dice, persist
   const slider = page.locator('#mdfairr'); await expect(slider).toHaveValue('98'); await expect(page.locator('#mdfairv')).toHaveText('98%'); await expect(page.locator('#mdfairn')).toContainText('approximate');
   await page.locator('#mdnlist [data-n="9"]').click();
   const ids = async () => page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.dataset.id));
-  expect(await ids()).toEqual(['d9', 'd9~long', 'd9~d18']);
+  expect(await ids()).toEqual(['d9', 'd9~long', 'd9~d18']); await expect(page.locator('#mdhid')).toContainText('Hidden by the 98% fairness setting'); await expect(page.locator('#mdhid')).toContainText('d9~gum');
   await slider.evaluate(el => { el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
   await expect(page.locator('#mdfairv')).toHaveText('off'); expect(await ids()).toEqual(['d9', 'd9~long', 'd9~d18', 'd9~gem', 'd9~gum']);
   await page.locator('#mdvlist [data-id="d9~gem"]').hover(); await expect(page.locator('#mddesc')).toContainText('% fair');

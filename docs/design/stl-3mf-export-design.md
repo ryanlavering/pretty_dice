@@ -273,7 +273,7 @@ Contents:
    |---|---|---|
    | Fair by symmetry | Platonic, Catalan, isohedra, trapezohedra, bipyramids | "All faces are congruent and equivalent under the die's symmetry: fair by construction if made solid and uniform." |
    | Mapped | `dN~dM`, mapped carriers | "Exact: each value appears on k faces of a fair dM." The mapping table is listed. |
-   | Approximate (tuned) | `~gum`, `~gem`, `~prism`, `~tuned`, tuned d7, sphere dice | "Approximate: **fairness X%** measured in Pretty Dice's physics engine (engine eN, S samples, chi² C, p = P, TV bound T). Tuned to that simulation, **not calibrated on a physical die**: real bounce, material and table can shift the odds. Test-roll before use in play." X% is the same metric as the fairness slider ("Allow approximate dice with fairness at least X%"). |
+   | Approximate (tuned) | `~gum`, `~gem`, `~prism`, barrel dice are exact by symmetry | "Approximate: **fairness X%** measured in Pretty Dice's physics engine (engine eN, S samples, chi² C, p = P, TV bound T). Tuned to that simulation, **not calibrated on a physical die**: real bounce, material and table can shift the odds. Test-roll before use in play." X% is the same metric as the fairness slider ("Allow approximate dice with fairness at least X%"). |
    | Void faces | sphere dice caps and zones, long-die ends | "Blank caps or ends: if the die rests on one, roll again." |
    | Read-down | | "Read the number on top; it is printed opposite the face it rests on." |
    | Coin, d2 variants | | Same as their class. |
