@@ -19,7 +19,7 @@ try {
   await page.waitForFunction(() => window.__ready && window.__pd, null, { timeout: 600_000 });
   for (const spec of args) {
     const [id, fl] = spec.split(':'), t0 = Date.now();
-    await page.evaluate(async id => { const pd = window.__pd; await document.fonts.ready; if (pd.state.shape !== id) { pd.state.shape = id; pd.state.notation = id; pd.buildDice(); } }, id);
+    await page.evaluate(async ({ id, st }) => { const pd = window.__pd; await document.fonts.ready; const changed = Object.entries(st).some(([k, v]) => pd.state[k] !== v); Object.assign(pd.state, st); if (pd.state.shape !== id || changed) { pd.state.shape = id; pd.state.notation = id; pd.buildDice(); } }, { id, st: JSON.parse(process.env.STATE || '{}') });   // STATE='{"d6Style":"numbers"}' sets look keys first
     const labs = await page.evaluate(() => window.__pd.dice[0].labs);
     const list = fl ? fl.split(',').map(t => t[0] === 'v' ? labs.indexOf(+t.slice(1)) : +t) : [0];
     for (const [li, fi] of list.entries()) {
