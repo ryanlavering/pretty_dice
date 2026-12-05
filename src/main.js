@@ -326,6 +326,8 @@ function buildDiceNow(keepRoll){
     const mesh=new THREE.Mesh(geo,mat); mesh.position.set(s.x,s.y||0,0); mesh.castShadow=true; rig.add(mesh);
     const entry={mesh,geo,mat,atlas,frames:part.frames,panelOn:part.panel>0,id:s.id,straddle:part.straddle||null,verts:s.verts,faces,labs,x:s.x,y:s.y||0,name:s.name,term:s.term,copy:s.copy,part:s.part,design:s.design,glyphs:s.glyphs||null,look:own,inradius:Math.min(...faces.map(f=>f.d)),down:(SHAPES[s.id]||{}).read==='down'||faces.length===4,cockFlat:cockFlatFor(faces,labs)};
     if(L.substrate==='epoxy'){ const inc=makeInclusion(L); if(inc){ mesh.add(inc); entry.inc=inc; } }
+    const SHq=SHAPES[s.id]||{}; entry.showQ=(SHq.layout==='edges'&&(SHq.family==='long'||(SHq.family==='odd'&&(SHq.curved||SHq.prismKind))))?new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2):null;   // barrel, long and prism dice have their long axis on z: they started butt-on to the showcase camera, so they start turned 90 degrees (side face on)
+    if(entry.showQ&&!rolling) mesh.quaternion.copy(entry.showQ);
     dice.push(entry);
   });
   if(keepQ){ const pool=[...keepQ]; dice.forEach(d=>{ const k=pool.findIndex(o=>o.name===d.name&&o.design===(d.design||null)); if(k>=0) d.mesh.quaternion.copy(pool.splice(k,1)[0].q); }); }
@@ -563,7 +565,9 @@ function makeMoreDice({pre='',getCurrent,onPick,picked,lastPick=()=>'',plain=fal
       const f=document.createElement('small'); f.textContent=hn; b.append(chipN,nm,f); rcol.append(b); entries.push(b);
       b.addEventListener('mouseenter',()=>{ desc.textContent=descOf(id); }); b.addEventListener('focus',()=>{ desc.textContent=descOf(id); }); b.addEventListener('mouseleave',()=>{ desc.textContent=curDesc(); }); }
     const c=curBase(); const cur=entries.find(b=>b.dataset.id===c)||entries[0]; entries.forEach(x=>x.tabIndex=x===cur?0:-1); markSel(); };
-  const chooseN=n=>{ showN(n,false); if(dieOfId(curId()).sides!==n) onPick('d'+n,false); };   // a click picks the default die of N unless the current die already has N sides (then it only shows the variants)
+  const chooseN=n=>{ showN(n,false); const cd=dieOfId(curId()); if(cd.sides===n) return;
+    const bv=cd.variant&&cd.variant.split('=')[0], cand=bv?'d'+n+'~'+bv:null;   // moving to another N keeps the variant when N has it (d26~barrel -> d18~barrel); otherwise the plain dN rule (which may be an alias)
+    onPick(cand&&variantList(SHAPES,n).some(v=>v.id===cand)?cand:'d'+n,false); };   // a click picks the default die of N unless the current die already has N sides (then it only shows the variants)
   nopts.forEach(b=>{ b.addEventListener('click',()=>chooseN(+b.dataset.n)); });
   const setOpen=(on,focus=true)=>{ panel.hidden=!on; btn.setAttribute('aria-expanded',String(on)); wrap.classList.toggle('open',on); if(on){ const cs=dieOfId(curId()).sides||dieOfId(lastPick()||'').sides, n=allN.includes(cs)?cs:(shownN||allN[0]); showN(n,true); desc.textContent=curDesc(); syncRound(); if(focus) nin.focus(); } else if(focus) btn.focus(); };
   btn.onclick=()=>setOpen(panel.hidden);
@@ -1549,7 +1553,7 @@ const getZoom=()=>rolling?state.rollZoom:state.zoom, setZoom=z=>{ if(rolling) st
 if(new URLSearchParams(location.search).get('zoom')) state.zoom=state.rollZoom=+new URLSearchParams(location.search).get('zoom'); let orbiting=false;      // right-drag orbits the camera; left-drag turns the dice
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 function resetView(){ camManual=false; orbit.az=0; orbit.el=0; setZoom(1);
-  if(!rolling){ rig.quaternion.identity(); dice.forEach(d=>d.mesh.quaternion.identity()); angVel.set(0,0,0); }   // PD-142.38.39: in the Design showcase Reset view also brings every die back to face-on (a die turned by hand or by the spin, or one carried over a rebuild, stayed cocked); in Play the dice lie as thrown
+  if(!rolling){ rig.quaternion.identity(); dice.forEach(d=>{ if(d.showQ) d.mesh.quaternion.copy(d.showQ); else d.mesh.quaternion.identity(); }); angVel.set(0,0,0); }   // PD-142.38.39: in the Design showcase Reset view also brings every die back to face-on (a die turned by hand or by the spin, or one carried over a rebuild, stayed cocked); in Play the dice lie as thrown
   save(); }
 cv.addEventListener('dblclick',resetView);   // resets the view you are in
 const ptrs=new Map(); let pinch=null;       // active touch/mouse pointers: one finger turns the dice, two fingers pinch-zoom and orbit
@@ -1761,7 +1765,7 @@ function exitRoll(instant){
   if(!rolling&&!instant) return;
   if(rolling&&bodies.length===dice.length&&settled) lastLay={key:rollKey,n:dice.length,poses:bodies.map(b=>({p:b.position.clone(),q:b.quaternion.clone()}))};   // slice 4c: Play shows the dice as they last lay
   rolling=false; placed=false; world=null; bodies=[]; $('result').classList.remove('on'); if(!game&&!holdRoom) designRoom=true; syncMode();
-  dice.forEach(d=>{d.mesh.position.set(d.x,d.y,0); d.mesh.quaternion.identity();});
+  dice.forEach(d=>{d.mesh.position.set(d.x,d.y,0); if(d.showQ) d.mesh.quaternion.copy(d.showQ); else d.mesh.quaternion.identity();});
   rig.position.set(0,0,0); if(!instant) rig.quaternion.identity();
 }
 function readResult(){

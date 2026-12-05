@@ -14,7 +14,7 @@ export const EDGE_AT=.38;
 export const EDGE_STAGGER=.4;   // long dice (layout 'edges'): numeral cap height and its centre, as fractions of the face inradius (the numeral lies across the half-width, top toward its edge)
 /** Pip radius in atlas px (pip grid spacing is 70). Size is unchanged (21); the spread was the problem (owner 2026-12-04), so the grid spacing PIP_GAP went 70 -> 56. */
 export const PIP_R=21;
-export const PIP_GAP=56;   // pip grid spacing in atlas px (was 70): the pips bled off the edge of a d6; their size was fine
+export const PIP_GAP=45;   // pip grid spacing in atlas px (was 70, then 56): the pips bled off the edge of a d6; their size was fine
 export const LAYOUT_UNIT={tips:80, pips:140, edges:80};                 // atlas px that correspond to one face inradius (geometry scales to match)
 // opts.layout: 'edges' -> opts.edges[i] = [{txt,ang}...] numbers near the long edges of face i, tops pointing at the edge (ang degrees in the face's UV basis, 0 = +u); null labels draw blank; 'tips' -> opts.tips[i] = the 3 corner numbers of triangular face i; 'pips' -> labels are 1..6 drawn as dots
 export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2: percentile (tens) die prints 00, 10 ... 90

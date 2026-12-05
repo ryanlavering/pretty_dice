@@ -20,19 +20,19 @@ for (const vp of [{ width: 390, height: 740 }, { width: 1280, height: 800 }]) {
     await expect(page.locator('#se-mdpanel'), 'panel stays open across the re-render').toBeVisible();
     await expect(ed.locator('.senote')).toHaveValue('1d7+1d7~long');
     await page.locator('#se-mdnlist .mdnopt[data-n="9"]').click();
-    await expect(ed.locator('.senote')).toHaveValue('1d7+1d7~long+1d9');
+    await expect(ed.locator('.senote')).toHaveValue('1d7+1d7~long+1d9~long');
     await ed.locator('#se-mdvlist .mdent[data-id="d7~long"]').count();
     // remove the plain d7 through its chip, then the formula reads the canonical equivalent
     await ed.locator('.tch button', { hasText: '1d7 ' }).first().click();
-    await expect(ed.locator('.senote')).toHaveValue('1d7~long+1d9');
+    await expect(ed.locator('.senote')).toHaveValue('1d7~long+1d9~long');
     await expect(ed.locator('.tch button')).toHaveCount(2);
     await expect(ed.locator('.tch')).toContainText('1d7~long');
     // typing the formula round-trips
     await ed.locator('.senote').fill('2d9~long+1d6'); await ed.locator('.senote').press('Enter');
     const err = await ed.locator('.seerr').textContent();
     if (!err) await expect(ed.locator('.senote')).toHaveValue('2d9~long+1d6');
-    await ed.locator('.senote').fill('1d7~long+1d9'); await ed.locator('.senote').press('Enter');
-    await expect(ed.locator('.senote')).toHaveValue('1d7~long+1d9');
+    await ed.locator('.senote').fill('1d7~long+1d9~long'); await ed.locator('.senote').press('Enter');
+    await expect(ed.locator('.senote')).toHaveValue('1d7~long+1d9~long');
     // the open panel has no horizontal overflow and tap targets of at least 40 px
     const m = await page.evaluate(() => { const bs = [...document.querySelectorAll('#se-mdpanel .mdent, #se-mdpanel .mdnopt, #se-mdbtn')].map(b => b.getBoundingClientRect().height); const p = document.querySelector('#se-mdpanel').getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, iw: innerWidth, minH: Math.min(...bs), right: p.right, sheetOver: document.querySelector('#setlist').scrollWidth - document.querySelector('#setlist').clientWidth }; });
     expect(m.sw).toBeLessThanOrEqual(m.iw); expect(m.right).toBeLessThanOrEqual(m.iw); expect(m.sheetOver).toBeLessThanOrEqual(0);
@@ -42,7 +42,7 @@ for (const vp of [{ width: 390, height: 740 }, { width: 1280, height: 800 }]) {
     await ed.locator('.sesave').click();
     await expect(page.locator('#toast')).toContainText('Saved');
     const terms = await app.run(pd => pd.bag.sets.at(-1).terms.map(t => ({ count: t.count, sides: t.sides, variant: t.variant || null })));
-    expect(terms).toEqual([{ count: 1, sides: 7, variant: 'long' }, { count: 1, sides: 9, variant: null }]);
+    expect(terms).toEqual([{ count: 1, sides: 7, variant: 'long' }, { count: 1, sides: 9, variant: 'long' }]);
   });
 }
 
