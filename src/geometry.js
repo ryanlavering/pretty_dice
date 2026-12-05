@@ -47,15 +47,20 @@ export function drawFiligree(atlas,col,row,poly,rp,insetPx,style,soft,keep){    
 /* Many-faced oddballs (d120, shrink atlas): the faces are small triangles, so each numeral is fitted to its own face (a 2-digit number is not held to the size of '120') and the print is 1.25 x larger; the text box corner then sits at .81 of the inradius, inside the .78 rim limit with the glyph stroke, which is the box diagonal, not the glyph. */
 const SMALL_FACE_FILL=1.25;
 
+/** The shrunk position of one vertex: the point at distance d-R behind every face plane meeting there (least squares). Near-coplanar faces (the flat cap of a d3 barrel and its sphere-zone facets) make the system ill-conditioned: then it is pulled towards the original vertex v0 so the corner cannot fly off. Shared by edgesFrames and buildGeometry so both place the same corners. */
+function shrinkVertex(fs,R,v0){
+  const A=new THREE.Matrix3().set(0,0,0,0,0,0,0,0,0), b=new THREE.Vector3(), e=A.elements;
+  for(const f of fs){ const n=f.n, q=[n.x,n.y,n.z]; for(let r=0;r<3;r++)for(let c=0;c<3;c++) e[c*3+r]+=q[r]*q[c]; b.addScaledVector(n,f.d-R); }
+  if(Math.abs(A.determinant())<1e-6){ const l=1e-3; e[0]+=l; e[4]+=l; e[8]+=l; b.addScaledVector(v0,l); }
+  return b.applyMatrix3(A.invert());
+}
 /** The face frames buildGeometry builds for layout 'edges' (shrunk, rounded faces; up = the die's long axis projected on the face, right = up x n), computed without an atlas so the numerals that straddle edges can be projected into each face's cell before the atlas is drawn.
  *  o = {cols, unit, cellCap}: atlas columns, atlas px per face inradius (atlas.unit) and the numbered-cell cap of truncated spheres. Returns [{C,n,up,right,r,opx,col,row,pts}] with pts the (rounded) face corners; the cell px of a point p of face i is ((p-C).right/opx, -(p-C).up/opx) from the cell centre. */
 export function edgesFrames(faces, radius, numSize, o){
   if(radius>0){
     const R=Math.min(radius, 0.3*Math.min(...faces.map(f=>f.d))), byV=new Map(); faces.forEach(f=>f.idx.forEach(v=>{if(!byV.has(v))byV.set(v,[]); byV.get(v).push(f);}));
     const SV=new Map();
-    for(const [v,fs] of byV){ const A=new THREE.Matrix3().set(0,0,0,0,0,0,0,0,0), b=new THREE.Vector3(), e=A.elements;
-      for(const f of fs){ const n=f.n, q=[n.x,n.y,n.z]; for(let r=0;r<3;r++)for(let c=0;c<3;c++) e[c*3+r]+=q[r]*q[c]; b.addScaledVector(n,f.d-R); }
-      SV.set(v,b.applyMatrix3(A.invert())); }
+    for(const [v,fs] of byV){ const f0=fs[0]; SV.set(v,shrinkVertex(fs,R,f0.pts[f0.idx.indexOf(v)])); }
     faces=faces.map(f=>({...f, pts:f.idx.map(v=>SV.get(v).clone().addScaledVector(f.n,R))}));
     const em=new Map(); faces.forEach((f,i)=>f.idx.forEach((v,k)=>{ const w=f.idx[(k+1)%f.idx.length]; em.set(v+'_'+w,i); }));
     faces.forEach(f=>{ f.reach=f.idx.map((v,k)=>{ const w=f.idx[(k+1)%f.idx.length], j=em.get(w+'_'+v); return j==null?0:R*Math.sin(f.n.angleTo(faces[j].n)/2); }); });   // planar reach of the rim strip beyond each shrunk edge, up to its midline (round paint)
@@ -81,11 +86,8 @@ export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
     const byV=new Map(); faces.forEach(f=>f.idx.forEach(v=>{if(!byV.has(v))byV.set(v,[]); byV.get(v).push(f);}));
     SV=new Map();
     for(const [v,fs] of byV){
-      const A=new THREE.Matrix3().set(0,0,0,0,0,0,0,0,0), b=new THREE.Vector3(), e=A.elements;
-      for(const f of fs){ const n=f.n, q=[n.x,n.y,n.z];
-        for(let r=0;r<3;r++)for(let c=0;c<3;c++) e[c*3+r]+=q[r]*q[c];
-        b.addScaledVector(n,f.d-R); }
-      SV.set(v,{p:b.applyMatrix3(A.invert()), fs});
+      const f0=fs[0], p=shrinkVertex(fs,R,f0.pts[f0.idx.indexOf(v)]);
+      SV.set(v,{p, fs});
     }
     faces=faces.map(f=>({...f, pts:f.idx.map(v=>SV.get(v).p.clone().addScaledVector(f.n,R))}));
   }

@@ -31,3 +31,9 @@ test('@quick round paint: rim strips and corner patches take atlas UVs (none bla
     if (r1.decals) expect(r1.outsideInk, `${id}: ink past the face polygon over the round`).toBeGreaterThan(r0.outsideInk);
   }
 });
+
+test('@quick d3 with edge radius: no vertex flies off (cap and sphere-zone facets are near-coplanar)', async ({ app }) => {
+  await app.open({ query: 'oddball' });
+  const mx = await app.run(async pd => { let m = 0; for (const id of ['d3', 'd3~long']) { pd.state.radius = 0.08; pd.state.shape = 'custom'; pd.state.notation = id; await pd.buildDice(); pd.dice[0].mesh.traverse(o => { const a = o.geometry && o.geometry.attributes.cellB && o.geometry.attributes.position.array; if (a) for (let i = 0; i < a.length; i += 3) m = Math.max(m, Math.hypot(a[i], a[i + 1], a[i + 2])); }); } return m; });
+  expect(mx).toBeLessThan(1.05);
+});
