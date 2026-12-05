@@ -13,7 +13,7 @@ import { effectiveMark, ambiguousLabels } from './faceink.js';
 import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, supportedSides, describeShape, faceHint, mappedTag, parseRoundId, roundId, hasRound, ROUND_MIN } from './oddball.js';
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
 import { buildGeometry, edgesFrames } from './geometry.js';
-import { mountExportPanel, runExport, stlBase64 } from './export-ui.js';
+import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
@@ -2682,7 +2682,7 @@ function renderTurn(S,st,over){
   tb.append(body); GP.append(tb); }
 document.addEventListener('pd-open-games',()=>{ if(game){ game.setup=true; } if(roomNow()==='design') goPlay(); paneAuto=true; renderGame(); });   // the Games tab belongs to the Play room
 { const want=new URLSearchParams(location.search).get('game')||window.__PD_AUTOGAME; if(want&&keptGames().some(g=>g.id===want)){ gprefs.gameId=want; document.dispatchEvent(new CustomEvent('pd-open-games')); } }   // ?game=story opens the Games setup on that game (the shared artifact sets __PD_AUTOGAME)
-window.__pd={exportSolid:async(o={})=>{ const r=await runExport({index:0,...o},exportCtx); return {stats:r.stats,warnings:r.warnings,filename:r.filename,note:r.note,stl:o.stl?stlBase64(r.stl):undefined}; },
+window.__pd={export3mf:async(o={})=>{ const r=await run3mf({index:0,...o},exportCtx); return {b64:stlBase64(r.bytes),filename:r.filename,count:r.count,objects:r.objects,warnings:r.warnings,items:r.items}; }, exportSolid:async(o={})=>{ const r=await runExport({index:0,...o},exportCtx); return {stats:r.stats,warnings:r.warnings,filename:r.filename,note:r.note,stl:o.stl?stlBase64(r.stl):undefined}; },
   poseDown(i,fi){ const d=dice[i], b=bodies[i], q=new THREE.Quaternion().setFromUnitVectors(d.faces[fi].n.clone().normalize(),new THREE.Vector3(0,-1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); b.position.x=0; b.position.z=0; },   // test/screenshot hook: rest die i on face fi (outward normal down)
   resetUiState, setGravity, gravityY, get worldGravityY(){ return world?world.gravity.y:null; }, gravFromPos, gravToPos, GRAV:{LO:GRAV_LO,HI:GRAV_HI,DEF:GRAV_DEF,REAL:GRAV_REAL,OLD:GRAV_OLD,U_PER_M:GRAV_U_PER_M},get faceFixes(){return faceFixes;}, faceCheck, nudgeDie(i){ const d=dice[i], b=bodies[i], cur=readResult()[i].label; const f=d.faces.find((f,k)=>d.labs[k]!==cur); const q=new THREE.Quaternion().setFromUnitVectors(f.n.clone().normalize(),new THREE.Vector3(0,d.faces.length===4?-1:1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); },   // test hook: turn a settled die onto another face
   engineVersion:ENGINE_VERSION, SHAPES, variantList, canonShape, registerRound, corruptFace(i,v){ recFaces[i]=v; }, get recFaces(){return recFaces;},get gprefs(){return gprefs;},renderGame,ROLL_DROP,flickVel,startRoll,COIN_FLIP,coinFlipSpin,isCoin,flickLiftK,flickDepthFrac,flickLaunchVy,flickSpinScale,get rollHalf(){return rollHalf;},get rollWall(){return rollWall;},RING_COLORS,state,dockRoll,uScale:U.uScale,holdTop,get topBlend(){return topBlend;},get camera(){return camera;},key,BASE_KEY,SHAPES,SUBSTRATES,STONES,FONTS,views,orbit,canvas:cv,rig,fx,triggerFx,updateFx,rerollLeans,TABLE_Y,

@@ -72,8 +72,8 @@ export async function exportSolid(entry, o={}){
     if(clamped) warnings.push('Depth was reduced on small faces (limit: a quarter of the face inradius)');
     if(inkArea>0&&clipLoss/inkArea>.02) warnings.push(`${(100*clipLoss/inkArea).toFixed(0)}% of the numeral area lay outside the flat face and was not cut (rounded edge or straddling numeral)`);
     if(atlas.decals&&atlas.decals.length) warnings.push('Numerals that straddle an edge are cut as planar pieces on each face, so the cut fades out over the rounded edge');
-    let die=body, cutVolume=0;
-    if(cutters.length){ const all=T(Manifold.compose(cutters)); die=T(body.subtract(all)); cutVolume=bodyVolume-die.volume(); }
+    let die=body, cutVolume=0, numMan=null;
+    if(cutters.length){ const all=T(Manifold.compose(cutters)); die=T(body.subtract(all)); cutVolume=bodyVolume-die.volume(); if(o.numeralBody) numMan=T(body.intersect(all)); }   // numeralBody: the removed material, for a second filament
     else warnings.push('No numerals were found to cut');
     // 3. orientation: flat face down (default) or tip down; then on the build plate (min z = 0), centred in x and y
     const orient=o.orient==='tip'?'tip':'flat'; let down, note='';
@@ -86,14 +86,16 @@ export async function exportSolid(entry, o={}){
     const q=new THREE.Quaternion().setFromUnitVectors(down,new THREE.Vector3(0,0,-1)), Mx=new THREE.Matrix4().makeRotationFromQuaternion(q);
     let placed=T(die.transform(Array.from(Mx.elements))); let bb=placed.boundingBox();
     const shift=[-(bb.min[0]+bb.max[0])/2,-(bb.min[1]+bb.max[1])/2,-bb.min[2]]; placed=T(placed.translate(shift));
-    let tipFlatDia=0;
+    let tipFlatDia=0, tipH=0;
     if(orient==='tip'&&o.tipFlat){ let lo=0, hi=size/3; const dia=h=>{ const cs=T(placed.slice(h)); return 2*Math.sqrt(Math.max(0,cs.area())/Math.PI); };
       for(let it=0;it<16;it++){ const mid=(lo+hi)/2; if(dia(mid)<1) lo=mid; else hi=mid; }
-      const h=(lo+hi)/2; placed=T(T(placed.trimByPlane([0,0,1],h)).translate([0,0,-h])); tipFlatDia=dia(0.0005)||1; }
+      const h=(lo+hi)/2; placed=T(T(placed.trimByPlane([0,0,1],h)).translate([0,0,-h])); tipFlatDia=dia(0.0005)||1; tipH=h; }
     // 4. mesh, validation, stats
-    const gm=placed.getMesh(), np=gm.numProp, nv=gm.vertProperties.length/np, pos=new Float32Array(nv*3);
-    for(let v=0;v<nv;v++){ pos[v*3]=gm.vertProperties[v*np]; pos[v*3+1]=gm.vertProperties[v*np+1]; pos[v*3+2]=gm.vertProperties[v*np+2]; }
-    const mesh={pos,tri:Uint32Array.from(gm.triVerts)}, val=validateMesh(mesh);
+    const toMesh=m=>{ const gm=m.getMesh(), np=gm.numProp, nv=gm.vertProperties.length/np, pos=new Float32Array(nv*3);
+      for(let v=0;v<nv;v++){ pos[v*3]=gm.vertProperties[v*np]; pos[v*3+1]=gm.vertProperties[v*np+1]; pos[v*3+2]=gm.vertProperties[v*np+2]; } return {pos,tri:Uint32Array.from(gm.triVerts)}; };
+    const mesh=toMesh(placed), pos=mesh.pos, nv=pos.length/3, val=validateMesh(mesh);
+    let numMesh=null, numVal=null;
+    if(numMan&&!numMan.isEmpty()){ let nm=T(T(numMan.transform(Array.from(Mx.elements))).translate(shift)); if(tipH) nm=T(T(nm.trimByPlane([0,0,1],tipH)).translate([0,0,-tipH])); numMesh=toMesh(nm); numVal=validateMesh(numMesh); if(!numVal.watertight) throw new Error('Numeral body is not watertight'); }
     let bottomArea=0; for(let t=0;t<mesh.tri.length/3;t++){ const a=mesh.tri[t*3]*3,b=mesh.tri[t*3+1]*3,c=mesh.tri[t*3+2]*3; if(pos[a+2]<1e-3&&pos[b+2]<1e-3&&pos[c+2]<1e-3){ const cr=(pos[b]-pos[a])*(pos[c+1]-pos[a+1])-(pos[b+1]-pos[a+1])*(pos[c]-pos[a]); if(cr<0) bottomArea+=-cr/2; } }
     let lowest=0; for(let v=0;v<nv;v++) if(pos[v*3+2]<1e-3) lowest++;
     if(!val.watertight) throw new Error(`Export is not watertight (${val.open} open edges, ${val.nan} NaN)`);
@@ -103,6 +105,7 @@ export async function exportSolid(entry, o={}){
     const bbs=val.bbox, stats={name:entry.name, sizeMm:size, autoSize:auto, restHeight, k, depthMm:Math.min(depth0,.25*minR*k), orient, orientNote:note, tipFlat:!!(orient==='tip'&&o.tipFlat), tipFlatDia,
       triangles:val.triangles, vertices:val.vertices, bytes:stl.length, watertight:val.watertight, volume:val.volume, bodyVolume, cutVolume, bbox:bbs, dims:[bbs[1][0]-bbs[0][0],bbs[1][1]-bbs[0][1],bbs[1][2]-bbs[0][2]],
       minZ:bbs[0][2], bottomArea, lowestVertexCount:lowest, inradiusMm, cutters:cutters.length, place:{rot:Array.from(Mx.elements),shift,tipFlatCut:!!(orient==='tip'&&o.tipFlat)}, clipLoss, ms:Math.round(performance.now()-t0), faces:nF};
-    return {stl, mesh, stats, warnings, filename, note};
+    if(numMesh){ stats.numeralVolume=numVal.volume; stats.numeralTriangles=numVal.triangles; }
+    return {stl, mesh, numMesh, stats, warnings, filename, note};
   } finally { for(const g of garbage){ try{ g.delete(); }catch{} } }
 }

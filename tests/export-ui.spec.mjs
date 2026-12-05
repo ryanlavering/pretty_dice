@@ -22,6 +22,17 @@ for (const vp of [{ width: 390, height: 740 }, { width: 1280, height: 800 }]) {
       expect(await app.run(() => window.__lastExport.via)).toBe('download-link');
     });
 
+    test('3MF controls: format switch, hints default on, numerals body off, no horizontal scroll, buttons >= 40 px', async ({ app, page }) => {
+      await app.open({ query: 'shape=set7' });
+      const btn = page.locator('#exp3d'); await btn.scrollIntoViewIfNeeded(); await btn.click(); await page.selectOption('#exp3dfmt', '3mf');
+      await expect(page.locator('#exp3dhints')).toBeChecked(); await expect(page.locator('#exp3dnum')).not.toBeChecked(); await expect(page.locator('#exp3dset')).not.toBeChecked();
+      for (const sel of ['#exp3dfmt', '#exp3dset', '#exp3dhints', '#exp3dnum', '#exp3dgo']) { await page.locator(sel).scrollIntoViewIfNeeded(); const b = await page.locator(sel).boundingBox(); expect(b.x + b.width, sel).toBeLessThanOrEqual(vp.width + 1); }
+      expect((await page.locator('#exp3dgo').boundingBox()).height).toBeGreaterThanOrEqual(40); expect((await btn.boundingBox()).height).toBeGreaterThanOrEqual(40);
+      await expect(page.locator('#exp3dnotes')).toContainText('seams random'); await expect(page.locator('#exp3dgo')).toHaveText('Export 3MF');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+      await page.selectOption('#exp3dfmt', 'stl'); await expect(page.locator('#exp3dhints')).toBeHidden();
+    });
+
     test('artifact viewer: the downloads capability gets a zip holding the STL', async ({ app, page }) => {
       await page.addInitScript(() => { window.claude = { use: async n => n === 'downloads' ? { save: async r => { window.__saved = { filename: r.filename, size: r.data.size }; return { status: 'saved' }; } } : null }; });
       await app.open({ query: 'shape=d6' });
