@@ -2,7 +2,7 @@
 // by ONE boolean subtract. The ink is the atlas's own drawing (faceink.js drawFaceInk) re-drawn at print resolution, vectorized (export-vectorize.js), and extruded into cutters.
 import * as THREE from 'three';
 import { drawFaceInk } from './faceink.js';
-import { PIPS, PIP_R } from './atlas.js';
+import { PIPS, PIP_R, PIP_GAP } from './atlas.js';
 import { vectorize } from './export-vectorize.js';
 import { stlBytes, validateMesh } from './export-stl.js';
 
@@ -60,7 +60,7 @@ export async function exportSolid(entry, o={}){
       let ppm=ppm0, s=ppm*0, S=0; { const px=f.opx*k; s=ppm*px; S=Math.ceil(atlas.cell*s); if(S>2048){ ppm*=2048/S; s=ppm*px; S=Math.ceil(atlas.cell*s); } }
       const cv=document.createElement('canvas'); cv.width=cv.height=S; const g=cv.getContext('2d',{willReadFrequently:true}); g.fillStyle='#000'; g.fillRect(0,0,S,S);
       g.translate(S/2,S/2); g.scale(s,s); g.fillStyle='#fff';
-      if(atlas.layout==='pips'){ for(const [px_,py_] of PIPS[labs[i]]||[]){ g.beginPath(); g.arc(px_*70,-py_*70,PIP_R,0,7); g.fill(); } }
+      if(atlas.layout==='pips'){ for(const [px_,py_] of PIPS[labs[i]]||[]){ g.beginPath(); g.arc(px_*PIP_GAP,-py_*PIP_GAP,PIP_R,0,7); g.fill(); } }
       else if(inf.items) drawFaceInk(g,0,0,inf.items,'#fff',atlas.cell);
       const id=g.getImageData(0,0,S,S).data, gray=new Uint8Array(S*S); for(let q=0;q<S*S;q++) gray[q]=id[q*4];
       const rings=vectorize(gray,S,S,{tol:.02*ppm}).map(rg=>rg.map(([x,y])=>[(x-S/2)/ppm,-(y-S/2)/ppm]));

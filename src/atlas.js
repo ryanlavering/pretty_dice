@@ -12,8 +12,9 @@ export const GLYPH_W=.9;   // mirrors GLYPH_W in oddball.js (numeral box width p
 export const EDGE_CAP=.52;
 export const EDGE_AT=.38;
 export const EDGE_STAGGER=.4;   // long dice (layout 'edges'): numeral cap height and its centre, as fractions of the face inradius (the numeral lies across the half-width, top toward its edge)
-/** Pip radius in atlas px (pip grid spacing is 70). Backed off from 21: the default number size is a little large for numerals, which was too large for pips (owner 2026-12-04). */
-export const PIP_R=17;
+/** Pip radius in atlas px (pip grid spacing is 70). Size is unchanged (21); the spread was the problem (owner 2026-12-04), so the grid spacing PIP_GAP went 70 -> 56. */
+export const PIP_R=21;
+export const PIP_GAP=56;   // pip grid spacing in atlas px (was 70): the pips bled off the edge of a d6; their size was fine
 export const LAYOUT_UNIT={tips:80, pips:140, edges:80};                 // atlas px that correspond to one face inradius (geometry scales to match)
 // opts.layout: 'edges' -> opts.edges[i] = [{txt,ang}...] numbers near the long edges of face i, tops pointing at the edge (ang degrees in the face's UV basis, 0 = +u); null labels draw blank; 'tips' -> opts.tips[i] = the 3 corner numbers of triangular face i; 'pips' -> labels are 1..6 drawn as dots
 export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2: percentile (tens) die prints 00, 10 ... 90
@@ -47,7 +48,7 @@ export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2
         const th=(90+120*k)*Math.PI/180; items.push({txt:String(opts.tips[i][k]), x:D*Math.cos(th), y:-D*Math.sin(th), rot:-(th-Math.PI/2), css:F.css, weight, px, stroke:0, underline:ul&&amb.has(String(opts.tips[i][k]))}); }
       for(const [pass,[g,fill,blur]] of [[bg,'#000',soft],[mg,'#fff',0.6]].entries()){
         g.fillStyle=fill; g.filter=blur?`blur(${blur}px)`:'none';
-        if(opts.layout==='pips'){ for(const [px_,py_] of PIPS[lab]||[]){ g.beginPath(); g.arc(cx+px_*70,cy-py_*70,PIP_R,0,7); g.fill(); } }
+        if(opts.layout==='pips'){ for(const [px_,py_] of PIPS[lab]||[]){ g.beginPath(); g.arc(cx+px_*PIP_GAP,cy-py_*PIP_GAP,PIP_R,0,7); g.fill(); } }
         else { const keep=drawFaceInk(g,cx,cy,items,fill,cell); if(pass===0) inf.keep=keep; }
         g.filter='none';
       }

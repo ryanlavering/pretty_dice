@@ -6,5 +6,5 @@
 //   e5  low apron walls for every tray (pass 6a): WALLS_DEFAULT 'all'; camera keeps the apron (less 0.3) in view
 export const ENGINE_VERSION = 'e5';
 export const WALLS_DEFAULT = 'all';
-export const APRON_DEFAULT = 1.6;
+export const APRON_DEFAULT = 1.3;
 export const WALLH_DEFAULT = 1.9;

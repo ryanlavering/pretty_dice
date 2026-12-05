@@ -1704,7 +1704,7 @@ function startRoll(launch=false,place=false,vel=null){        // launch: re-roll
   const poses=dice.map(d=>{const p=new THREE.Vector3(),q=new THREE.Quaternion(); d.mesh.getWorldPosition(p); d.mesh.getWorldQuaternion(q); return {p,q};});
   rig.position.set(0,0,0); rig.quaternion.identity();
   const dieR=d=>d.r||(d.r=Math.max(...d.verts.map(v=>Math.hypot(v.x,v.y,v.z)))), foot=dice.reduce((a,d)=>a+(2*dieR(d))**2,0);
-  const halfX=Math.max(2.4,Math.sqrt((foot+4)/1.5)), halfZ=Math.max(3.6,1.5*halfX);   // the tray is sized by how many (and how big) the dice are, not by the screen
+  const halfX=Math.max(2.4,.92*Math.sqrt((foot+4)/1.5)), halfZ=Math.max(3.6,1.5*halfX);   // the tray is sized by how many (and how big) the dice are, not by the screen
   const sc=Math.max(1,halfZ/3.6); table.scale.setScalar(sc);
   Object.assign(key.shadow.camera,{left:-7.3*sc,right:7.3*sc,top:7.3*sc,bottom:-7.3*sc,far:20+10*sc}); key.shadow.camera.updateProjectionMatrix();
   for(const i of [...held]) if(i>=dice.length) held.delete(i); dropHoldRings(); restoring=null; restoreTries=0;
@@ -2056,7 +2056,7 @@ const loop=(t,dtOver)=>{          // dtOver: fixed step from the test API (__pd.
     if(!rolling) fitTarget=1;
     if(fitTarget!=null){ rollFit+=(fitTarget-rollFit)*(1-Math.exp(-dt*2.5)); if(Math.abs(rollFit-fitTarget)<.002){ rollFit=fitTarget; fitTarget=null; } } }
   { const tgt=new THREE.Vector3(0,-camBlend,0), L=THREE.MathUtils.lerp, tan=Math.tan(THREE.MathUtils.degToRad(16));
-    const ap=rollWall&&rollWall.coin?rollWall.apron*.5:0, rd=Math.max(9.76,(rollHalf.z+.5+ap)/(tan*camera.aspect),(rollHalf.x+ap)*ROLL_DIR.y/tan+1/tan)*state.rollZoom*rollFit;   // owner: the pre-apron default view stays; only coin trays keep half the apron in view (the apron beyond is reached by a flick from the edge, which is clamped inward)   // default roll distance keeps the whole tray in view for this stage shape; zoom is the user's multiplier on top
+    const ap=rollWall&&rollWall.coin?rollWall.apron*.5:0, rd=Math.max(9.76,(rollHalf.z+.5+ap)/(tan*camera.aspect),(rollHalf.x+ap)*ROLL_DIR.y/tan+1/tan)*1.12*state.rollZoom*rollFit;   // owner: the pre-apron default view stays; only coin trays keep half the apron in view (the apron beyond is reached by a flick from the edge, which is clamped inward)   // default roll distance keeps the whole tray in view for this stage shape; zoom is the user's multiplier on top
     const showZ=Math.max(baseZ,needHalfW/(tan*camera.aspect))*state.zoom;
     const off=new THREE.Vector3(0,camBlend*rd*ROLL_DIR.y,L(showZ,rd*ROLL_DIR.z,camBlend)).sub(tgt);
     const r=off.length(), az=L(views.show.az,views.roll.az,camBlend), el=L(views.show.el,views.roll.el,camBlend), th=Math.atan2(off.x,off.z)+az+ROLL_AZ*camBlend, ph=L(THREE.MathUtils.clamp(Math.asin(off.y/r)+el,rolling||camBlend>.5?.12:-1.4,1.4),1.5,topBlend);
