@@ -1477,10 +1477,9 @@ const NF_ALL=[
 // PD-164: release tour. build-static.py --artifact --release-tour (the release build: no review flag) injects window.__PD_RELEASE_TOUR='4.1'; the same dot/box/Prev/Next machinery then walks NF_RELEASE instead of NF_ALL, remembered per version under its own key. Never active in a review build or the plain app. pane = Play tab to open first.
 const NF_TOUR=window.__PD_REVIEW?null:(window.__PD_RELEASE_TOUR||null);
 const NF_RELEASE=[
-  {id:'T1', rev:2, room:'play', anchor:'#bagbtn', text:'Designs are looks, and dice name them in the formula (2d6@name). Picking a design never changes your dice. A design\'s saved dice show as a Suggested chip you can tap, and Apply to all in the set editor puts one design on every die of the formula.'},
-  {id:'T2', rev:1, room:'play', pane:'games', anchor:'#gamestab', text:'Every game shows its dice on the mat in the lobby. The game\'s look is an editable draft in the Bag: Save it as a design or Discard it. Yacht can use d6 pips.'},
-  {id:'T3', rev:1, room:'play', pane:'table', anchor:'#rollbox', text:'Rerolls like d20r1: matching dice get a ring and a Re-roll chip (tap it or press R to throw them again; the Table setting Automatically roll leaning and re-roll dice does it after 1 s). The formula box remembers formulas: arrow button, Up and Down, or long press on a phone. The mat follows the formula when you tap a chip or leave the box.'},
-  {id:'T4', rev:1, room:'play', pane:'table', anchor:'#rollbox', text:'Dice settle without twitching, and a cocked die topples flat.'},
+  {id:'T1', rev:2, room:'play', anchor:'#roomsw', text:'In the Design room, More dice: oddball dice for almost every N from d2 to d120, with barrel, long, gem and gum variants. Plain dN picks the best fair version; Approx. dice at least X% fair sets the bar. Even N barrels read the face on top, centred.'},
+  {id:'T2', rev:1, room:'play', anchor:'#rollbox', text:'The camera fits all the dice once, when the last one stops, and leaves you alone after you orbit or zoom.'},
+  {id:'T3', rev:2, room:'play', anchor:'#roomsw', text:'In the Design room, Save & export > Export STL (3D print): STL or 3MF in mm, flat or tip down with supports, number depth and grow; a whole set lays out on one plate.'},
 ].map(f=>({...f, card:"What's new in "+NF_TOUR}));
 const NEW_FEATURES=NF_TOUR?NF_RELEASE:NF_ALL.filter(f=>!(window.__PD_RETIRED||[]).includes(f.id));
 

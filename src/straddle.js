@@ -32,6 +32,7 @@ export function straddlePlan(faces,labs){
   const FJ=faces.map((g,j)=>{ const f=fr[j]; return numbered[j]&&f.C?{n:g.n.toArray(),d:g.n.dot(g.pts[0]),C:f.C.toArray(),rt:f.right.toArray(),up:f.up.toArray(),r:f.r}:null; });
   faces.forEach((f,i)=>{ if(labs[i]==null) return;
     const {q,hits}=antipode(faces,i), ni=f.n, rref=Math.max(...hits.map(h=>fr[h].r)), capH=NUM_CAP*rref, txt=String(labs[i]);
+    { const nh=hits.filter(h=>numbered[h]); if(nh.length===1&&fr[nh[0]].C&&q.distanceTo(fr[nh[0]].C)<.03*fr[nh[0]].r){ const back=antipode(faces,nh[0]).hits.filter(h=>numbered[h]); if(back.length===1&&back[0]===i&&fr[i].C&&antipode(faces,nh[0]).q.distanceTo(fr[i].C)<.03*fr[i].r){ fallback.push(labs[i]); return; } } }   // centrally symmetric pair (even-N barrels, long dice, the symmetric solids): the antipode is the centre of one numbered face and that face's antipode is this one, so the numeral stays centred there (face-up reading, owner 2026-12-04); it straddles only where the antipode is on an edge or vertex
     // candidate anchors: the antipode itself, the nearest point of each edge of the faces it touches, their vertices and edge midpoints
     const pts=[q.clone()]; for(const h of hits){ const P=faces[h].pts, m=P.length; for(let k=0;k<m;k++){ const a=P[k], b=P[(k+1)%m], ab=b.clone().sub(a), t=Math.max(0,Math.min(1,q.clone().sub(a).dot(ab)/ab.lengthSq()));
       pts.push(a.clone().addScaledVector(ab,t),a.clone().addScaledVector(ab,.5),a.clone()); } }
