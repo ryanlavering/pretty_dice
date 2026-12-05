@@ -41,8 +41,9 @@ test('whole set: dice in a row, bboxes do not overlap (gap 5 mm), one object eac
   await app.reset(1); await build(app, 'set7');
   const r = await app.run(pd => pd.export3mf({ set: true, orient: 'flat', hints: true })); const P = parse3mf(r.b64);
   expect(P.objects.length).toBe(r.count); expect(P.items.length).toBe(r.count); expect(r.count).toBeGreaterThan(3);
-  const bb = P.objects.map((o, i) => ({ x0: o.bb[0][0] + P.items[i].tr[9], x1: o.bb[0][1] + P.items[i].tr[9], z0: o.bb[2][0] })); bb.sort((a, b) => a.x0 - b.x0);
-  for (let i = 1; i < bb.length; i++) expect(bb[i].x0 - bb[i - 1].x1).toBeGreaterThanOrEqual(4.99); for (const b of bb) expect(b.z0).toBeCloseTo(0, 2);
+  const bb = P.objects.map((o, i) => ({ x0: o.bb[0][0] + P.items[i].tr[9], x1: o.bb[0][1] + P.items[i].tr[9], y0: o.bb[1][0] + P.items[i].tr[10], y1: o.bb[1][1] + P.items[i].tr[10], z0: o.bb[2][0] }));
+  for (let i = 0; i < bb.length; i++) for (let j = i + 1; j < bb.length; j++) { const gx = Math.max(bb[j].x0 - bb[i].x1, bb[i].x0 - bb[j].x1), gy = Math.max(bb[j].y0 - bb[i].y1, bb[i].y0 - bb[j].y1); expect(Math.max(gx, gy)).toBeGreaterThanOrEqual(4.99); }   // grid: every pair is 5 mm apart in x or y
+  const cols = Math.ceil(Math.sqrt(bb.length)), ys = new Set(bb.map(b => Math.round((b.y0 + b.y1) / 2 / 8))); expect(ys.size).toBeLessThanOrEqual(Math.ceil(bb.length / cols) * 2); for (const b of bb) expect(b.z0).toBeCloseTo(0, 2);
   for (const o of P.objects) { expect(o.open).toBe(0); expect(o.vol).toBeGreaterThan(0); } expect(P.objects[0].name).toMatch(/-1$/);
   test.setTimeout(240_000);
   const big = await app.run(async pd => { try { await pd.export3mf({ set: true, over: 13 }); return 'ok'; } catch (e) { return String(e.message); } });

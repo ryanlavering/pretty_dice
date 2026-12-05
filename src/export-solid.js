@@ -43,7 +43,7 @@ export async function exportSolid(entry, o={}){
     const restHeight=numbered.reduce((a,i)=>a+frames[i].C.dot(frames[i].n)+support(frames[i].n.clone().negate()),0)/Math.max(1,numbered.length);
     const minR=Math.min(...numbered.map(i=>frames[i].r));
     let size=o.size??entry.sizeMm??SIZE_DEFAULTS[entry.name]??null, auto=false;
-    if(!size){ size=Math.min(50,Math.max(16,3.0*restHeight/minR)); auto=true; }
+    if(!size){ size=Math.min(50,Math.max(16,3.0*restHeight/minR)); auto=true; let ext=0; for(const a of raw) for(const b of raw) ext=Math.max(ext,Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])); if(ext>0) size=Math.min(size,34*restHeight/ext); }   // auto size also keeps the longest span (coin diameter, barrel length) to 34 mm
     const k=size/restHeight, inradiusMm=minR*k;
     if(auto&&inradiusMm<2.5) warnings.push(`Smallest face inradius is ${inradiusMm.toFixed(1)} mm at ${size.toFixed(0)} mm: numerals will be small for FDM`);
     else if(inradiusMm<3) warnings.push(`Smallest face inradius is ${inradiusMm.toFixed(1)} mm: numerals are small for FDM (3 mm or more prints well)`);

@@ -1,7 +1,7 @@
 // Solid export panel (docs/design/stl-3mf-export-design.md, E9-lite): size in mm, print orientation, depth, one Export button. The heavy modules load only on the first Export (the wasm engine is fetched then).
 import { exportSolid, defaultSizeMm, PRESETS } from './export-solid.js';
 import { zipStore } from './export-stl.js';
-import { build3mf, layoutRow, SET_LIMIT, SET_GAP_MM } from './export-3mf.js';
+import { build3mf, layoutGrid, SET_LIMIT, SET_GAP_MM } from './export-3mf.js';
 
 const b64=u8=>{ let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s); };
 const el=(tag,attrs={},...kids)=>{ const e=document.createElement(tag); for(const [k,v] of Object.entries(attrs)){ if(k==='style') e.style.cssText=v; else if(k==='text') e.textContent=v; else e.setAttribute(k,v); } kids.forEach(c=>e.append(c)); return e; };
@@ -80,7 +80,7 @@ export async function run3mf(o, ctx){
     bbs.push(r.stats.bbox); tri+=r.mesh.tri.length/3;
     if(o.numerals&&r.numMesh){ parts.push({name:`${nm}-body`,mesh:r.mesh,tip,die:n},{name:`${nm}-numerals`,mesh:r.numMesh,tip,die:n}); tri+=r.numMesh.tri.length/3; }
     else { if(o.numerals) warnings.push(`${nm}: no numeral body (nothing was cut)`); parts.push({name:nm,mesh:r.mesh,tip,die:n}); } }
-  const T=layoutRow(bbs,SET_GAP_MM); parts.forEach(p=>{ p.tx=T[p.die][0]; p.ty=T[p.die][1]; p.hints=o.hints!==false; });
+  const T=layoutGrid(bbs,SET_GAP_MM); parts.forEach(p=>{ p.tx=T[p.die][0]; p.ty=T[p.die][1]; p.hints=o.hints!==false; });
   const bytes=build3mf(parts,{hints:o.hints!==false});
   const filename=o.set?`pretty-dice-set-${idx.length}dice.3mf`:`pretty-dice-${ds[idx[0]].name.replace(/[^\w%~.-]+/g,'-').replace(/%/g,'pct')}-${(ctx.sizeMm(idx[0])??defaultSizeMm(ds[idx[0]].name)??0)||'auto'}mm${o.orient==='tip'?'-tip':''}.3mf`;
   return {bytes,filename,count:idx.length,objects:parts.length,triangles:tri,warnings,items:parts.map(p=>({name:p.name,tx:p.tx,ty:p.ty}))};

@@ -1,13 +1,19 @@
 // Solid export slice 2 (docs/design/stl-3mf-export-design.md): 3MF writer. Core 3MF (one mesh object per body, build items, millimeter) plus optional Bambu/Orca per-object metadata. Pure.
 import { zipStore } from './export-stl.js';
 
-export const HINT_KEYS=[['enable_support','1'],['support_type','tree(auto)'],['support_style','organic'],['sparse_infill_density','100%'],['seam_position','random']];
+export const HINT_KEYS=[['enable_support','1'],['support_type','tree(auto)'],['support_style','organic'],['sparse_infill_density','100%'],['seam_position','random'],['support_top_z_distance','0.1'],['support_interface_top_layers','3'],['support_interface_spacing','0.1']];   // the last three: closer, denser support contact so the faces that rest on supports come out cleaner (tip down only)
 export const SET_LIMIT=12;
 export const SET_GAP_MM=5;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=v=>{ const s=(+v).toFixed(5); return s.replace(/\.?0+$/,'')||'0'; };
 
 /** Row layout on the build plate: bbox [[x0,y0,z0],[x1,y1,z1]] per item; returns [tx,ty] per item (gap mm between bboxes, row starts at x=gap, y centred on 0 + bed offset 0). */
+/** Square-ish grid (ceil(sqrt(N)) columns): cells sized by the widest bbox of their column and deepest of their row, each die centred in its cell. Returns [tx,ty] per item. */
+export function layoutGrid(bboxes, gap=SET_GAP_MM){ const n=bboxes.length, cols=Math.max(1,Math.ceil(Math.sqrt(n))), rows=Math.ceil(n/cols), w=Array(cols).fill(0), d=Array(rows).fill(0);
+  bboxes.forEach((b,i)=>{ w[i%cols]=Math.max(w[i%cols],b[1][0]-b[0][0]); d[(i/cols)|0]=Math.max(d[(i/cols)|0],b[1][1]-b[0][1]); });
+  const x0=[],y0=[]; let x=gap; for(let c=0;c<cols;c++){ x0.push(x); x+=w[c]+gap; } let y=gap; for(let r=0;r<rows;r++){ y0.push(y); y+=d[r]+gap; }
+  return bboxes.map((b,i)=>{ const c=i%cols, r=(i/cols)|0; return [x0[c]+w[c]/2-(b[0][0]+b[1][0])/2, y0[r]+d[r]/2-(b[0][1]+b[1][1])/2]; }); }
+
 export function layoutRow(bboxes, gap=SET_GAP_MM){ let x=gap; return bboxes.map(b=>{ const t=[x-b[0][0], -(b[0][1]+b[1][1])/2]; x+=b[1][0]-b[0][0]+gap; return t; }); }
 
 /** items: [{name, mesh:{pos,tri}, tx, ty, tip:boolean, hints:boolean}]. Object ids are 1..N in order and appear in both 3D/3dmodel.model and Metadata/model_settings.config. Returns the .3mf bytes (store-only zip). */
