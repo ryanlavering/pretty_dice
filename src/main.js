@@ -974,7 +974,7 @@ async function picDie(j){
   const L=lookFromDesign(j); await ensureFont(L.font);
   const spec=SHAPES.d20, verts=spec.verts(), R=Math.max(...verts.map(v=>v.length())); verts.forEach(v=>v.multiplyScalar(1/R));
   const faces=hull(verts), labs=assignLabels(faces,spec.labels), atlas=makeAtlas(faces.length,labs,L.font,L.numSoft,false,L.filigree!=='none'?{big:true,numSize:L.numSize,mark:L.numMark}:{mark:L.numMark}),
-    geo=buildGeometry(faces,atlas,spec.smooth&&spec.sides<5?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft}), uni=makeUniforms(), mat=makeMaterial(atlas,uni);
+    geo=buildGeometry(faces,atlas,spec.smooth&&spec.sides<3?0:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft}), uni=makeUniforms(), mat=makeMaterial(atlas,uni);
   paintLook(L,uni,[mat]);
   const mesh=new THREE.Mesh(geo,mat);
   if(L.substrate==='epoxy'){ const inc=makeInclusion(L); if(inc){ mesh.add(inc); const inr=Math.min(...faces.map(f=>f.d)); inc.scale.setScalar(inr*L.inclSize); inc.position.set(0,L.inclY*inr,0); inc.rotation.set(0,THREE.MathUtils.degToRad(L.inclTurn),0); } }
