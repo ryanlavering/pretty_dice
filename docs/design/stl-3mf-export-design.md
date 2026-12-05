@@ -128,7 +128,7 @@ The user can override the size. The panel shows the live face inradius and numer
 | Preset | numeral and underline depth | filigree depth | min stroke width | min gap |
 |---|---|---|---|---|
 | SLA / resin (second preset) | 0.6 | 0.35 | 0.30 | 0.25 |
-| FDM 0.4 mm, PLA (**default**, owner 2026-12-03) | 0.8 (slice 1 uses 0.4, editable) | 0.5 | 0.50 | 0.40 |
+| FDM 0.4 mm, PLA (**default**, owner 2026-12-03) | 0.8 (slice 1 uses 0.6 = three 0.2 mm layers, owner 2026-12-04 after the first d20: "bias a little deeper"; editable) | 0.5 | 0.50 | 0.40 |
 | Casting master | 0.7 | 0.4 | 0.40 | 0.30 |
 
 Every depth is clamped to `≤ 0.25 × face inradius` and must leave `≥ 1 mm` of material under the floor. The face-panel depth reuses the screen formula `panelDepth × 0.16 × r` in mm, so the recess matches what is shown. Panel floor plus numeral depth is clamped together.

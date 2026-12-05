@@ -8,7 +8,7 @@ import { stlBytes, validateMesh } from './export-stl.js';
 
 /** Default size (mm) by shape family. d6/d8 are across flats, d20 across flats (a common 20 mm commercial d20 is smaller than this; 22 prints numerals ~3 mm tall), read-down shapes use the standing height. Oddballs: size from the smallest face (auto). */
 export const SIZE_DEFAULTS={d2:25, d4:18, d6:16, d8:16, d10:17, 'd%':17, d12:18, d20:22};
-export const PRESETS={pla:{label:'PLA (FDM 0.4 mm nozzle)', depth:.4}, resin:{label:'Resin (SLA)', depth:.6}};
+export const PRESETS={pla:{label:'PLA (FDM 0.4 mm nozzle)', depth:.6}, resin:{label:'Resin (SLA)', depth:.6}};
 export const defaultSizeMm=name=>SIZE_DEFAULTS[name]||null;
 
 let MF=null;
