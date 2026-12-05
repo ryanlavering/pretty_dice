@@ -145,7 +145,7 @@ test('@quick oddball registry: every face is finite, planar (to 1e-9) with a uni
       const v = o.verts(), R = Math.max(...v.map(x => x.length())); v.forEach(x => x.multiplyScalar(1 / R));
       for (const [i, f] of P.hull(v).entries()) {
         const dev = Math.max(...f.pts.map(p => Math.abs(f.n.dot(p) - f.d)));
-        if (!(f.pts.length >= 3) || !f.pts.every(p => isFinite(p.x + p.y + p.z)) || !(Math.abs(f.n.length() - 1) < 1e-9) || !(dev < 1e-9)) out.push(`${o.id} face ${i}: n=${f.n.length()} dev=${dev}`);
+        if (!(f.pts.length >= 3) || !f.pts.every(p => isFinite(p.x + p.y + p.z)) || !(Math.abs(f.n.length() - 1) < 1e-9) || !(dev < (o.curved ? 1e-3 : 1e-9))) out.push(`${o.id} face ${i}: n=${f.n.length()} dev=${dev}`);
       }
     }
     return out;

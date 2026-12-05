@@ -336,7 +336,7 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
   const long=n=>variant('d'+n+'~long',{label:'d'+n+' long (elongated '+n+'-gonal bipyramid)',family:'long',read:'down',layout:'edges',faceNumbers:true,nfaces:n,verts:keep(()=>longDie(n)),labels:range(1,3*n),labelFaces:longLabels,edgeNumbers:antipodeItems});
   // default odd N: a sphere cut by the planes of an N-gonal prism; numbers on the N side planes, caps and the sphere between are void
   const barrel=(n,asVariant=false)=>{ const ds=(c=>sphereDiePlanes(n,c.e,c.dc,c.fan).ds/(1+(c.spike||0)))(sphereCfg(n)), pred=f=>Math.abs(f.n.z)<1e-6&&Math.abs(f.d-ds)<1e-6, cloud=faceCount(()=>dedupe(sphereDie(n))), count=faceCount(()=>hullFast(cloud()).length);
-        const o={id:'d'+n,sides:n,label:'d'+n+' barrel (truncated sphere)',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,nfaces:n,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:f=>longEdges(f,pred)}; if(asVariant) delete o.id; return asVariant?variant('d'+n+'~barrel',o):o; };
+        const o={id:'d'+n,sides:n,label:'d'+n+' barrel (truncated sphere)',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,nfaces:n,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:n%2?(f=>longEdges(f,pred)):antipodeItems}; if(asVariant) delete o.id; return asVariant?variant('d'+n+'~barrel',o):o; };
   const mapped=(id,verts,labels,mult)=>variant(id,{label:id.split('~')[0]+' on '+id.split('~')[1]+' (mapped)',family:'mapped',read:'up',verts:keep(verts),labels,mult});
   const prism=variant('d7~prism',{label:'d7 pentagonal prism',family:'odd',prismKind:true,read:'down',layout:'edges',unequal:true,nfaces:7,verts:keep(()=>prismVerts(5,PRISM_HH)),labels:range(1,7),labelFaces:prismLabels,edgeNumbers:prismEdges});
   const list=[
@@ -383,6 +383,8 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
   const nativeFor=n=>list.find(o=>o.id==='d'+n);
   for(let n=9;n<=25;n+=2){ const gen=n>13, sp=barrel(n), lg=long(n); if(gen){ sp.generated=true; lg.generated=true; } list.push(sp,lg); if(n>=9){ const bb=barrel(n,true); bb.generated=true; list.push(bb); }
     const c=nativeFor(2*n); if(c){ const m=mappedCarrier('d'+n+'~d'+2*n,n,c); m.generated=true; list.push(m); } }
+  // even N 4..24: ~barrel and ~long as variants only (plain dN stays the named die); the antipode of a side face is the opposite side face, so the numerals use antipodeItems; exact by symmetry, no fairness record
+  for(let n=4;n<=24;n+=2){ const bb=barrel(n,true), lg=long(n); bb.generated=true; lg.generated=true; list.push(bb,lg); }
   for(let N=9;N<=120;N++){ if(N===100||[10,12,14,16,20].includes(N)||list.some(o=>o.id==='d'+N)) continue;
     const c=carrierFor(list,N); if(!c) continue;
     const m=mappedCarrier('d'+N,N,c); m.generated=true; list.push(m);
@@ -455,7 +457,7 @@ export function variantList(shapes,N,thr=FAIR_MIN){
   const base=shapes['d'+N]; if(!base) return [];
   const dv=defaultVariant(shapes,N,thr), dflt=dv?shapes['d'+N+'~'+dv]:base, row=(o,variant,id)=>({variant,id,mapped:o.family==='mapped',tuned:o.family==='tuned',approx:!!fairKind(o),label:o.label});
   return [{...row(dflt,'',dv?'d'+N+'~'+dv:'d'+N),...(!dv&&base.curved&&base.layout==='edges'?{barrelDefault:true}:{})},
-    ...Object.values(shapes).filter(s=>s.variantOf==='d'+N&&!s.round&&!(dv&&s.variant===dv)&&!(!dv&&(s.variant==='mapped'||s.variant==='barrel'))&&fairOk(s,thr)).map(s=>row(s,s.variant,s.id))];
+    ...Object.values(shapes).filter(s=>s.variantOf==='d'+N&&!s.round&&!(dv&&s.variant===dv)&&!(!dv&&(s.variant==='mapped'||(s.variant==='barrel'&&N%2)))&&fairOk(s,thr)).map(s=>row(s,s.variant,s.id))];
 }
 export const supportedSides=shapes=>[...new Set([...Object.keys(shapes).filter(k=>/^d\d+$/.test(k)).map(k=>+k.slice(1)),...Object.values(shapes).filter(s=>s.sides).map(s=>s.sides)])].filter(n=>n!==100).sort((a,b)=>a-b);
 export const mappedTag=(shapes,id)=>shapes[id]&&shapes[id].family==='mapped'?' (mapped)':'';
@@ -475,12 +477,12 @@ export function resolveVariant(shapes,N,raw){
       return pct===100?{variant:base.includes('~')?base.split('~')[1]:null}:{variant:base.includes('~')?base.split('~')[1]+'='+pct:'round='+pct,round:true}; } }
   const key=Object.prototype.hasOwnProperty.call(VARIANT_ALIASES,name)?VARIANT_ALIASES[name]:name;
   if(key==='') return {variant:null};
-  if(key==='barrel'&&shapes['d'+N].curved&&!defaultVariant(shapes,N)) return {variant:null};   // d7~barrel is the default barrel die; the canonical form drops it
+  if(key==='barrel'&&N%2&&shapes['d'+N].curved&&!defaultVariant(shapes,N)) return {variant:null};   // d7~barrel is the default barrel die; the canonical form drops it
   { const dv=defaultVariant(shapes,N); if(dv&&key===dv) return {variant:null}; }   // the die plain dN means at this threshold
   { const o=shapes['d'+N+'~'+key]; if(o&&!fairOk(o)){ const k=fairKind(o), p=fairPct(k,N);   // an approximated die below the fairness setting: use the exact die of N and say so
       return {variant:null,note:`d${N}~${key} is ${p==null?'unrated':p.toFixed(1)+'% fair'}, below your ${FAIR_MIN}% setting for approximate dice: using ${shapes['d'+N].family==='mapped'?'the mapped d'+N:'the exact d'+N}`}; } }
   if(key==='mapped'&&shapes['d'+N].family==='mapped'&&!vs.some(v=>v.variant==='mapped')) return {variant:null};
-  if(key==='barrel'&&shapes['d'+N].curved&&!vs.some(v=>v.variant==='barrel')) return {variant:null};   // the default die of this N is the mapped carrier
+  if(key==='barrel'&&N%2&&shapes['d'+N].curved&&!vs.some(v=>v.variant==='barrel')) return {variant:null};   // the default die of this N is the mapped carrier
   const hit=vs.find(v=>v.variant===key); if(hit) return {variant:hit.variant};
   const opts=vs.filter(v=>v.variant); const list=['d'+N+' (default)',...opts.map(v=>'d'+N+'~'+v.variant+(v.mapped?' (mapped)':''))].join(', ');
   return {error:opts.length?`d${N}~${name} is not a variant of d${N}. Valid: ${list}`:`d${N} has no ~variants (only the plain d${N})`};

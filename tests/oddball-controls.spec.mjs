@@ -13,7 +13,7 @@ test('@quick grammar: canonical form, aliases, case and spacing', async ({ share
   });
   expect(r['d7~long']).toBe('1d7~long'); expect(r['3d7~long']).toBe('3d7~long'); expect(r[' 3 D7 ~ LONG ']).toBe('3d7~long');
   // Pass 3 item 1 / Pass 5b: no legacy aliases; only rd12 (saved settings) and the default's own name ~barrel survive (~sphere, ~longface and ~tuned are retired)
-  expect(r['d7~barrel']).toBe('1d7'); expect(r['d7']).toBe('1d7'); expect(r['d12~barrel']).toMatch(/^ERR/); expect(r['d7~sphere']).toMatch(/^ERR/); expect(r['d12~sphere']).toMatch(/^ERR/); expect(r['d7~longface']).toMatch(/^ERR/); expect(r['d7~gem']).toBe('1d7~gem');
+  expect(r['d7~barrel']).toBe('1d7'); expect(r['d7']).toBe('1d7'); expect(r['d12~barrel']).toBe('1d12~barrel'); expect(r['d7~sphere']).toMatch(/^ERR/); expect(r['d12~sphere']).toMatch(/^ERR/); expect(r['d7~longface']).toMatch(/^ERR/); expect(r['d7~gem']).toBe('1d7~gem');
   for (const s of ['d7~round', 'd2~bevel', 'd2~flat', 'd12~rhomb', 'd12~pentagonal', 'd24~pentagonal', 'd8~scal', 'd6~trap', 'd7~pointed', 'd7~prismatic', 'd7~faced', 'd5~faceted']) expect(r[s], s).toMatch(/^ERR/);
   for (const s of ['rd12', 'RD12', 'd12~rhombic', 'd12~RHOMBIC']) expect(r[s], s).toBe('1d12~rhombic');
   expect(r['2rd12']).toBe('2d12~rhombic'); expect(r['d14']).toBe('1d14'); expect(r['d16']).toBe('1d16'); expect(r['d3~d6']).toBe('1d3~d6'); expect(r['d2~square']).toBe('1d2~square');
@@ -23,9 +23,9 @@ test('@quick grammar: canonical form, aliases, case and spacing', async ({ share
 
 test('@quick grammar: errors list the valid variants for that N', async ({ shared: app }) => {
   await app.reset(1);
-  const r = await app.run(pd => { const e = s => pd.parseNotation(s, true).error || null; return { v7: e('d7~foo'), v12: e('d12~foo'), v20: e('d20~long'), n9: e('d9'), n9v: e('d9~foo'), n200: e('d200'), pct: e('d%~x'), both: e('rd12~long'), both2: e('d7~long~prism'), mapped: e('d3~d9') }; });
+  const r = await app.run(pd => { const e = s => pd.parseNotation(s, true).error || null; return { v7: e('d7~foo'), v12: e('d12~foo'), v20: e('d20~foo'), n9: e('d9'), n9v: e('d9~foo'), n200: e('d200'), pct: e('d%~x'), both: e('rd12~long'), both2: e('d7~long~prism'), mapped: e('d3~d9') }; });
   expect(r.v7).toContain('d7~foo is not a variant of d7'); expect(r.v7).toContain('d7 (default)'); expect(r.v7).toContain('d7~long'); expect(r.v7).toContain('d7~prism'); expect(r.v7).toContain('d7~d14 (mapped)');
-  expect(r.v12).toContain('d12~rhombic'); expect(r.v12).toContain('d12~tetartoid'); expect(r.v20).toBe('d20 has no ~variants (only the plain d20)');
+  expect(r.v12).toContain('d12~rhombic'); expect(r.v12).toContain('d12~tetartoid'); expect(r.v20).toContain('d20~long');
   expect(r.n9).toBeNull(); expect(r.n9v).toContain('d9~d18 (mapped)'); expect(r.n200).toMatch(/d200 is out of range/); expect(r.pct).toContain('no ~variants');
   expect(r.both).toMatch(/one ~variant/); expect(r.both2).toMatch(/Can't read|one ~variant/); expect(r.mapped).toContain('d3~d6 (mapped)');
 });
@@ -57,7 +57,7 @@ test('@quick registry: the standard row is standard only; every oddball is reach
   expect(r.v[2]).toEqual(expect.arrayContaining(['d2', 'd2~square', 'd2~d6'])); expect(r.v[3]).toEqual(['d3', 'd3', 'd3~long', 'd3~d6']);
   expect(r.v[4]).toEqual(expect.arrayContaining(['d4', 'd4~disphenoid', 'd4~rhombic'])); expect(r.v[7]).toEqual(['d7', 'd7', 'd7~long', 'd7~prism', 'd7~d14', 'd7~gem', 'd7~gum']);
   expect(r.v[12]).toEqual(expect.arrayContaining(['d12', 'd12~rhombic', 'd12~triakis', 'd12~tetartoid'])); expect(r.v[14]).toContain('d14'); expect(r.v[16]).toContain('d16');
-  expect(r.v[24]).toEqual(expect.arrayContaining(['d24', 'd24~hexakis', 'd24~pent'])); expect(r.v[120]).toEqual(['d120']); expect(r.v[22]).toEqual(['d22']);
+  expect(r.v[24]).toEqual(expect.arrayContaining(['d24', 'd24~hexakis', 'd24~pent'])); expect(r.v[120]).toEqual(['d120']); expect(r.v[22]).toEqual(['d22', 'd22~barrel', 'd22~long']);
   expect(r.v[37]).toEqual(['d37', 'd37~gem']); expect(r.v[9]).toEqual(['d9', 'd9', 'd9~long', 'd9~d18', 'd9~gem', 'd9~gum']);
   expect(r.mapped).toEqual(['d3~d6']);
 });
