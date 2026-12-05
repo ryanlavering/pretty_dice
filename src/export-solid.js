@@ -8,7 +8,7 @@ import { stlBytes, validateMesh } from './export-stl.js';
 
 /** Default size (mm) by shape family. d6/d8 are across flats, d20 across flats (a common 20 mm commercial d20 is smaller than this; 22 prints numerals ~3 mm tall), read-down shapes use the standing height. Oddballs: size from the smallest face (auto). */
 export const SIZE_DEFAULTS={d2:25, d4:18, d6:16, d8:16, d10:17, 'd%':17, d12:18, d20:22};
-export const PRESETS={pla:{label:'PLA (FDM 0.4 mm nozzle)', depth:.6}, resin:{label:'Resin (SLA)', depth:.6}};
+export const PRESETS={pla:{label:'PLA (FDM 0.4 mm nozzle)', depth:.6, grow:.1}, resin:{label:'Resin (SLA)', depth:.6, grow:0}};
 export const defaultSizeMm=name=>SIZE_DEFAULTS[name]||null;
 
 let MF=null;
@@ -50,7 +50,7 @@ export async function exportSolid(entry, o={}){
     const body=T(Manifold.hull(raw.map(p=>[p[0]*k,p[1]*k,p[2]*k])));
     const bodyVolume=body.volume();
     // 2. cutters
-    const cutters=[]; let clipLoss=0, inkArea=0, clamped=false; const depth0=o.depth??PRESETS.pla.depth;
+    const cutters=[]; let clipLoss=0, inkArea=0, clamped=false; const depth0=o.depth??PRESETS.pla.depth, grow=Math.max(0,Math.min(.5,o.grow??PRESETS.pla.grow));
     if(entry.panelOn) warnings.push('Face panels are not in this export yet: faces print flat');
     for(const i of numbered){
       const f=frames[i], inf=atlas.info[i]||{}, r=f.r*k, depth=Math.min(depth0,.25*r); if(depth<depth0-1e-9) clamped=true;
@@ -62,7 +62,7 @@ export async function exportSolid(entry, o={}){
       const id=g.getImageData(0,0,S,S).data, gray=new Uint8Array(S*S); for(let q=0;q<S*S;q++) gray[q]=id[q*4];
       const rings=vectorize(gray,S,S,{tol:.02*ppm}).map(rg=>rg.map(([x,y])=>[(x-S/2)/ppm,-(y-S/2)/ppm]));
       if(!rings.length) continue;
-      const ink=T(new CrossSection(rings,'EvenOdd')); inkArea+=ink.area();
+      let ink=T(new CrossSection(rings,'EvenOdd')); if(grow>0) ink=T(ink.offset(grow,'Miter',2.5)); inkArea+=ink.area();   // grow: printed numerals come out thinner than the glyph, so the cutter is inflated by this many mm per side
       const poly=f.pts.map(p=>{ const d=p.clone().sub(f.C); return [d.dot(f.right)*k,d.dot(f.up)*k]; });
       const keepIn=T(T(new CrossSection([poly],'NonZero')).offset(atlas.decals?R*k:-.2,'Round'));   // straddling numerals run on over the rounded edge: like the screen (planar projection onto the face), the cutter reaches out one corner radius and only bites where the round still stands above the cut floor
       const clip=T(ink.intersect(keepIn)); clipLoss+=ink.area()-clip.area(); if(clip.isEmpty()) continue;
