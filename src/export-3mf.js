@@ -2,7 +2,8 @@
 import { zipStore } from './export-stl.js';
 
 export const HINT_KEYS=[['enable_support','1'],['support_type','tree(auto)'],['support_style','organic'],['sparse_infill_density','100%'],['seam_position','random']];
-export const SET_LIMIT=12, SET_GAP_MM=5;
+export const SET_LIMIT=12;
+export const SET_GAP_MM=5;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=v=>{ const s=(+v).toFixed(5); return s.replace(/\.?0+$/,'')||'0'; };
 
