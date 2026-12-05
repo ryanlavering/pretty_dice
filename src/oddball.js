@@ -234,8 +234,8 @@ export function sphereDiePlanes(n,e,dc,fan=0){
   return {planes,ds};
 }
 export const SPHERE_DEFAULTS={ e:0.75, dc:0.86, fan:1.03, K:24, poles:true };
-/** d3 keeps the flat cap (dc 0.9): its fan facets give a degenerate hull the physics engine rejects (cannon: face normals pointing into the shape). */
-export const sphereParams=n=>n<5?{dc:0.9,fan:0}:{dc:SPHERE_DEFAULTS.dc,fan:SPHERE_DEFAULTS.fan};
+/** d3 keeps the flat cap (dc 0.97: a smaller cap, so the end rests less often: end rests 12.8% at 0.9, 9.5% at 0.97 over 1200 throws; d4 stays at 0.9): its fan facets give a degenerate hull the physics engine rejects (cannon: face normals pointing into the shape). */
+export const sphereParams=n=>n<5?{dc:n===3?0.97:0.9,fan:0}:{dc:SPHERE_DEFAULTS.dc,fan:SPHERE_DEFAULTS.fan};
 /** Effective sphere-die parameters of n (defaults, per-n rule, then the test override globalThis.__SPHERE_OVERRIDE used by tools/oddball/fairness.mjs --sphere to scan geometries). spike: the pole vertex sits at z = 1 + spike. */
 export const sphereCfg=(n,opts={})=>({...SPHERE_DEFAULTS,...sphereParams(n),...(globalThis.__SPHERE_OVERRIDE||{}),...opts});
 export function sphereDie(n,opts={}){ const {e,dc,fan,K,poles,spike=0}=sphereCfg(n,opts); const pts=truncatedSphere(sphereDiePlanes(n,e,dc,fan).planes,K); if(poles&&fan>0&&n>=5) pts.push(V(0,0,1+spike),V(0,0,-1-spike)); return spike?pts.map(p=>p.multiplyScalar(1/(1+spike))):pts; }   // a spike makes the pole the circumradius: scale so the die still has radius 1 (the numbered faces then sit at ds/(1+spike))   // poles: a sphere vertex at each end turns the flat polygon where the fan facets meet into a low cone of N triangles
