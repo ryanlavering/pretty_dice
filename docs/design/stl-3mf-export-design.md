@@ -417,3 +417,11 @@ Built: the thinnest vertical slice for a test print. One die (the first in the c
 
 ### Slice 2 needs
 3MF writer (zip is in `export-stl.js`; use deflate or store) with paint bodies (`body ∩ cutters`), filigree relief with the fallback ladder, panels and raised numerals, spec sheet, whole-set layout in one file, min-feature validation and clip-loss thresholds, slicer hints after E0 leftovers, and the d120 timing pass.
+
+## Slice 2 status (2026-12-04, branch `oddball-spike`)
+
+Done: `src/export-3mf.js` (core 3MF: `3D/3dmodel.model` with indexed watertight mesh objects and `<build>` items, unit millimeter, `[Content_Types].xml`, `_rels/.rels`; store-only zip from `export-stl.js`). Optional `Metadata/model_settings.config` (panel checkbox "Add slicer hints (Orca/Bambu)", default on) with per-`<object id>` keys from the owner's saved project: `sparse_infill_density=100%` and `seam_position=random` always; `enable_support=1`, `support_type=tree(auto)`, `support_style=organic` only when the die is tip down. Whole-set export (3MF only, max 12 dice, row on the plate, 5 mm gap, objects named `<shape>-N`; per-die progress text). Numerals as a separate body (default off): the removed material (body intersect cutters) as a second object `dN-body` / `dN-numerals` with identical coordinates and build transform; volumes add up to the full body within 1%. Panel: format select, print-notes paragraph. Tests: `tests/export-3mf.spec.mjs` (parses the written 3MF), `export-ui.spec.mjs` extended. Samples: `/home/ryan/export-test/d20-22mm-tip-hints.3mf`, `set-d6-d20-d7.3mf`. Bundle boot ok on a clean `git archive HEAD`.
+
+Artifact delivery: `.3mf` is not known to be accepted by `downloads.save` (the doc above says allow-listed extensions exclude stl and 3mf, and we could not test it from here), so a 3MF goes out inside a `.zip` like the STL; unzip it to get the 3MF.
+
+Known gaps: the body/numerals pair is two separate objects, not a Bambu "parts" group (no `<part>` elements written: the part schema was not verified, so not guessed); the Bambu/Orca config was checked only against the owner's file structure, not opened in a slicer; numerals-body uses the die's own orientation settings; whole-set uses one orientation for all dice; no filigree paint/relief bodies; no spec sheet HTML/JSON; STL stays one die at a time.
