@@ -2,6 +2,18 @@
 
 User-facing changes. Versions are git tags.
 
+## 4.3
+
+### Added
+- **More dice: oddball dice for almost every N from d2 to d120.** Odd N barrels (truncated spheres), long dice, gem and gum variants, mapped carriers, even-N barrel and long variants up to d24, and a typed `dN~variant` grammar. Plain `dN` picks the best-fair version; the **Approx. dice at least X% fair** slider (default 96) sets the bar.
+- **Save & export > Export STL (3D print).** STL or 3MF, sized in mm, numerals and the 6/9 mark cut as relief (depth and grow settings), flat face down or tip down with support hints for Orca/Bambu, optional numerals body, and a whole set laid out on one plate.
+- Numerals paint across rounded edges and corners; the set editor has the same More dice control as the table; d3 takes the edge radius.
+
+### Changed
+- Even-N barrels read the face on top with centred numerals; odd-N barrels and d3~long print two numbers per face at the antipodal edge.
+- The roll camera fits all dice once when the last one stops, and stays put after you orbit or zoom.
+- 2+ digit ambiguous numbers (6/9 pairs such as 18 and 81) use the underline in dot mode.
+
 ## 4.2 (unreleased)
 
 ### Added
