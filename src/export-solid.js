@@ -2,7 +2,7 @@
 // by ONE boolean subtract. The ink is the atlas's own drawing (faceink.js drawFaceInk) re-drawn at print resolution, vectorized (export-vectorize.js), and extruded into cutters.
 import * as THREE from 'three';
 import { drawFaceInk } from './faceink.js';
-import { PIPS } from './atlas.js';
+import { PIPS, PIP_R } from './atlas.js';
 import { vectorize } from './export-vectorize.js';
 import { stlBytes, validateMesh } from './export-stl.js';
 
@@ -42,8 +42,11 @@ export async function exportSolid(entry, o={}){
     const support=(n)=>{ let m=-Infinity; for(const p of raw) m=Math.max(m,p[0]*n.x+p[1]*n.y+p[2]*n.z); return m; };
     const restHeight=numbered.reduce((a,i)=>a+frames[i].C.dot(frames[i].n)+support(frames[i].n.clone().negate()),0)/Math.max(1,numbered.length);
     const minR=Math.min(...numbered.map(i=>frames[i].r));
-    let size=o.size??entry.sizeMm??SIZE_DEFAULTS[entry.name]??null, auto=false;
-    if(!size){ size=Math.min(50,Math.max(16,3.0*restHeight/minR)); auto=true; let ext=0; for(const a of raw) for(const b of raw) ext=Math.max(ext,Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])); if(ext>0) size=Math.min(size,34*restHeight/ext); }   // auto size also keeps the longest span (coin diameter, barrel length) to 34 mm
+    let size=o.size??entry.sizeMm??null, auto=false, ext=0; for(const a of raw) for(const b of raw) ext=Math.max(ext,Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]));   // ext: longest span of the body
+    const given=!!size;
+    if(!size){ const def=SIZE_DEFAULTS[entry.name]; if(def) size=def; else { size=Math.min(50,Math.max(16,3.0*restHeight/minR)); auto=true; }
+      if(ext>0&&entry.name!=='d2') size=Math.min(size,34*restHeight/ext); }   // a default size also keeps the longest span (barrel length) to 34 mm
+    if(entry.name==='d2'&&ext>0) size=size*restHeight/ext;   // the coin's size is its DIAMETER (the rest height is its thickness)
     const k=size/restHeight, inradiusMm=minR*k;
     if(auto&&inradiusMm<2.5) warnings.push(`Smallest face inradius is ${inradiusMm.toFixed(1)} mm at ${size.toFixed(0)} mm: numerals will be small for FDM`);
     else if(inradiusMm<3) warnings.push(`Smallest face inradius is ${inradiusMm.toFixed(1)} mm: numerals are small for FDM (3 mm or more prints well)`);
@@ -57,7 +60,7 @@ export async function exportSolid(entry, o={}){
       let ppm=ppm0, s=ppm*0, S=0; { const px=f.opx*k; s=ppm*px; S=Math.ceil(atlas.cell*s); if(S>2048){ ppm*=2048/S; s=ppm*px; S=Math.ceil(atlas.cell*s); } }
       const cv=document.createElement('canvas'); cv.width=cv.height=S; const g=cv.getContext('2d',{willReadFrequently:true}); g.fillStyle='#000'; g.fillRect(0,0,S,S);
       g.translate(S/2,S/2); g.scale(s,s); g.fillStyle='#fff';
-      if(atlas.layout==='pips'){ for(const [px_,py_] of PIPS[labs[i]]||[]){ g.beginPath(); g.arc(px_*70,-py_*70,21,0,7); g.fill(); } }
+      if(atlas.layout==='pips'){ for(const [px_,py_] of PIPS[labs[i]]||[]){ g.beginPath(); g.arc(px_*70,-py_*70,PIP_R,0,7); g.fill(); } }
       else if(inf.items) drawFaceInk(g,0,0,inf.items,'#fff',atlas.cell);
       const id=g.getImageData(0,0,S,S).data, gray=new Uint8Array(S*S); for(let q=0;q<S*S;q++) gray[q]=id[q*4];
       const rings=vectorize(gray,S,S,{tol:.02*ppm}).map(rg=>rg.map(([x,y])=>[(x-S/2)/ppm,-(y-S/2)/ppm]));

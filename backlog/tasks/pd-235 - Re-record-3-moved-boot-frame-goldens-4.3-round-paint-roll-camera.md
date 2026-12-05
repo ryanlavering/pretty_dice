@@ -13,5 +13,5 @@ ordinal: 441000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Fresh boot seed 1, seed 9 shape=d20, seed 17 shape=set7 moved after round paint at radius .04 and the roll camera change. Docker baselines were never run for 4.3: run npm run test:docker, inspect the three frames, re-record in a separate commit. Owner deferred this at the 4.3 release (2026-12-04).
+Fresh boot seed 1, seed 9 shape=d20, seed 17 shape=set7 moved after round paint at radius .04 and the roll camera change. Docker baselines were never run for 4.3: run npm run test:docker, inspect the three frames, re-record in a separate commit. Owner deferred this at the 4.3 release (2026-12-04). Also the d6 pips frames (pip radius 21 -> 17, 2026-12-04).
 <!-- SECTION:DESCRIPTION:END -->
