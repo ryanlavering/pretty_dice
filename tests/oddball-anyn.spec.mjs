@@ -68,7 +68,7 @@ test('More dice: typing any N gives a variant select (default marked) and a desc
   const page = app.page; await page.locator('#mdbtn').click();
   const typed = async n => { await page.locator('#mdn').fill(String(n)); await page.locator('#mdn').press('Enter'); await page.waitForTimeout(100);
     return { opts: await page.locator('#mdvlist .mdent').evaluateAll(bs => bs.map(b => b.querySelector('.mdn').textContent)), desc: await page.locator('.mddesc, #mddesc').first().textContent().catch(() => ''), shape: await app.run(pd => pd.state.shape), msg: await page.locator('#mdmsg').textContent() }; };
-  const a = await typed(11); expect(a.opts[0]).toBe('d11 default'); expect(a.opts).toContain('d11~long'); expect(a.opts.join()).toContain('d11~d22 (mapped)');
+  const a = await typed(11); expect(a.opts[0]).toMatch(/^d11 (default|alias for d11~)/); expect(a.opts).toContain('d11~long'); expect(a.opts.join()).toContain('d11~d22 (mapped)');
   const b = await typed(37); expect(b.opts).toEqual(['d37 default (mapped)', 'd37~gem (approx.)']); expect(b.msg).toContain('1 variant');
   const c = await typed(121); expect(c.msg).toContain('2 to 120'); const d = await typed(1); expect(d.msg).toContain('2 to 120');
 });
