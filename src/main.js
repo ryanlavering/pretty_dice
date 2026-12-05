@@ -291,6 +291,16 @@ function buildDice(keepRoll){        // a die that cannot be built (a bad oddbal
   try{ buildDiceNow(keepRoll); }
   catch(e){ console.error('buildDice failed, falling back to d20:',e); state.shape='d20'; state.notation='d20'; buildDiceNow(false); }
 }
+/** The showcase pose of a long-axis die (barrel, long, prism): turn it so the numeral of the highest value faces the camera (+z) with its text upright (+y). Uses the numeral items drawn on the face frames, or the straddling decal of that value; falls back to the highest-labelled face. */
+function showPose(entry,labs){
+  const fr=entry.frames, info=(entry.atlas&&entry.atlas.info)||[], V=THREE.Vector3; let best=null, bv=-Infinity;
+  info.forEach((inf,j)=>{ if(!inf||!inf.items||!fr[j]) return; for(const it of inf.items){ const v=parseFloat(it.txt); if(v>bv&&!it.m){ bv=v; best={n:fr[j].n.clone(),t:fr[j].right.clone().multiplyScalar(Math.sin(it.rot||0)).addScaledVector(fr[j].up,Math.cos(it.rot||0))}; } } });
+  const dc=entry.straddle&&entry.straddle.decals; if(dc) for(const D of dc){ const v=parseFloat(D.txt); if(v>bv){ bv=v; best={n:new V(...D.n),t:new V(...D.up)}; } }
+  if(!best){ let hj=-1; labs.forEach((l,j)=>{ if(l!=null&&l>bv&&fr[j]){ bv=l; hj=j; } }); if(hj<0) return new THREE.Quaternion(); best={n:fr[hj].n.clone(),t:fr[hj].up.clone()}; }
+  best.t.addScaledVector(best.n,-best.t.dot(best.n)); if(best.t.lengthSq()<1e-6) best.t.set(0,1,0).addScaledVector(best.n,-best.n.y); best.t.normalize();
+  const x=new V().crossVectors(best.t,best.n).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,best.t,best.n)).invert();
+}
 function buildDiceNow(keepRoll){
   buildTok++;
   const keepQ=(!rolling&&isMulti()&&lastBuildMulti&&dice.length)?dice.map(d=>({name:d.name,design:d.design||null,q:d.mesh.quaternion.clone()})):null; const wasMulti=lastBuildMulti; lastBuildMulti=isMulti();   // PD-142.38.35/.38: a rebuild keeps the spin pose of a multi-die showcase; dice that persist (same type, in order) keep theirs, so Adv <-> Dis or a modifier change does not jump (a single die spins on the rig, which is never reset)
@@ -326,7 +336,7 @@ function buildDiceNow(keepRoll){
     const mesh=new THREE.Mesh(geo,mat); mesh.position.set(s.x,s.y||0,0); mesh.castShadow=true; rig.add(mesh);
     const entry={mesh,geo,mat,atlas,frames:part.frames,panelOn:part.panel>0,id:s.id,straddle:part.straddle||null,verts:s.verts,faces,labs,x:s.x,y:s.y||0,name:s.name,term:s.term,copy:s.copy,part:s.part,design:s.design,glyphs:s.glyphs||null,look:own,inradius:Math.min(...faces.map(f=>f.d)),down:(SHAPES[s.id]||{}).read==='down'||faces.length===4,cockFlat:cockFlatFor(faces,labs)};
     if(L.substrate==='epoxy'){ const inc=makeInclusion(L); if(inc){ mesh.add(inc); entry.inc=inc; } }
-    const SHq=SHAPES[s.id]||{}; entry.showQ=(SHq.layout==='edges'&&(SHq.family==='long'||(SHq.family==='odd'&&(SHq.curved||SHq.prismKind))))?new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2):null;   // barrel, long and prism dice have their long axis on z: they started butt-on to the showcase camera, so they start turned 90 degrees (side face on)
+    const SHq=SHAPES[s.id]||{}; entry.showQ=(SHq.layout==='edges'&&(SHq.family==='long'||(SHq.family==='odd'&&(SHq.curved||SHq.prismKind))))?showPose(entry,labs):null;   // barrel, long and prism dice have their long axis on z (butt-on to the showcase camera): they start, and reset, with the numeral of their highest value face-on and upright
     if(entry.showQ&&!rolling) mesh.quaternion.copy(entry.showQ);
     dice.push(entry);
   });
@@ -1481,9 +1491,9 @@ const NF_ALL=[
 // PD-164: release tour. build-static.py --artifact --release-tour (the release build: no review flag) injects window.__PD_RELEASE_TOUR='4.1'; the same dot/box/Prev/Next machinery then walks NF_RELEASE instead of NF_ALL, remembered per version under its own key. Never active in a review build or the plain app. pane = Play tab to open first.
 const NF_TOUR=window.__PD_REVIEW?null:(window.__PD_RELEASE_TOUR||null);
 const NF_RELEASE=[
-  {id:'T1', rev:2, room:'play', anchor:'#roomsw', text:'In the Design room, More dice: oddball dice for almost every N from d2 to d120, with barrel, long, gem and gum variants. Plain dN picks the best fair version; Approx. dice at least X% fair sets the bar. Even N barrels read the face on top, centred.'},
+  {id:'T1', rev:3, room:'design', anchor:'#mdbtn', text:'More dice: oddball dice for almost every N from d2 to d120, with barrel, long, gem and gum variants. Plain dN picks the best fair version; Approx. dice at least X% fair sets the bar. Even N barrels read the face on top, centred.'},
   {id:'T2', rev:1, room:'play', anchor:'#rollbox', text:'The camera fits all the dice once, when the last one stops, and leaves you alone after you orbit or zoom.'},
-  {id:'T3', rev:2, room:'play', anchor:'#roomsw', text:'In the Design room, Save & export > Export STL (3D print): STL or 3MF in mm, flat or tip down with supports, number depth and grow; a whole set lays out on one plate.'},
+  {id:'T3', rev:3, room:'design', anchor:'#exp3d', text:'Save & export > Export STL (3D print): STL or 3MF in mm, flat or tip down with supports, number depth and grow; a whole set lays out on one plate.'},
 ].map(f=>({...f, card:"What's new in "+NF_TOUR}));
 const NEW_FEATURES=NF_TOUR?NF_RELEASE:NF_ALL.filter(f=>!(window.__PD_RETIRED||[]).includes(f.id));
 
@@ -1515,7 +1525,8 @@ function nfResume(){ const un=nfUnseen(); if(un.length) nfGo(un.find(f=>nfKey(f)
 function nfStep(dir){ const un=nfUnseen(); if(!un.length) return; const i=un.indexOf(nfOpen); nfGo(un[((i<0?(dir>0?-1:0):i)+dir+un.length)%un.length]); }
 function nfGo(f){ nfCollapse(); const inDesign=document.body.classList.contains('design'); if(f.room&&((f.room==='design')!==inDesign)) $('roomsw').click();
   if(f.pane){ const pt=document.querySelector('#paneltabs [data-pane='+f.pane+']'); if(pt&&pt.offsetParent) pt.click(); }
-  let n=0; const iv=setInterval(()=>{ nfRender(); const d=nfDots.get(nfKey(f)); if(d&&!d.hidden){ clearInterval(iv); nfShow(f,d); } else if(++n>25){ clearInterval(iv); } },80); }
+  let n=0; const iv=setInterval(()=>{ if(n<4&&f.room==='design'&&document.body.classList.contains('design')){ const a=nfAnchor(f); if(a) a.scrollIntoView({block:'center'}); }   /* the Design panel is long: bring a far anchor (Export) on screen so its dot can show */
+    nfRender(); const d=nfDots.get(nfKey(f)); if(d&&!d.hidden){ clearInterval(iv); nfShow(f,d); } else if(++n>25){ clearInterval(iv); } },80); }
 const nfShown=t=>{ if(!t) return false; const r=t.getBoundingClientRect(), cs=getComputedStyle(t); return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&cs.display!=='none'; };
 function nfAnchor(f){ const ts=[...document.querySelectorAll(f.anchor)]; let t=ts.find(nfShown)||ts.find(x=>x.closest("#dmenu"))||ts[0];   // PD-142.38.42: the anchor may list alternatives (#modesw,#roomsw); take the first one that is on screen
   if(t&&t.closest('#dmenu')&&!$('drawer').classList.contains('open')) t=$('drawerbtn'); return t; }

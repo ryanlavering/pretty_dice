@@ -17,16 +17,14 @@ test('normal build: no tour', async ({ app, page }) => {
 test('flag set: three tour entries in the approved order, dots shown', async ({ app, page }) => {
   await tour(page); await app.open();
   expect(await page.evaluate(() => window.__nf.on)).toBe(true);
-  expect(await unseen(page)).toEqual(['T1@2', 'T2@1', 'T3@2']);
-  await app.nav.toPlay();
-  await expect(dot(page, 'T1')).toBeVisible();
+  expect(await unseen(page)).toEqual(['T1@3', 'T2@1', 'T3@3']);
+    await expect(dot(page, 'T1')).toBeVisible();
   await dot(page, 'T1').click();
   await expect(page.locator('.nfbox')).toContainText('More dice: oddball dice');
   await expect(page.locator('.nfbox .nfh')).toContainText("What's new in 4.3");
 });
 test('Prev and Next walk the tour, opening the tab each entry needs', async ({ app, page }) => {
-  await tour(page); await app.open(); await app.nav.toPlay();
-  await expect(dot(page, 'T1')).toBeVisible();
+  await tour(page); await app.open();   await expect(dot(page, 'T1')).toBeVisible();
   await dot(page, 'T1').click();
   await expect(page.locator('.nfcount')).toHaveText('1 of 3');
   await page.locator('.nfnext').click();
@@ -38,9 +36,7 @@ test('Prev and Next walk the tour, opening the tab each entry needs', async ({ a
   await expect(page.locator('.nfcount')).toHaveText('2 of 3');
 });
 test('Got it dismisses one; Skip tour dismisses all; both are remembered across a reload', async ({ app, page }) => {
-  await tour(page); await app.open(); await app.nav.toPlay();
-  await expect(dot(page, 'T1')).toBeVisible();
-  await dot(page, 'T1').click();
+  await tour(page); await app.open(); await app.nav.openDrawer(); await page.locator('#nfall').click();   // the drawer entry reaches T1 even when its anchor is off screen (it scrolls the anchor into view)
   await page.locator('.nfbox .nfgot').click();
   expect((await unseen(page)).length).toBe(2);
   await page.reload(); await page.waitForFunction(() => window.__ready);
@@ -57,7 +53,7 @@ test('Got it dismisses one; Skip tour dismisses all; both are remembered across 
   await page.reload(); await page.waitForFunction(() => window.__ready);
   expect(await unseen(page)).toEqual([]);
   await expect(page.locator('.nfdot')).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('prettydice.tour.4.3'))).toContain('T3@2');
+  expect(await page.evaluate(() => localStorage.getItem('prettydice.tour.4.3'))).toContain('T3@3');
 });
 test('review build: no tour entries even if the tour flag is also present', async ({ app, page }) => {
   await page.addInitScript(() => { window.__PD_REVIEW = 1; window.__PD_RELEASE_TOUR = '4.3'; });
@@ -79,10 +75,9 @@ test('build-static: --release-tour writes the tour flag and no review flag; --ar
 });
 for (const [name, vp] of [['desktop', { width: 1280, height: 800 }], ['phone', { width: 390, height: 740 }]]) {
   test(`every entry opens its callout by id on ${name}`, async ({ app, page }) => {
-    await page.setViewportSize(vp); await tour(page); await app.open(); await app.nav.toPlay();
-    const want = { T1: 'More dice: oddball dice', T2: 'camera fits', T3: 'Export STL' };
+    await page.setViewportSize(vp); await tour(page); await app.open();     const want = { T1: 'More dice: oddball dice', T2: 'camera fits', T3: 'Export STL' };
     for (const id of Object.keys(want)) {
-      if (id === 'T1') { await expect(dot(page, id)).toBeVisible(); await dot(page, id).click(); }
+      if (id === 'T1') { await app.nav.openDrawer(); await page.locator('#nfall').click(); }
       else await page.locator('.nfnext').click();   // an open callout can cover the next dot on a phone
       await expect(page.locator('.nfbox')).toContainText(want[id]);
       const b = await page.locator('.nfbox').boundingBox();
