@@ -12,7 +12,8 @@ test('parseNotation reads, prints and rejects face blocks; ordinary strings are 
   expect(r.story).toBe('5d12{noto#1}'); expect(r.spaced).toBe('5d12{noto#1}+2'); expect(r.two).toBe('3d6{memes&noto#2}+2d8');
   expect(r.same).toBe('4d6{noto#1!same}'); expect(r.ord).toBe('3d8{noto!ordered}'); expect(r.kh).toBe('4d12kh2{noto#1}'); expect(r.group).toBe('2x 2d6{noto#1}');
   expect(r.plain).toEqual(['4d6+2d10+3', '2d20kh1+5', '2d20kl1', '3d6kh2+1']);
-  expect(r.d4).toMatch(/^ERR.*d4/); expect(r.d10).toMatch(/^ERR.*d10/); expect(r.pct).toMatch(/^ERR.*d%/); expect(r.nopack).toBe('ERR No glyph pack "zzz"');
+  expect(r.d4).toBe('1d4{noto#1}'); expect(r.d10).toMatch(/^1d10\{noto#1\}/);   // issue #1: custom faces on every die, not just d6/d8/d12/d20
+   expect(r.pct).toMatch(/^ERR.*d%/); expect(r.nopack).toBe('ERR No glyph pack "zzz"');
   expect(r.seed).toMatch(/^ERR.*no seed/); expect(r.big).toMatch(/^ERR Set needs 180 faces; symbols holds 13/); expect(r.junk).toMatch(/^ERR/); expect(r.cap).toMatch(/^ERR Too many dice/);
 });
 
