@@ -579,8 +579,9 @@ function makeMoreDice({pre='',getCurrent,onPick,picked,lastPick=()=>'',plain=fal
     const bv=cd.variant&&cd.variant.split('=')[0], cand=bv?'d'+n+'~'+bv:null;   // moving to another N keeps the variant when N has it (d26~barrel -> d18~barrel); otherwise the plain dN rule (which may be an alias)
     onPick(cand&&variantList(SHAPES,n).some(v=>v.id===cand)?cand:'d'+n,false); };   // a click picks the default die of N unless the current die already has N sides (then it only shows the variants)
   nopts.forEach(b=>{ b.addEventListener('click',()=>chooseN(+b.dataset.n)); });
-  const setOpen=(on,focus=true)=>{ panel.hidden=!on; btn.setAttribute('aria-expanded',String(on)); wrap.classList.toggle('open',on); if(on){ const cs=dieOfId(curId()).sides||dieOfId(lastPick()||'').sides, n=allN.includes(cs)?cs:(shownN||allN[0]); showN(n,true); desc.textContent=curDesc(); syncRound(); if(focus) nin.focus(); } else if(focus) btn.focus(); };
-  btn.onclick=()=>setOpen(panel.hidden);
+  let byPointer=false;
+  const setOpen=(on,focus=true)=>{ panel.hidden=!on; btn.setAttribute('aria-expanded',String(on)); wrap.classList.toggle('open',on); if(on){ const cs=dieOfId(curId()).sides||dieOfId(lastPick()||'').sides, n=allN.includes(cs)?cs:(shownN||allN[0]); showN(n,true); desc.textContent=curDesc(); syncRound(); if(focus){ if(byPointer){ const on=nopts.find(b=>b.classList.contains('on')); (on||panel).focus&&(on||panel).focus({preventScroll:true}); } else nin.focus(); } } else if(focus) btn.focus(); };   // owner 2026-12-07: opened by a tap or click, do not focus the N text box (it raises the phone keyboard and bumps the screen); focus the selected N instead. Opened from the keyboard it still lands in the box.
+  btn.onclick=e=>{ byPointer=!!(e&&e.detail>0); setOpen(panel.hidden); byPointer=false; };   // detail 0 = Enter or Space on the focused button
   panel.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.preventDefault(); if(pre) e.stopPropagation(); setOpen(false); return; }
     const a=document.activeElement, li=nopts.indexOf(a), ri=entries.indexOf(a);
     if(a===nin){ if(e.key==='ArrowDown'){ e.preventDefault(); focusOpt(nopts.find(x=>+x.dataset.n===shownN)||nopts[0],nopts); } return; }
