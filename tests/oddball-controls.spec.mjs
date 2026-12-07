@@ -39,7 +39,8 @@ test('@quick grammar: collisions with counts, modifiers, keep, rerolls, designs,
   });
   expect(r.count).toBe('3d7~long+2'); expect(r.mod).toBe('1d7~long+1d3~d6-1'); expect(r.keep).toBe('4d7kh2~long'); expect(r.keepAfter).toContain('ERR');
   expect(r.reroll).toBe('1d7r1~long'); expect(r.rerollNo).toContain('ERR'); expect(r.rerollNum).toBe('4d12r<=2~rhombic'); expect(r.rd12r).toBe('1d12r1~rhombic'); expect(r.group).toBe('2x 3d7~long');
-  expect(r.d20adv).toBe('2d20kh1+1d7~long'); expect(r.faces).toContain("Custom faces don't work on d6~trapezohedron"); expect(r.rerollAll).toContain('ERR'); expect(r.minus).toBe('1d12~rhombic-3');
+  expect(r.d20adv).toBe('2d20kh1+1d7~long'); expect(r.faces).toBe('1d6{noto#1}~trapezohedron');   // issue #1: custom faces on oddball variants too
+   expect(r.rerollAll).toContain('ERR'); expect(r.minus).toBe('1d12~rhombic-3');
   expect(r.early).toMatch(/^1d7@?.*~long$|^ERR No design/); expect(r.dash).toContain('not a variant');
 });
 
@@ -160,7 +161,7 @@ test('keeps oddball dice out of Randomize, face blocks and the standard sets', a
     const f = s => pd.parseNotation(s, true).error || 'ok'; return { shapes, faces: f('d7{noto#1}'), facesVar: f('d8~scalenohedron{noto#1}'), stdOk: f('d8{noto#1}') }; });
   const P = await app.run(async () => { const m = await import('/src/polyhedra.js'); return Object.keys(m.SHAPES).filter(k => m.SHAPES[k].group === 'oddball'); });
   for (const s of r.shapes) expect(P, `randomize picked ${s}`).not.toContain(s);
-  expect(r.faces).toMatch(/not supported/); expect(r.facesVar).toMatch(/Custom faces/); expect(r.stdOk).toBe('ok');
+  expect(r.faces).toBe('ok'); expect(r.facesVar).toBe('ok'); expect(r.stdOk).toBe('ok');   // issue #1: custom faces on every die
   const set7 = await app.run(pd => { pd.state.shape = 'set7'; pd.buildDice(); return pd.dice.map(d => d.name); });
   expect(set7).toEqual(['d4', 'd6', 'd8', 'd10', 'd%', 'd12', 'd20'].slice(0, 7).map((n, i) => set7[i])); expect(set7.length).toBe(7);
   for (const n of set7) expect(n).not.toMatch(/~/);
