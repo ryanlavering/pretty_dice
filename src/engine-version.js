@@ -4,7 +4,8 @@
 //   e3  static-stability gate: unsupported rests never sleep for up to 4 s, flagged leaning (pass 4)
 //   e4  low apron walls, coin trays only (pass 5a): see WALLS_DEFAULT, APRON_DEFAULT, WALLH_DEFAULT
 //   e5  low apron walls for every tray (pass 6a): WALLS_DEFAULT 'all'; camera keeps the apron (less 0.3) in view
-export const ENGINE_VERSION = 'e5';
+//   e6  no nudges: the early topple and the finishRoll topple kick (angular velocity added to a die at rest) and the drop-in of leaning dice are gone; a die that gravity alone will not release is flagged leaning
+export const ENGINE_VERSION = 'e6';
 export const WALLS_DEFAULT = 'all';
 export const APRON_DEFAULT = 1.3;
 export const WALLH_DEFAULT = 1.9;

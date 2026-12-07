@@ -1661,10 +1661,6 @@ function tuneSolver(){ if(!world) return; const hi=state.gravity>GRAV_DEF*1.001;
       b.angularDamping=(ti.flat<(dice[i].cockFlat||COCK_FLAT)&&!bodies.some((o,j)=>j!==i&&b.position.distanceTo(o.position)<2.2*(dice[i].r+dice[j].r)))?POINT_SPIN_DAMP:(rollT>3.5?.5:.1); }
     else if(b.angularDamping===POINT_SPIN_DAMP) b.angularDamping=rollT>3.5?.5:.1;
     if(calmNow&&!placing&&dice[i]){ const ti=tiltInfo(i), still=b.unst&&b.unstT>.5&&b.velocity.lengthSquared()+b.angularVelocity.lengthSquared()<.01&&!bodyStab(i).wall, cocked=ti.flat<(dice[i].cockFlat||COCK_FLAT)||ti.lift>COCK_LIFT||still;   // still: the stability gate holds it motionless with its centre of mass off the support (a near-flat edge rest the cock test cannot see)
-      if(b.free&&b.early&&!cocked&&!b.unst){ b.free=false; b.angularDamping=.5; b.linearDamping=.25; }   // the toppled die lies flat now: ordinary damping, it may sleep
-      else if(cocked&&(!b.free||b.early)&&(b.early||0)<4&&!settled&&((b.sleepState===1&&world.time-b.timeLastSleepy>.12)||still)&&!bodies.some((o,j)=>j!==i&&b.position.distanceTo(o.position)<2.2*(dice[i].r+dice[j].r))){   // cocked on an edge at rest and not propped on a die: tip it now the way gravity would (the finishRoll topple, early) instead of letting it rock until the 3.5 s damping or freezing it asleep
-        const ax=new THREE.Vector3().crossVectors(ti.n,new THREE.Vector3(0,ti.down?-1:1,0)), ang=Math.asin(Math.min(1,ax.length()));
-        if(ax.lengthSq()>1e-8){ b.early=(b.early||0)+1; b.slowT=0; b.free=true; b.angularDamping=.05; b.linearDamping=.02; b.wakeUp(); ax.normalize().multiplyScalar(2.5+ang*5+1.5*(b.early-1)); b.angularVelocity.set(ax.x,ax.y,ax.z); } }
       if(!hi&&(cocked||b.free)) t=1; else if(!hi) t=.1; }
     if(b.unst) t=1e9;
     if(b.sleepTimeLimit!==t) b.sleepTimeLimit=t; }); }   // 20 iterations only while every die is slow and above the default gravity (10 is enough at default; the 2x arc in gravity.spec depends on 10 in flight). At the default gravity (PD-201): a flat die sleeps after 0.1 s once all are slow (a creep-driven hop would reset the 1 s timer); a cocked one is toppled early and keeps 1 s meanwhile so it is never frozen on an edge
@@ -1839,12 +1835,13 @@ const restLog=[];   // test hook (tools/oddball/rest-probe.mjs): every die at ev
 function supportFace(i){ const d=dice[i], b=bodies[i], q=new THREE.Quaternion(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w); let k=0, mn=1e9; d.faces.forEach((f,j)=>{ const y=f.n.clone().applyQuaternion(q).y; if(y<mn){ mn=y; k=j; } }); return {k,flat:-mn}; }   // the face the die stands on: the one whose outward normal points most steeply down (for a read-up die this is not the face tiltInfo reports)
 function logRest(){ if(!window.__restLog) return; bodies.forEach((b,i)=>{ const t=supportFace(i); restLog.push({pos:[b.position.x,b.position.y,b.position.z],q:[b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w],k:t.k,void:dice[i].labs[t.k]==null,flat:t.flat,wall:!!bodyStab(i).wall,margin:bodyStab(i).margin,fmargin:faceMargin(dice[i],t.k),v:b.velocity.length(),w:b.angularVelocity.length(),sleep:b.sleepState,contacts:world.contacts.filter(c=>c.bi===b||c.bj===b).length,t:rollT}); }); }
 /* Static-stability gate (owner pass 4, revised: no nudge). A die that is nearly still on a support polygon that does not contain its centre of mass is not at rest: the solver can hold it (sleep at the turning point of a slow rock, soft contacts, a tray wall). Legitimate physics only: such a die never sleeps and does not count as settled (restCheck) for up to STAB_WAIT seconds, so gravity can finish the job; after that it is read as it lies and isLean() flags it (static instability), which sends it down the existing leaning / reroll path. No torque and no velocity is ever added. STAB_TOL: margins above -STAB_TOL count as stable. */
-const STAB_TOL=.004, STAB_WAIT=4;
+const STAB_TOL=.004, STAB_WAIT=10;
 function topple(dt){ if(placing||!world||STABLE_OFF) return;
-  bodies.forEach((b,i)=>{ const d=dice[i]; if(!d||b.type!==CANNON.Body.DYNAMIC||(b.slowT||0)<.05||b.position.y>TABLE_Y+2.4){ b.unst=0; if(b.position.y>TABLE_Y+2.4) b.unstT=0; return; }
+  bodies.forEach((b,i)=>{ if(b.unstFree&&!b.unst){ b.unstFree=false; b.angularDamping=.5; b.linearDamping=.25; }   // the unstable hold ended: ordinary damping again
+    const d=dice[i]; if(!d||b.type!==CANNON.Body.DYNAMIC||(b.slowT||0)<.05||b.position.y>TABLE_Y+2.4){ b.unst=0; if(b.position.y>TABLE_Y+2.4) b.unstT=0; return; }
     if(bodies.some((o,j)=>j!==i&&b.position.distanceTo(o.position)<2.2*(d.r+dice[j].r))){ b.unst=0; return; }   // propped on or beside another die: not judged
-    if(bodyStab(i).margin>=-STAB_TOL){ b.unst=0; return; }
-    b.unstT=(b.unstT||0)+dt; if(b.unstT>STAB_WAIT){ b.unst=0; return; } b.unst=1; b.wakeUp(); }); }
+    if(bodyStab(i).margin>=-STAB_TOL){ const ti=tiltInfo(i); if(!(ti.flat<(d.cockFlat||COCK_FLAT)&&!isCoin(d))){ b.unst=0; return; } }   // balanced within tolerance but cocked (not lying on a face): also held awake, never frozen asleep on an edge
+    b.unstT=(b.unstT||0)+dt; if(b.unstT>STAB_WAIT){ b.unst=0; return; } b.unst=1; b.unstFree=true; b.angularDamping=.05; b.linearDamping=.02; b.wakeUp(); }); }   // gravity alone must be able to finish the topple: the late rest damping (.5/.25) made a die with its centre of mass far outside its support creep for seconds and freeze; damping only removes energy, so lifting it adds none
 const STABLE_OFF=new URLSearchParams(location.search).has('nostab');   // ?nostab: the old behaviour (measurement switch)
 /** Static instability of a resting die (generic, per shape): the centre of mass lies outside the support polygon of its floor contacts. Dice beside another die are judged by the other checks. */
 function unstable(i){ if(STABLE_OFF||!bodies[i]||!dice[i]) return false; const b=bodies[i]; if(bodies.some((o,j)=>j!==i&&b.position.distanceTo(o.position)<2.2*(dice[i].r+dice[j].r))) return false; return bodyStab(i).margin<-STAB_TOL; }
@@ -1894,11 +1891,9 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
     if(bad.length){ restoreTries++; startRestore(bad); return; } }
   leanDice=bodies.map((b,i)=>isLean(i));   // propped on another die, or cocked: flagged, never re-thrown automatically
   const alone=leanDice.map((l,i)=>l&&!held.has(i)&&!bodies.some((o,j)=>j!==i&&bodies[i].position.distanceTo(o.position)<(dice[i].r+dice[j].r)));   // leaning yet no other die within reach: it is not propped on anything
-  { const vo=alone.map((a,i)=>a&&tiltInfo(i).void); if(vo.some(Boolean)){ vo.forEach((v,i)=>{ if(v) voidLog.push(Math.abs(dice[i].faces[tiltInfo(i).k].n.z)); }); rollT=Math.min(rollT,4); dropIn(vo.map((a,i)=>a?i:-1).filter(i=>i>=0)); leanDice=[]; return; } }   /* a clean rest on a void face (mapped carrier, coin rim, long-die cap) is thrown again from above at once: the topple kick below would push it onto a neighbouring face and bias the faces next to the void ones (d97 on d120: two faces at twice their share) */
-  if(alone.some(Boolean)&&freeTries>=2&&freeTries<5){ freeTries++; rollT=Math.min(rollT,4); dropIn(alone.map((a,i)=>a?i:-1).filter(i=>i>=0)); leanDice=[]; return; }   // topple attempts did not free it: it drops in again from above
-  if(alone.some(Boolean)&&freeTries<2){ freeTries++; rollT=Math.min(rollT,4); bodies.forEach((b,i)=>{ if(!alone[i]) return; b.free=true; b.angularDamping=.05; b.linearDamping=.02; b.wakeUp(); b.slowT=-1.2;
-    const t=tiltInfo(i), ax=new THREE.Vector3().crossVectors(t.n,new THREE.Vector3(0,t.down?-1:1,0)), ang=Math.asin(Math.min(1,ax.length()));   // tip it the way gravity would: the die sits balanced on an edge/corner the solver will not release
-    if(ax.lengthSq()>1e-8){ ax.normalize().multiplyScalar(2.5+ang*5); b.angularVelocity.set(ax.x,ax.y,ax.z); } else b.angularVelocity.set((rng()-.5)*3,0,(rng()-.5)*3); }); leanDice=[]; return; }   // let gravity finish the job (a die that fell asleep balanced on an edge)
+  { const vo=alone.map((a,i)=>a&&tiltInfo(i).void); vo.forEach((v,i)=>{ if(v) voidLog.push(Math.abs(dice[i].faces[tiltInfo(i).k].n.z)); }); }   /* a clean rest on a void face (mapped carrier, coin rim, long-die cap) is an invalid landing: it is marked as leaning (isLean) like any other and goes through the leaning flow (manual 'Fix leaning dice', or the automatic re-roll when that setting is on). No kick, no automatic throw outside that flow. */
+  alone.forEach((a,i)=>{ if(a&&tiltInfo(i).void) alone[i]=false; });   // void rests are not touched by the gentle-wake step below
+  if(alone.some(Boolean)&&freeTries<2){ freeTries++; rollT=Math.min(rollT,4); bodies.forEach((b,i)=>{ if(!alone[i]) return; b.free=true; b.angularDamping=.05; b.linearDamping=.02; b.wakeUp(); b.slowT=-1.2; }); leanDice=[]; return; }   // no kick (owner 2026-12-07: nothing may add energy to a die at rest): wake it with light damping and let gravity alone finish the job; if it still lies leaning after two waits it is read as it lies and flagged
   settled=true; showLeans(); recFaces=parts.map(p=>p.label);
   const fmt=(d,p)=> d.name==='d10'&&p.label===0 ? 10 : d.name==='d%' ? String(p.label).padStart(2,'0') : p.label;
   droppedDice=new Set();
@@ -2074,7 +2069,7 @@ const loop=(t,dtOver)=>{          // dtOver: fixed step from the test API (__pd.
     tuneSolver(); world.step(1/60,dt,4); rollT+=dt; tickRestore(dt);
     if(!settled) assistSettle(dt); else if(leanRings.length){ pulseLeans(performance.now()/1000); refreshLeans(); autoLeans(dt); }
     if(settled&&rrPend) pulseReroll(dt);
-    if(rollT>3.5) bodies.forEach(b=>{ if(!b.free){b.angularDamping=.5; b.linearDamping=.25;} });
+    if(rollT>3.5) bodies.forEach(b=>{ if(!b.free&&!b.unstFree){b.angularDamping=.5; b.linearDamping=.25;} });
     dice.forEach((d,i)=>{d.mesh.position.copy(bodies[i].position); d.mesh.quaternion.copy(bodies[i].quaternion);});
     if(!settled && rollT>.6 && restCheck(dt)) finishRoll();
     if(settled&&recFaces&&!restoring&&(++faceTick&7)===0) faceCheck('after settle');   // a settled die that was bumped and now shows another face
@@ -2232,7 +2227,7 @@ startLoop();   // frames start only now, so the first (shader-compiling) frame n
 window.__ready=true; window.__bootDone&&window.__bootDone();
 if(new URLSearchParams(location.search).get('lab')==='thumbs'||window.__PD_LAB) startLab();
 /* Test API for the Playwright suite (tests/, docs/design/testing.md). Getters expose live module state. */
-const simSteps=n=>{ for(let i=0;i<n&&!settled;i++){ tuneSolver(); world.step(1/60); rollT+=1/60; tickRestore(1/60); if(!settled) assistSettle(1/60); if(rollT>3.5) bodies.forEach(b=>{ if(!b.free){b.angularDamping=.5; b.linearDamping=.25;} }); if(rollT>.6&&restCheck(1/60)) finishRoll(); } };
+const simSteps=n=>{ for(let i=0;i<n&&!settled;i++){ tuneSolver(); world.step(1/60); rollT+=1/60; tickRestore(1/60); if(!settled) assistSettle(1/60); if(rollT>3.5) bodies.forEach(b=>{ if(!b.free&&!b.unstFree){b.angularDamping=.5; b.linearDamping=.25;} }); if(rollT>.6&&restCheck(1/60)) finishRoll(); } };
 
 /* ---------- games (PD-142.4/.5): panel, setup, scorecard; the engine is 'pd-games' ---------- */
 const GPstage=$('gamepanel'), SP=$('scorepane'), PT=$('paneltabs'), GKEY='prettydice.games';

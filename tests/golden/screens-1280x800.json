@@ -94,7 +94,7 @@
      18,
      146,
      273,
-     805
+     855
     ]
    },
    "actions": {
@@ -170,7 +170,7 @@
      18,
      146,
      273,
-     805
+     855
     ]
    },
    "shapehead": {
@@ -198,7 +198,7 @@
    },
    "moredice": {
     "tag": "div",
-    "cls": "",
+    "cls": "moredice",
     "shown": true,
     "box": [
      18,
@@ -209,7 +209,7 @@
    },
    "mdbtn": {
     "tag": "button",
-    "cls": "",
+    "cls": "mdbtn",
     "shown": true,
     "box": [
      18,
@@ -221,7 +221,7 @@
    },
    "mdpanel": {
     "tag": "div",
-    "cls": "",
+    "cls": "mdpanel",
     "shown": false
    },
    "mdn": {
@@ -231,7 +231,7 @@
    },
    "mdmsg": {
     "tag": "div",
-    "cls": "",
+    "cls": "mdmsg",
     "shown": false
    },
    "mdnlist": {
@@ -286,7 +286,7 @@
    },
    "mddesc": {
     "tag": "div",
-    "cls": "",
+    "cls": "mddesc",
     "shown": false
    },
    "customctl": {
@@ -647,7 +647,7 @@
      18,
      358,
      273,
-     203
+     253
     ]
    },
    "gravityreset": {
@@ -735,6 +735,32 @@
     "value": "on",
     "checked": false
    },
+   "natfx": {
+    "tag": "input",
+    "cls": "",
+    "shown": true,
+    "box": [
+     22,
+     564,
+     13,
+     13
+    ],
+    "value": "on",
+    "checked": true
+   },
+   "storyline": {
+    "tag": "input",
+    "cls": "",
+    "shown": true,
+    "box": [
+     22,
+     589,
+     13,
+     13
+    ],
+    "value": "on",
+    "checked": false
+   },
    "shakerow": {
     "tag": "div",
     "cls": "chk",
@@ -751,7 +777,7 @@
     "shown": true,
     "box": [
      18,
-     561,
+     611,
      273,
      391
     ]
@@ -762,7 +788,7 @@
     "shown": true,
     "box": [
      22,
-     616,
+     666,
      13,
      13
     ],
@@ -775,7 +801,7 @@
     "shown": true,
     "box": [
      159,
-     649,
+     699,
      131,
      16
     ],
@@ -787,7 +813,7 @@
     "shown": true,
     "box": [
      159,
-     684,
+     734,
      131,
      16
     ],
@@ -799,7 +825,7 @@
     "shown": true,
     "box": [
      18,
-     718,
+     768,
      98,
      36
     ],
@@ -811,7 +837,7 @@
     "shown": true,
     "box": [
      124,
-     736,
+     786,
      0,
      0
     ]
@@ -822,7 +848,7 @@
     "shown": true,
     "box": [
      108,
-     789,
+     839,
      96,
      33
     ],
@@ -834,7 +860,7 @@
     "shown": true,
     "box": [
      211,
-     788,
+     838,
      80,
      36
     ],
@@ -846,7 +872,7 @@
     "shown": true,
     "box": [
      18,
-     829,
+     879,
      273,
      39
     ]
@@ -857,7 +883,7 @@
     "shown": true,
     "box": [
      108,
-     841,
+     891,
      80,
      16
     ],
@@ -869,7 +895,7 @@
     "shown": true,
     "box": [
      197,
-     832,
+     882,
      94,
      33
     ],
@@ -881,7 +907,7 @@
     "shown": true,
     "box": [
      152,
-     878,
+     928,
      140,
      33
     ],
@@ -893,7 +919,7 @@
     "shown": true,
     "box": [
      159,
-     922,
+     972,
      131,
      16
     ],
@@ -905,7 +931,7 @@
     "shown": true,
     "box": [
      18,
-     946,
+     996,
      0,
      0
     ]
@@ -937,6 +963,91 @@
    },
    "loadjson": {
     "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dhost": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3d": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dpanel": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dfmt": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3ddie": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dset": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dhints": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dnum": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dsize": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dorient": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3ddepth": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dgrow": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dtipflat": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dgo": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dstatus": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dwarn": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dnotes": {
+    "tag": "div",
     "cls": "",
     "shown": false
    },
@@ -1148,6 +1259,11 @@
     "cls": "di",
     "shown": false
    },
+   "helpbtn": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
    "info": {
     "tag": "button",
     "cls": "di",
@@ -1188,13 +1304,13 @@
    },
    "result": {
     "tag": "div",
-    "cls": "on",
+    "cls": "fumble on",
     "shown": true,
     "box": [
      310,
      46,
      970,
-     73
+     102
     ]
    },
    "hint": {
@@ -1524,7 +1640,7 @@
      18,
      137,
      273,
-     2116
+     2162
     ]
    },
    "actions": {
@@ -1641,7 +1757,7 @@
      18,
      286,
      273,
-     1967
+     2013
     ]
    },
    "shapehead": {
@@ -1669,7 +1785,7 @@
    },
    "moredice": {
     "tag": "div",
-    "cls": "",
+    "cls": "moredice",
     "shown": true,
     "box": [
      18,
@@ -1680,7 +1796,7 @@
    },
    "mdbtn": {
     "tag": "button",
-    "cls": "",
+    "cls": "mdbtn",
     "shown": true,
     "box": [
      18,
@@ -1692,7 +1808,7 @@
    },
    "mdpanel": {
     "tag": "div",
-    "cls": "",
+    "cls": "mdpanel",
     "shown": false
    },
    "mdn": {
@@ -1702,7 +1818,7 @@
    },
    "mdmsg": {
     "tag": "div",
-    "cls": "",
+    "cls": "mdmsg",
     "shown": false
    },
    "mdnlist": {
@@ -1757,7 +1873,7 @@
    },
    "mddesc": {
     "tag": "div",
-    "cls": "",
+    "cls": "mddesc",
     "shown": false
    },
    "customctl": {
@@ -2404,6 +2520,16 @@
     "cls": "",
     "shown": false
    },
+   "natfx": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "storyline": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
    "shakerow": {
     "tag": "div",
     "cls": "chk",
@@ -2555,6 +2681,104 @@
      38
     ],
     "text": "Load design"
+   },
+   "exp3dhost": {
+    "tag": "div",
+    "cls": "",
+    "shown": true,
+    "box": [
+     18,
+     2258,
+     273,
+     40
+    ]
+   },
+   "exp3d": {
+    "tag": "button",
+    "cls": "",
+    "shown": true,
+    "box": [
+     18,
+     2258,
+     273,
+     40
+    ],
+    "text": "Export STL (3D print)…"
+   },
+   "exp3dpanel": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dfmt": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3ddie": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dset": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dhints": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dnum": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dsize": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dorient": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3ddepth": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dgrow": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dtipflat": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dgo": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dstatus": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dwarn": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dnotes": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
    },
    "bagfile": {
     "tag": "input",
@@ -2750,6 +2974,11 @@
     "cls": "di",
     "shown": false
    },
+   "helpbtn": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
    "info": {
     "tag": "button",
     "cls": "di",
@@ -2796,7 +3025,7 @@
      310,
      46,
      970,
-     73
+     102
     ]
    },
    "hint": {
@@ -3014,6 +3243,7 @@
    "#expjpg JPG",
    "#savejson Save design",
    "#loadjson Load design",
+   "#exp3d Export STL (3D print)…",
    "#paneclose ",
    "+Add",
    "#bagbtn ",
@@ -3126,7 +3356,7 @@
      18,
      137,
      273,
-     2116
+     2162
     ]
    },
    "actions": {
@@ -3243,7 +3473,7 @@
      18,
      286,
      273,
-     1967
+     2013
     ]
    },
    "shapehead": {
@@ -3271,7 +3501,7 @@
    },
    "moredice": {
     "tag": "div",
-    "cls": "",
+    "cls": "moredice",
     "shown": true,
     "box": [
      18,
@@ -3282,7 +3512,7 @@
    },
    "mdbtn": {
     "tag": "button",
-    "cls": "",
+    "cls": "mdbtn",
     "shown": true,
     "box": [
      18,
@@ -3294,7 +3524,7 @@
    },
    "mdpanel": {
     "tag": "div",
-    "cls": "",
+    "cls": "mdpanel",
     "shown": false
    },
    "mdn": {
@@ -3304,7 +3534,7 @@
    },
    "mdmsg": {
     "tag": "div",
-    "cls": "",
+    "cls": "mdmsg",
     "shown": false
    },
    "mdnlist": {
@@ -3359,7 +3589,7 @@
    },
    "mddesc": {
     "tag": "div",
-    "cls": "",
+    "cls": "mddesc",
     "shown": false
    },
    "customctl": {
@@ -4006,6 +4236,16 @@
     "cls": "",
     "shown": false
    },
+   "natfx": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "storyline": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
    "shakerow": {
     "tag": "div",
     "cls": "chk",
@@ -4157,6 +4397,104 @@
      38
     ],
     "text": "Load design"
+   },
+   "exp3dhost": {
+    "tag": "div",
+    "cls": "",
+    "shown": true,
+    "box": [
+     18,
+     2258,
+     273,
+     40
+    ]
+   },
+   "exp3d": {
+    "tag": "button",
+    "cls": "",
+    "shown": true,
+    "box": [
+     18,
+     2258,
+     273,
+     40
+    ],
+    "text": "Export STL (3D print)…"
+   },
+   "exp3dpanel": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dfmt": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3ddie": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dset": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dhints": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dnum": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dsize": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dorient": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3ddepth": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dgrow": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dtipflat": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dgo": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dstatus": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dwarn": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dnotes": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
    },
    "bagfile": {
     "tag": "input",
@@ -4352,6 +4690,11 @@
     "cls": "di",
     "shown": false
    },
+   "helpbtn": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
    "info": {
     "tag": "button",
     "cls": "di",
@@ -4398,7 +4741,7 @@
      310,
      46,
      970,
-     73
+     102
     ]
    },
    "hint": {
@@ -4715,6 +5058,7 @@
    "#expjpg JPG",
    "#savejson Save design",
    "#loadjson Load design",
+   "#exp3d Export STL (3D print)…",
    "#paneclose ",
    "+Add",
    "#bagbtn ",
@@ -4903,17 +5247,17 @@
    },
    "moredice": {
     "tag": "div",
-    "cls": "",
+    "cls": "moredice",
     "shown": false
    },
    "mdbtn": {
     "tag": "button",
-    "cls": "",
+    "cls": "mdbtn",
     "shown": false
    },
    "mdpanel": {
     "tag": "div",
-    "cls": "",
+    "cls": "mdpanel",
     "shown": false
    },
    "mdn": {
@@ -4923,7 +5267,7 @@
    },
    "mdmsg": {
     "tag": "div",
-    "cls": "",
+    "cls": "mdmsg",
     "shown": false
    },
    "mdnlist": {
@@ -4978,7 +5322,7 @@
    },
    "mddesc": {
     "tag": "div",
-    "cls": "",
+    "cls": "mddesc",
     "shown": false
    },
    "customctl": {
@@ -5371,6 +5715,16 @@
     "cls": "",
     "shown": false
    },
+   "natfx": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "storyline": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
    "shakerow": {
     "tag": "div",
     "cls": "chk",
@@ -5478,6 +5832,91 @@
    },
    "loadjson": {
     "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dhost": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3d": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dpanel": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dfmt": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3ddie": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dset": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dhints": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dnum": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dsize": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dorient": {
+    "tag": "select",
+    "cls": "",
+    "shown": false
+   },
+   "exp3ddepth": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dgrow": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dtipflat": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dgo": {
+    "tag": "button",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dstatus": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dwarn": {
+    "tag": "div",
+    "cls": "",
+    "shown": false
+   },
+   "exp3dnotes": {
+    "tag": "div",
     "cls": "",
     "shown": false
    },
@@ -5704,6 +6143,11 @@
     "shown": false
    },
    "layout": {
+    "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
+   "helpbtn": {
     "tag": "button",
     "cls": "di",
     "shown": false

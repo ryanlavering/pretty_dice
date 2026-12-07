@@ -77,7 +77,7 @@ test('More dice: typing any N gives a variant select (default marked) and a desc
 test('mapped carrier d61 on d120: 1500 seeded throws are fair (chi2 < 99.7 at 60 df), voids thrown again', async ({ app }) => {
   test.setTimeout(240_000);
   await app.open({ query: 'oddball&shape=d61', seed: 12 });
-  const r = await app.run(pd => { const c = Array(62).fill(0); let none = 0, left = 0; for (let k = 0; k < 1500; k++) { const o = pd.simRoll({ rerolls: 6, maxSteps: 3000 }); left += o.leans;   // 3000 steps (50 s): each void rest is thrown again at once and the stability gate may wait up to 4 s per roll on a die propped at the apron boundary, so a run of void rests outlasts the old 1500-step budget in 3% of throws (measured 18 of 400, 0 of 400 at 3000); the roll finishes, it is only slower
+  const r = await app.run(pd => { const c = Array(62).fill(0); let none = 0, left = 0; for (let k = 0; k < 1500; k++) { const o = pd.simRoll({ rerolls: 10, maxSteps: 3000 }); left += o.leans;   // e6: a void rest is a lean, thrown again through the leaning flow (a rerolls round each)   // 3000 steps (50 s): each void rest is thrown again at once and the stability gate may wait up to 4 s per roll on a die propped at the apron boundary, so a run of void rests outlasts the old 1500-step budget in 3% of throws (measured 18 of 400, 0 of 400 at 3000); the roll finishes, it is only slower
        const l = o.dice[0] && o.dice[0].label; if (l >= 1 && l <= 61) c[l]++; else none++; } return { c, none, left }; });
   const n = r.c.reduce((a, b) => a + b, 0), e = n / 61; let chi = 0; for (let k = 1; k <= 61; k++) chi += (r.c[k] - e) ** 2 / e;
   console.log(`d61: n=${n} chi2=${chi.toFixed(1)} none=${r.none}`);
