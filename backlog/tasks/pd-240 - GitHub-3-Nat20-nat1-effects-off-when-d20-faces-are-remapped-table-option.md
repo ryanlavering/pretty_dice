@@ -1,10 +1,10 @@
 ---
 id: PD-240
 title: 'GitHub #3: Nat20/nat1 effects off when d20 faces are remapped; table option'
-status: Review Complete
+status: Done
 assignee: []
 created_date: '2026-12-07T03:43:00Z'
-updated_date: '2026-12-07T07:17:00Z'
+updated_date: '2026-12-07T18:12:00Z'
 labels:
   - github
   - v4.4

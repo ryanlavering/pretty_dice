@@ -3,10 +3,10 @@ id: PD-242
 title: >-
   Physics: d20 point-spin, frozen unstable rests, flick from the apron (owner
   feedback 2026-12-06)
-status: Review Complete
+status: Done
 assignee: []
 created_date: '2026-12-07T03:43:00Z'
-updated_date: '2026-12-07T07:04:00Z'
+updated_date: '2026-12-07T18:12:00Z'
 labels:
   - physics
   - v4.4

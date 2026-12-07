@@ -1,10 +1,10 @@
 ---
 id: PD-241
 title: 'GitHub #4: More dice should open on the current die when one die is shown'
-status: Review Complete
+status: Done
 assignee: []
 created_date: '2026-12-07T03:43:00Z'
-updated_date: '2026-12-07T07:17:00Z'
+updated_date: '2026-12-07T18:12:00Z'
 labels:
   - github
   - v4.4
