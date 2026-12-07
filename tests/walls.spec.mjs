@@ -52,6 +52,15 @@ test('@quick a die resting in the apron is thrown from where it lies and passes 
   expect(r.x1).toBeLessThan(r.hx);         // and carried in through the wall
 });
 
+test('@quick a die lying against the tray edge (centre inside, half over the apron) lifts freely when flicked: no bump on the slab ceiling', async ({ app }) => {
+  await app.open({ query: 'oddball&shape=custom&notation=1d6', seed: 5 });
+  const r = await app.run(pd => { const o = pd.simRoll({ rerolls: 0 }); const b = pd.bodies[0];
+    b.position.x = o.rollHalf.x - .3 * b.boundingRadius; b.position.z = 0; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0);
+    pd.startRoll(true, false, { x: 0, z: -12, sp: 18 });
+    let top = -9; for (let k = 0; k < 60; k++) { pd.drift(1); top = Math.max(top, pd.bodies[0].position.y - o.tableY); } return { top, wallH: o.rollWall.h }; });
+  expect(r.top, 'rose well above the slab underside (about 1.5 when it bumped the ceiling)').toBeGreaterThan(r.wallH + 1.5);
+});
+
 test('@slow 20d12: dice that settle wide of the default view ease the camera out until every die is on screen', async ({ app }) => {
   test.setTimeout(120_000);
   await app.page.setViewportSize({ width: 1280, height: 720 });
