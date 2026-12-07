@@ -20,6 +20,7 @@ import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './sub
 import { LOG_MAX, canonD, designOK, emptyBag, parseBag, slug, thumbKey, uniqueId, uniqueName } from './bagmodel.js';
 import { GLASS_FM, MAT_HARD, RING } from './sound-tables.js';
 import { SB, audioInit as audioInitM, audioStatus, hardnessFor, makeLimiter, makeSpatial, onImpact, playBlip, playChime, playFumble, playImpactNow, ringFor, rollTick, setSoundBackend, setVolume, sfx, tone, initSound, updateRolling, wrapAudioInit } from './sound.js';
+import { mountHelp } from './help.js';
 import { FACE_SIDES, dealError, dealTerms, faceName, fmtFaces, parseFaceBlock } from './faces.js';
 import { GLYPH_BY_ID, PACK_LIST, adLibFor, dealGlyphs, fingerprint, hintFor, poolFor, sentenceFor, setStorySecret } from './story.js';
 import { createStoryTray } from './storyui.js';
@@ -1455,6 +1456,7 @@ addEventListener('keydown',e=>{ if(e.key==='Escape'&&drawerEl.classList.contains
 $('layout').onclick=()=>{ toggleFull(); closeDrawer(); }; $('paneclose').onclick=()=>setFull(true); $('paneopen').onclick=()=>setFull(false);
 { let on=false; try{ on=localStorage.getItem('prettydice.full')==='1'; }catch{} if(new URLSearchParams(location.search).get('full')) on=new URLSearchParams(location.search).get('full')==='1'; setFull(on,true); }
 $('hint').onclick=()=>{ $('hint').classList.remove('show'); $('info').classList.remove('on'); $('info').setAttribute('aria-expanded',false); };
+{ const hp=mountHelp(); window.__help=hp; const hb=$('helpbtn'); dset(hb,'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.01"/></svg>','Help (F1)'); hb.onclick=()=>{ hp.open(); }; }   // issue #2: F1 or this button
 dset($('info'),ICON_I,'Hints'); $('info').onclick=()=>{ const on=$('hint').classList.toggle('show'); $('info').classList.toggle('on',on); $('info').setAttribute('aria-expanded',on); };
 $('loadjson').onclick=()=>$('jsonfile').click();
 const readText=f=>f.text?f.text():new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(new Error('Could not read file')); fr.readAsText(f); });

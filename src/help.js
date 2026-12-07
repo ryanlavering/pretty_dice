@@ -1,0 +1,70 @@
+// In-app help (issue #2): F1 or the ? button opens it, Esc closes. Plain data -> DOM, no innerHTML, so nothing in here can be an injection path. Keep the grammar sections in step with parseNotation (src/main.js) and parseFaceBlock (src/faces.js).
+import { PACK_LIST } from './story.js';
+
+const ex=(code,says)=>({code,says});
+const GRAMMAR=[
+  ['Dice','NdS rolls N dice with S sides: 2d6, d20, 4d10. d% is a percentile (two d10). Any S from 2 to 120 works; the buttons and More dice pick the shape.'],
+  ['Modifiers','Add or subtract numbers and other dice: 2d6+3, d20-1, 4d6+2d10+3.'],
+  ['Keep or drop','kh keeps the highest, kl the lowest, dh drops the highest, dl drops the lowest. A number says how many (default 1).'],
+  ['Advantage','d20adv rolls two d20 and keeps the higher; d20dis keeps the lower. "d20+5 adv" works too.'],
+  ['Reroll','r1 rerolls a 1 once per die; r<=2 rerolls 2 or less. Also r<N, r>N, r>=N. It goes before keep/drop.'],
+  ['Groups','3x d20+2 is three separate rolls of d20+2.'],
+  ['Variants','d7~long picks a variant of an oddball die (More dice lists them for each N). d6~round=60 sets roundness.'],
+  ['Designs','d20@name uses the die design called "name" from your bag.'],
+  ['Custom faces','{pack#n} puts pictures from a glyph pack on the faces: 5d12{noto#1}. #n is the shuffle seed (the same text gives the same faces on every device). &-join packs: {noto&memes#2}. !same gives every die the same faces; !ordered keeps the pack order (no seed). Works on every die except d%; r reroll does not combine with it.'],
+];
+const EXAMPLES=[
+  ex('2d6+3','two six-sided dice plus 3'), ex('d20+5 adv','advantage: two d20, keep the higher'), ex('4d6dl','roll four, drop the lowest'),
+  ex('2d20kh1','same as advantage'), ex('d20r1','reroll a 1 once'), ex('3x 4d6dl','three separate ability rolls'),
+  ex('d7~long','the long d7'), ex('d2{memes}','a coin with meme faces'), ex('5d12{noto#3}','five story dice from the "noto" pack, seed 3'),
+];
+const KEYS=[
+  ['r','Roll (Play room)'],['Space','Randomize the look (Design room)'],['F1','This help'],['h','Full view: hide or show the side pane'],['t (hold)','Top-down look at the dice'],
+  ['Ctrl+Z / Ctrl+Y','Undo / redo (Design room)'],['Esc','Close a menu, sheet or this help'],['Double-click','Reset the view'],
+];
+const MOUSE=[
+  ['Drag','Turn the dice (Design) or flick them to throw again (Play)'],['Right-drag / two fingers','Orbit the camera'],['Scroll / pinch','Zoom'],['Tap a die','Hold it, so it stays put on the next roll'],
+];
+const TABLE=[
+  ['Gravity, Bounciness, Friction','Roll feel. Gravity has a Reset; the default matches the calibrated fairness tables.'],
+  ['Automatically roll leaning and re-roll dice','Off: tap the green Re-roll or Fix chip, or press R when a die ends leaning or the r rule fires. On: it fires itself after a short ring.'],
+  ['Natural 20 / natural 1 effects','The starburst and room dimming on a numbered d20. Never shown on a d20 with remapped (glyph) faces.'],
+  ['Shake phone to roll','Phones only.'],
+];
+
+const el=(t,props,...kids)=>{ const e=document.createElement(t); if(props) Object.assign(e,props); e.append(...kids.filter(k=>k!=null)); return e; };
+const dl=rows=>el('dl',{className:'hlp-dl'},...rows.flatMap(([k,v])=>[el('dt',null,k),el('dd',null,v)]));
+
+function sections(){
+  return [
+    ['roll','Rolling dice',[el('p',null,'Type a roll in the dock box and press Roll (or press R), or tap a preset chip. The Table tab sets up the dice; the Log tab keeps the history.'),
+      el('h3',null,'Roll grammar'),dl(GRAMMAR),
+      el('h3',null,'Examples'),el('table',{className:'hlp-ex'},...EXAMPLES.map(x=>el('tr',null,el('td',null,el('code',null,x.code)),el('td',null,x.says))))]],
+    ['faces','Custom faces and packs',[el('p',null,'A face block {pack#seed} replaces the numbers with glyphs. The roll result reads as the glyph name, and a story line is built from the glyphs that came up.'),
+      el('h3',null,'Glyph packs'),dl(PACK_LIST.map(p=>[p.id,`${p.name} (${p.count} glyphs)`])),
+      el('p',null,'Natural 20 / natural 1 effects are off for a glyph d20: its faces are not numbers.')]],
+    ['keys','Keys and gestures',[el('h3',null,'Keyboard'),dl(KEYS),el('h3',null,'Mouse and touch'),dl(MOUSE)]],
+    ['table','Table settings',[dl(TABLE),el('p',null,'More dice (under the shape buttons) opens a two-column picker: sides on the left, variants on the right. Tap selects; double-click or long press adds one to the formula.')]],
+  ];
+}
+
+export function mountHelp(){
+  let box=null, last=null;
+  const build=()=>{
+    const secs=sections(), nav=el('nav',{className:'hlp-nav',role:'tablist','aria-label':'Help topics'}), body=el('div',{className:'hlp-body',tabIndex:0});
+    const show=id=>{ for(const b of nav.children) { const on=b.dataset.id===id; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); } body.replaceChildren(...secs.find(s=>s[0]===id)[2]); body.scrollTop=0; };
+    for(const [id,title] of secs) nav.append(el('button',{type:'button',role:'tab',textContent:title,onclick:()=>show(id)},)), nav.lastChild.dataset.id=id;
+    const close=el('button',{type:'button',className:'hlp-x','aria-label':'Close help',textContent:'×',onclick:()=>api.close()});
+    box=el('div',{id:'help',hidden:true},el('div',{className:'hlp-box',role:'dialog','aria-modal':'true','aria-labelledby':'hlp-t'},el('div',{className:'hlp-head'},el('b',{id:'hlp-t',textContent:'Help'}),el('span',{className:'hlp-k',textContent:'F1'}),close),el('div',{className:'hlp-main'},nav,body)));
+    box.addEventListener('pointerdown',e=>{ if(e.target===box) api.close(); });
+    box.show=show; document.body.append(box); show('roll');
+  };
+  const api={
+    get isOpen(){ return !!box&&!box.hidden; },
+    open(id){ if(!box) build(); if(id) box.show(id); last=document.activeElement; box.hidden=false; box.querySelector('.hlp-x').focus(); },
+    close(){ if(!box||box.hidden) return; box.hidden=true; if(last&&last.focus) last.focus(); },
+    toggle(){ api.isOpen?api.close():api.open(); },
+  };
+  addEventListener('keydown',e=>{ if(e.key==='F1'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){ e.preventDefault(); api.toggle(); } else if(e.key==='Escape'&&api.isOpen){ e.preventDefault(); e.stopPropagation(); api.close(); } },true);
+  return api;
+}
