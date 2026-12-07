@@ -9,7 +9,7 @@ const GRAMMAR=[
   ['Advantage','d20adv rolls two d20 and keeps the higher; d20dis keeps the lower. "d20+5 adv" works too.'],
   ['Reroll','r1 rerolls a 1 once per die; r<=2 rerolls 2 or less. Also r<N, r>N, r>=N. It goes before keep/drop.'],
   ['Groups','3x d20+2 is three separate rolls of d20+2.'],
-  ['Variants','d7~long picks a variant of an oddball die (More dice lists them for each N). d6~round=60 sets roundness.'],
+  ['Variants','d7~long picks a variant of an oddball die (More dice lists them for each N). d48~round=90 sets roundness (only the big round-able dice: d48, d60, d120 and a few d24 and d60 variants).'],
   ['Designs','d20@name uses the die design called "name" from your bag.'],
   ['Custom faces','{pack#n} puts pictures from a glyph pack on the faces: 5d12{noto#1}. #n is the shuffle seed (the same text gives the same faces on every device). &-join packs: {noto&memes#2}. !same gives every die the same faces; !ordered keeps the pack order (no seed). Works on every die except d%; r reroll does not combine with it.'],
 ];
