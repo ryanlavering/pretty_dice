@@ -1,9 +1,10 @@
 ---
 id: PD-239
 title: 'GitHub #2: Help documentation available from the app (F1)'
-status: Needs Review
+status: Review Complete
 assignee: []
 created_date: '2026-12-07T03:43:00Z'
+updated_date: '2026-12-07T05:21:00Z'
 labels:
   - github
   - v4.4
