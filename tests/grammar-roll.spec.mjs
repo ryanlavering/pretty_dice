@@ -17,10 +17,10 @@ test('parseNotation reads, prints and rejects face blocks; ordinary strings are 
   expect(r.seed).toMatch(/^ERR.*no seed/); expect(r.big).toMatch(/^ERR Set needs 180 faces; symbols holds 13/); expect(r.junk).toMatch(/^ERR/); expect(r.cap).toMatch(/^ERR Too many dice/);
 });
 
-test('rolling 5d12{noto#1} in normal mode paints glyphs, totals by index, and reads as a sentence', async ({ shared: app }) => {
+test('rolling 5d12{noto#1} in normal mode paints glyphs, totals by index, and reads as a sentence once the Play option is on', async ({ shared: app }) => {
   await app.reset(1);
   const r = await app.run(pd => {
-    pd.state.notation = '5d12{noto#1}'; pd.state.shape = 'custom'; pd.buildDice(); pd.startRoll(false, false); pd.simRoll();
+    pd.state.storyLine = true; pd.state.notation = '5d12{noto#1}'; pd.state.shape = 'custom'; pd.buildDice(); pd.startRoll(false, false); pd.simRoll();
     const e = pd.bag.log.at(-1), txt = document.querySelector('#result .brk') ? document.querySelector('#result').textContent : '';
     return { notation: e.notation, total: e.total, detail: e.detail, story: e.story, n: pd.state.notation, glyphed: [...Array(5).keys()].length, result: txt };
   });
@@ -30,6 +30,12 @@ test('rolling 5d12{noto#1} in normal mode paints glyphs, totals by index, and re
   for (const p of parts) expect(p, p).toMatch(/^[a-z0-9 ]+=\d+$/i);
   expect(r.detail).not.toMatch(/ = \d+$/); expect(r.total).toBe('');
   expect(r.story.length).toBeGreaterThan(10); expect(r.result).toContain(r.story);
+});
+
+test('no story sentence in a regular glyph roll while the option is off (default)', async ({ shared: app }) => {
+  await app.reset(1);
+  const r = await app.run(pd => { pd.state.notation = '5d12{noto#1}'; pd.state.shape = 'custom'; pd.buildDice(); pd.startRoll(false, false); pd.simRoll(); const e = pd.bag.log.at(-1); return { on: pd.state.storyLine, story: e.story, detail: e.detail }; });
+  expect(r.on).toBeFalsy(); expect(r.story || '').toBe(''); expect(r.detail).toMatch(/^5d12: /);   // glyph names still logged
 });
 
 test('the same text deals the same glyphs in a fresh page; the dice carry them', async ({ shared: app }) => {
