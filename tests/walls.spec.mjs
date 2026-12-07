@@ -52,7 +52,7 @@ test('@quick a die resting in the apron is thrown from where it lies and passes 
   expect(r.x1).toBeLessThan(r.hx);         // and carried in through the wall
 });
 
-test('@quick a die lying against the tray edge (centre inside, half over the apron) lifts freely when flicked: no bump on the slab ceiling', async ({ app }) => {
+test('@quick a die lying against the tray edge (centre inside, half over the apron) lifts freely when flicked: no ceiling above the skirt', async ({ app }) => {
   await app.open({ query: 'oddball&shape=custom&notation=1d6', seed: 5 });
   const r = await app.run(pd => { const o = pd.simRoll({ rerolls: 0 }); const b = pd.bodies[0];
     b.position.x = o.rollHalf.x - .3 * b.boundingRadius; b.position.z = 0; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0);

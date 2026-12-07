@@ -1651,7 +1651,7 @@ const throwK=()=>Math.max(.5,Math.min(8,Math.sqrt(-gravityY()/GRAV_OLD)));   // 
 /* PD-195 / PD-201: a die resting on the mat creeps (solver residual ~ g*dt) and every ~0.35 s hops until the 3.5 s damping, which also keeps resetting the 1 s sleep timer. Above the default gravity that starts at once, so there a die sleeps after 0.1 s of being slow for the whole roll. At the default gravity the flight and tumble stay exactly as they were (seeded outcomes), and the quiet-down applies only once the roll has settled (the result is read): sleep after 0.1 s, and 20 solver iterations while every die is slow. docs/design/dice-twitch-diagnosis.md */
 const sleepTimeFor=()=>(state.gravity>GRAV_DEF*1.001||calmNow)?.1:1;   // PD-201: at the default gravity the same applies once every die is slow (calmNow, set by tuneSolver), not for the flight and tumble: seeded outcomes stay as they were
 const voidLog=[];   // test hook (tools/oddball/fairness.mjs): |z| of the face normal of every clean void rest that was thrown again (1 = an end cap of a long or sphere die)
-let calmNow=false; const WALL_GROUP=2, COCK_FLAT=.985, COCK_LIFT=.1, POINT_SPIN_DAMP=.97;
+let wallMask=null, calmNow=false; const WALL_GROUP=2, WALL_T=.3, COCK_FLAT=.985, COCK_LIFT=.1, POINT_SPIN_DAMP=.97;
 function cockFlatFor(faces,labs){ let mn=Math.PI; const f=faces.filter((_,i)=>labs[i]!=null); for(let i=0;i<f.length;i++)for(let j=i+1;j<f.length;j++){ const a=Math.acos(Math.max(-1,Math.min(1,f[i].n.dot(f[j].n)))); if(a>1e-3&&a<mn) mn=a; } return Math.max(COCK_FLAT,Math.cos(mn/4)); }   // oddball dice: faces closer than ~10 degrees need a stricter cocked test (d60, d120)
 function tuneSolver(){ if(!world) return; const hi=state.gravity>GRAV_DEF*1.001; calmNow=state.gravity>=GRAV_DEF*.999; if(calmNow) for(const b of bodies){ if(b.velocity.lengthSquared()+b.angularVelocity.lengthSquared()>=1){ calmNow=false; break; } } world.solver.iterations=(calmNow&&hi)?20:10; world.solver.quiet=calmNow;
   bodies.forEach((b,i)=>{ let t=sleepTimeFor();
@@ -1741,27 +1741,30 @@ function startRoll(launch=false,place=false,vel=null){        // launch: re-roll
   world.addContactMaterial(ccDD=new CANNON.ContactMaterial(diceMat,diceMat)); world.addContactMaterial(ccDM=new CANNON.ContactMaterial(diceMat,matMat)); applyContacts();
   const plane=(pos,eul)=>{const b=new CANNON.Body({mass:0,material:matMat,shape:new CANNON.Plane()}); b.position.set(...pos); b.quaternion.setFromEuler(...eul); world.addBody(b);};
   plane([0,TABLE_Y,0],[-Math.PI/2,0,0]);
+  wallMask=null;
   const wl=wallLayout(halfX,halfZ,dice.length&&dice.every(isCoin)); wl.coin=!!(dice.length&&dice.every(isCoin)); rollWall=wl;
   if(!wl.apron){ plane([halfX,0,0],[0,-Math.PI/2,0]); plane([-halfX,0,0],[0,Math.PI/2,0]); plane([0,0,halfZ],[0,Math.PI,0]); plane([0,0,-halfZ],[0,0,0]); }
   else{ /* low apron (docs/design/oddball-dice-design.md, "Owner pass 5a"): the hard outer boundary moves out by wl.apron; the true wall (halfX, halfZ) only exists above wl.h as a slab, so a die lying low can settle flat in the apron instead of leaning on a wall */
-    const A=wl.apron, top=40, hx=halfX+A, hz=halfZ+A, slab=(hxE,hyE,hzE,x,z)=>{ const b=new CANNON.Body({mass:0,material:matMat,shape:new CANNON.Box(new CANNON.Vec3(hxE,hyE,hzE))}); b.position.set(x,TABLE_Y+wl.h+hyE,z); b.collisionFilterGroup=WALL_GROUP; world.addBody(b); };
+    const A=wl.apron, top=40, hx=halfX+A, hz=halfZ+A, slab=(hxE,hyE,hzE,x,z)=>{ const b=new CANNON.Body({mass:0,material:matMat,shape:new CANNON.Box(new CANNON.Vec3(hxE,hyE,hzE))}); b.position.set(x,TABLE_Y+hyE,z); b.collisionFilterGroup=WALL_GROUP; world.addBody(b); };
     plane([hx,0,0],[0,-Math.PI/2,0]); plane([-hx,0,0],[0,Math.PI/2,0]); plane([0,0,hz],[0,Math.PI,0]); plane([0,0,-hz],[0,0,0]);
-    slab(A/2,top/2,hz,halfX+A/2,0); slab(A/2,top/2,hz,-halfX-A/2,0); slab(hx,top/2,A/2,0,halfZ+A/2); slab(hx,top/2,A/2,0,-halfZ-A/2);
-    /* one-way walls (owner 2026-12-06): a die that starts a throw lying out in the apron (b.clip) passes up through the slab overhead and back in through the wall, so a flick from there no longer lifts into the roof; once its centre is inside the tray the slab stops it like any other die. Dice that merely roll out during a throw still meet the slab (the coin lean statistics depend on it) */
-    world.addEventListener('preStep',()=>{ for(const b of bodies){ if(b.clip&&Math.abs(b.position.x)<halfX-b.boundingRadius&&Math.abs(b.position.z)<halfZ-b.boundingRadius) b.clip=false;   /* clip until the whole die is clear of the slab, or its overlap would be pushed out (down) */ const m=b.clip?~WALL_GROUP:-1; if(b.collisionFilterMask!==m) b.collisionFilterMask=m; } }); }
+    const T=WALL_T; slab(T/2,top/2,hz,halfX+T/2,0); slab(T/2,top/2,hz,-halfX-T/2,0); slab(hx,top/2,T/2,0,halfZ+T/2); slab(hx,top/2,T/2,0,-halfZ-T/2);   // a thin inner wall on the tray edge, floor to top: no roof over the skirt and no underside to catch a rising die; it is switched on per die below
+    /* one-way inner wall (owner 2026-12-07): the outer bound (planes at tray + skirt) holds every die. The inner wall at the tray edge blocks a die only while its centre is inside the tray AND some part of it is above the lip (wl.h above the mat): a die lying low on the skirt, or rolling out over the low lip, is not touched, and one on the skirt flicked up or in passes through. No roof, no underside to bump. */
+    wallMask=(b,init)=>{ const r=b.boundingRadius, ax=Math.abs(b.position.x), az=Math.abs(b.position.z), clear=ax+r<halfX&&az+r<halfZ; if(init) b.wo=!clear; else if(b.wo&&clear) b.wo=false;   /* b.wo: the die overlaps the edge (lying on the skirt or against the lip), so the wall ignores it until the whole die is inside */
+      return (!b.wo&&ax<halfX&&az<halfZ&&b.position.y-TABLE_Y+r>wl.h)?-1:~WALL_GROUP; };   // above the lip: any part of the die higher than wl.h (a coin standing on edge is blocked, as the old roof did, a die lying flat is not)   // the mask is also set when a die is created: cannon dispatches preStep after collision detection, so the first step would use a stale mask
+    world.addEventListener('preStep',()=>{ for(const b of bodies){ const m=wallMask(b); if(b.collisionFilterMask!==m) b.collisionFilterMask=m; } }); }
   const hookHit=b=>b.addEventListener('collide',e=>{ const o=e.body; if(o.mass>0&&o.id<b.id) return; const c=e.contact; _ip.set(c.bi.position.x+c.ri.x,c.bi.position.y+c.ri.y,c.bi.position.z+c.ri.z); onImpact(Math.abs(c.getImpactVelocityAlongNormal()),o.mass>0?'dice':'table',_ip); });
   const starts=[], dropH=3.5+5*state.rollZoom;   // drop height above the table grows as the camera zooms out
   bodies=dice.map((d,i)=>{
     const b=new CANNON.Body({mass:1, material:diceMat, linearDamping:.04, angularDamping:.1, sleepSpeedLimit:.1, sleepTimeLimit:sleepTimeFor(),
       shape:(()=>{ const vs=d.verts.map(v=>new CANNON.Vec3(v.x,v.y,v.z)), fs=d.faces.map(f=>[...f.idx]); if(!CO.includes('perm')) return new CANNON.ConvexPolyhedron({vertices:vs,faces:fs}); const pc=permuteCollider(vs,fs,orderRnd); return new CANNON.ConvexPolyhedron({vertices:pc.vertices,faces:pc.faces}); })()});
     const {p,q}=poses[i]; d.mesh.position.copy(p); d.mesh.quaternion.copy(q);
-    if(held.has(i)&&!place){ b.position.set(p.x,p.y,p.z); b.quaternion.set(q.x,q.y,q.z,q.w); hookHit(b); world.addBody(b); return b; }   // held: starts where it lies and is not thrown; the others may bump it (finishRoll puts it back to its face of record)
+    if(held.has(i)&&!place){ b.position.set(p.x,p.y,p.z); b.quaternion.set(q.x,q.y,q.z,q.w); hookHit(b); if(wallMask) b.collisionFilterMask=wallMask(b,true); world.addBody(b); return b; }   // held: starts where it lies and is not thrown; the others may bump it (finishRoll puts it back to its face of record)
     const n=dice.length, R=()=>rng()-.5, rq=randQuat();
     let px=0,pz=0; for(let t=0;t<60;t++){ px=(rng()*2-1)*(halfX-1.1); pz=(rng()*2-1)*(halfZ-1.1);
       if(starts.every(o=>Math.hypot(o[0]-px,o[1]-pz)>2.3)) break; }                      // random drop spot, kept apart from the other dice when there is room
     starts.push([px,pz]);
     if(prev){                                                                              // thrown up off the mat from where it lay
-      const pp=prev[i]; b.position.set(pp.p.x,pp.p.y+.25,pp.p.z); b.clip=!!wl.apron&&(Math.abs(pp.p.x)>halfX-b.boundingRadius||Math.abs(pp.p.z)>halfZ-b.boundingRadius);   /* any die that overlaps the apron strip, not only one whose centre is outside: a die lying against the tray edge would otherwise lift its outer half into the slab */   /* a die resting in the apron stays where it lies: the one-way slab (WALL_GROUP) lets it rise through the roof */ b.quaternion.copy(pp.q); d.mesh.quaternion.set(pp.q.x,pp.q.y,pp.q.z,pp.q.w);
+      const pp=prev[i]; b.position.set(pp.p.x,pp.p.y+.25,pp.p.z);   /* a die resting on the skirt stays where it lies: the one-way inner wall (WALL_GROUP) lets it rise and pass in */ b.quaternion.copy(pp.q); d.mesh.quaternion.set(pp.q.x,pp.q.y,pp.q.z,pp.q.w);
       b.velocity.set(vel?vel.x+R()*3:-pp.p.x*.5+R()*6,(vel&&vel.sp!=null?flickLaunchVy(vel.sp,rng()):13+rng()*7)*(vel?flickLiftK():1),vel?vel.z+R()*3:-pp.p.z*.5+R()*6); { const sk=vel&&vel.sp!=null?flickSpinScale(vel.sp,rng()):1; b.angularVelocity.set(R()*50*sk,R()*50*sk,R()*50*sk); if(vel&&vel.sp!=null&&isCoin(d)){ const cs=coinFlipSpin(vel.x,vel.z,vel.sp,rng(),rng()); if(cs) b.angularVelocity.set(b.angularVelocity.x+cs.x,b.angularVelocity.y+cs.y,b.angularVelocity.z+cs.z); } }   // PD-199: a gesture's spin follows its strength; R / Roll / shake keep the full random spin
       { const k=throwK(); if(k!==1){ b.velocity.scale(k,b.velocity); b.angularVelocity.scale(k,b.angularVelocity); } }
     } else {
@@ -1773,6 +1776,7 @@ function startRoll(launch=false,place=false,vel=null){        // launch: re-roll
     const layFrom=!place?null:(pendingLay&&pendingLay.n===dice.length&&pendingLay.poses.length===dice.length?pendingLay:(lastLay&&lastLay.key===rollKey&&lastLay.n===dice.length?lastLay:null));
     if(layFrom){ const L=layFrom.poses[i]; b.position.set(L.p.x,L.p.y+.02,L.p.z); b.quaternion.copy(L.q); d.mesh.quaternion.copy(L.q); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); }   // put back where it last lay
     hookHit(b);   // one sound per pair
+    if(wallMask) b.collisionFilterMask=wallMask(b,true);
     world.addBody(b); return b;});
   pendingLay=null;
   if(place){   // set the dice out as if put down by hand: let them fall and come to rest out of sight (no sound, no result), then wait for a roll
