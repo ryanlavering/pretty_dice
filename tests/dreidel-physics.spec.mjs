@@ -101,3 +101,26 @@ test('dreidel: the letters have a plain and a fancy Hebrew face, chosen by the d
   const ok = await app.run(async () => { await document.fonts.load('400 40px PDHebrewFancy', 'נ'); await document.fonts.load('700 40px PDHebrew', 'נ'); return document.fonts.check('40px PDHebrewFancy', 'נ') && document.fonts.check('700 40px PDHebrew', 'נ'); });
   expect(ok).toBe(true);
 });
+
+test('dreidel: a re-roll of a leaning dreidel is a spun toss, not a drop from above', async ({ shared: app }) => {
+  await app.reset(7);
+  await app.run(async pd => { pd.state.shape = 'd4~dreidel'; await pd.buildDice(); });
+  const r = await app.run(pd => { pd.reseed(5); pd.startRoll(); const d = pd.dice[0], fi = d.faces.findIndex(f => f.n.z > 0.99); pd.poseDown(0, fi); pd.bodies[0].position.y = pd.TABLE_Y + 0.9; pd.step(1200);
+    const lean = pd.leans.filter(Boolean).length; pd.rerollLeans(); const b = pd.bodies[0], w = b.angularVelocity; return { lean, vy: b.velocity.y, h: b.position.y - pd.TABLE_Y, spin: Math.hypot(w.x, w.y, w.z), drd: !!b.drd }; });
+  expect(r.lean).toBe(1); expect(r.drd).toBe(true);
+  expect(r.vy, 'thrown up').toBeGreaterThan(5); expect(r.h, 'starts near the mat, not high above it').toBeLessThan(2.5); expect(r.spin, 'already spinning').toBeGreaterThan(5);
+});
+
+test('dreidel game with a computer player: the bot spins on its own turn', async ({ shared: app }) => {
+  await app.reset(52, { plain: true }); await app.run(pd => { if (pd.game) pd.endGame(); pd.openGames(); });
+  await app.page.selectOption('#scorepane select >> nth=0', 'dreidel'); await app.page.selectOption('#scorepane select >> nth=1', '2');
+  await app.page.check('#scorepane input[aria-label="Seat 2 is a computer player"]');
+  await app.page.locator('#scorepane .startbtn').click();
+  expect(await app.run(pd => pd.GAMES.status(pd.game.state).bots)).toEqual([1]);
+  await app.run(pd => { pd.reseed(61); pd.simRoll(); });
+  const st = await app.run(pd => pd.GAMES.status(pd.game.state));
+  if (st.player === 1 && st.phase !== 'over') {
+    await expect.poll(() => app.run(pd => pd.rolling && !pd.settled), { timeout: 15000 }).toBe(true);   // the bot started its own spin
+  }
+  await app.run(pd => pd.endGame());
+});
