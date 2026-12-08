@@ -12,7 +12,7 @@ const GRAMMAR=[
   ['Groups','3x d20+2 is three separate rolls of d20+2.'],
   ['Variants','d7~long picks a variant of an oddball die (More dice lists them for each N). d48~round=90 sets roundness (only the big round-able dice: d48, d60, d120 and a few d24 and d60 variants).'],
   ['Designs','d20@name uses the die design called "name" from your bag.'],
-  ['Custom faces','{pack#n} puts pictures from a glyph pack on the faces: 5d12{noto#1}. #n is the shuffle seed (the same text gives the same faces on every device). &-join packs: {noto&memes#2}. !same gives every die the same faces; !ordered keeps the pack order (no seed). Works on every die except d%; r reroll does not combine with it.'],
+  ['Custom faces','Put pictures on the faces: 5d12{noto#1}. The parts of {...} are explained under Custom faces and packs.'],
 ];
 const EXAMPLES=[
   ex('2d6+3','two six-sided dice plus 3'), ex('d20+5 adv','advantage: two d20, keep the higher'), ex('4d6dl','roll four, drop the lowest'),
@@ -52,7 +52,7 @@ function sections(){
     ['roll','Rolling dice',[el('p',null,'Type a roll in the dock box and press Roll (or press R), or tap a preset chip. The Table tab sets up the dice; the Log tab keeps the history.'),
       el('h3',null,'Roll grammar'),dl(GRAMMAR),
       el('h3',null,'Examples'),el('table',{className:'hlp-ex'},...EXAMPLES.map(x=>el('tr',null,el('td',null,el('code',null,x.code)),el('td',null,x.says))))]],
-    ['faces','Custom faces and packs',[el('p',null,'A face block {pack#seed} replaces the numbers with glyphs. The roll result reads as the glyph name, and a story line is built from the glyphs that came up.'),
+    ['faces','Custom faces and packs',[el('p',null,'A face block goes right after the dice: 5d12{noto#1}. It replaces the numbers with pictures. The roll result reads as the glyph names.'),dl([['{noto}','Pack name. Join packs with &: {noto&memes}.'],['#3','Shuffle seed: the same text gives the same faces on every device. Leave it out for a random deal.'],['!ordered','Faces in pack order (the small numbers below); no seed.'],['!same','Every die gets the same faces.'],['Limits','Works on every die except d%. Reroll (r) does not combine with it.']]),
       el('h3',null,'Glyph packs'),el('p',null,'Small numbers are the position in the pack (what !ordered uses).'),...PACK_LIST.flatMap(p=>[el('h4',null,`${p.id}: ${p.name} (${p.count} glyphs)`),packGrid(p.id)]),
       el('p',null,'Natural 20 / natural 1 effects are off for a glyph d20: its faces are not numbers.')]],
     ['keys','Keys and gestures',[el('h3',null,'Keyboard'),dl(KEYS),el('h3',null,'Mouse and touch'),dl(MOUSE)]],
