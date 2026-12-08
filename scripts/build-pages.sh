@@ -1,20 +1,14 @@
 #!/usr/bin/env bash
-# Assembles the GitHub Pages site into $1 (default _site): main at the root, every release tag (v1.0, v4.3, ...) in its own
-# folder, and /versions/ listing them. Runs from a full clone (fetch-depth 0). The app is plain static files, so a tag
+# Assembles the GitHub Pages site into $1 (default _site): the newest release tag at the root, main (pre-release) under /main/,
+# every release tag (v1.0, v4.3, ...) in its own folder, and /versions/ listing them. Runs from a full clone (fetch-depth 0). The app is plain static files, so a tag
 # is served exactly as it was released; nothing is built.
 set -euo pipefail
 SITE="${1:-_site}"; rm -rf "$SITE"; mkdir -p "$SITE"
 MAIN=$(git rev-parse --verify -q origin/main || git rev-parse HEAD)
-git archive "$MAIN" | tar -x -C "$SITE"                       # the root: the whole current tree, as before
-rm -f "$SITE/.gitignore"
-ROWS=""
-for tag in $(git tag -l 'v[0-9]*' | sort -rV); do
-  ref="refs/tags/$tag"
-  files=$(for p in index.html src vendor sounds games; do git ls-tree --name-only "$ref" -- "$p" ; done)
-  echo "$files" | grep -qx index.html || { echo "skip $tag: no index.html"; continue; }
-  mkdir -p "$SITE/$tag"; echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE/$tag"
-  # Same origin as the live app, so give each old release its own localStorage namespace (settings, bags, tour flags).
-  python3 - "$SITE/$tag/index.html" "$tag" <<'PY'
+LATEST=$(git tag -l 'v[0-9]*' | sort -rV | head -1)
+# Same origin as the live app: give each non-root copy its own localStorage namespace (settings, bags, tour flags).
+# The root keeps the plain keys, so people's saved data carries over from main to the release.
+shim() { python3 - "$1" "$2" <<'PY'
 import sys
 path, tag = sys.argv[1], sys.argv[2]
 s = open(path, encoding='utf-8').read()
@@ -26,6 +20,18 @@ if head in s: s = s.replace(head, head + shim, 1)
 else: s = shim + s
 open(path, 'w', encoding='utf-8').write(s)
 PY
+}
+mkdir -p "$SITE/main"; git archive "$MAIN" | tar -x -C "$SITE/main"; rm -f "$SITE/main/.gitignore"; shim "$SITE/main/index.html" main   # pre-release: the whole current tree
+ROWS=""
+for tag in $(git tag -l 'v[0-9]*' | sort -rV); do
+  ref="refs/tags/$tag"
+  files=$(for p in index.html src vendor sounds games; do git ls-tree --name-only "$ref" -- "$p" ; done)
+  echo "$files" | grep -qx index.html || { echo "skip $tag: no index.html"; continue; }
+  mkdir -p "$SITE/$tag"; echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE/$tag"
+  shim "$SITE/$tag/index.html" "$tag"
+  if [ "$tag" = "$LATEST" ]; then   # the root is the newest release, served unprefixed
+    echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE"
+  fi
   d=$(git log -1 --format=%cs "$ref"); n=$(git log -1 --format=%s "$ref" | sed 's/&/\&amp;/g; s/</\&lt;/g')
   ROWS="$ROWS<tr><td><a href=\"../$tag/\">$tag</a></td><td>$d</td><td>$n</td></tr>"
 done
@@ -33,7 +39,7 @@ mkdir -p "$SITE/versions"
 cat > "$SITE/versions/index.html" <<HTML
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pretty Dice versions</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;background:#14171f;color:#e8e6e1;max-width:760px;margin:32px auto;padding:0 16px}a{color:#e6b85c}td{padding:4px 14px 4px 0;vertical-align:top}h1{font-size:20px}small{color:#9aa0ab}</style></head>
-<body><h1>Pretty Dice versions</h1><p><a href="../">Current (main)</a><br><small>Each release is served exactly as tagged. Its settings and bags are kept separate from the current version's.</small></p>
+<body><h1>Pretty Dice versions</h1><p><a href="../">Current release ($LATEST)</a> &middot; <a href="../main/">Main (pre-release)</a><br><small>Each release is served exactly as tagged. Its settings and bags are kept separate from the current version's.</small></p>
 <table>$ROWS</table></body></html>
 HTML
-echo "built $SITE: $(ls "$SITE" | wc -l) root entries, tags: $(git tag -l 'v[0-9]*' | wc -l)"
+echo "root = $LATEST; built $SITE: $(ls "$SITE" | wc -l) root entries, tags: $(git tag -l 'v[0-9]*' | wc -l)"

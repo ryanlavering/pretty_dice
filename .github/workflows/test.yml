@@ -3,6 +3,7 @@
 name: tests
 on:
   push:
+    branches: ['**']   # not tags: a release tag points at a commit the branch push already tested
   pull_request:
     branches: [main]
   schedule:
@@ -13,11 +14,11 @@ jobs:
   fast:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]   # PD-178: three runners each take a third of the tests (Playwright --shard)
+        shard: [1, 2, 3, 4, 5]   # PD-178: five runners each take a fifth of the tests (Playwright --shard); with three, shards 2 and 3 ran 25-30 min and hit the old 30-min limit
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
       options: --ipc=host
@@ -27,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: npm ci
-      - run: npx playwright test --project='fast-*' --shard=${{ matrix.shard }}/3
+      - run: npx playwright test --project='fast-*' --shard=${{ matrix.shard }}/5
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
