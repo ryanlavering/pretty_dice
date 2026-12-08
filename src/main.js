@@ -2443,12 +2443,13 @@ function showcaseCount(){   // PD-142.39.1: between rolls the showcase shows exa
   dice.forEach((d,i)=>{ d.mesh.visible=i<c.count; }); const nm=$('name'); if(nm) nm.textContent=c.name+': '+c.count+(c.count===1?' die':' dice')+' left'; }
 function liveDiceOnly(){ const live=new Set(GAMES.rollSpec(game.state).slots); dice.forEach((d,i)=>{ d.mesh.visible=live.has(i); }); }   // while throwing, only the dice the engine rolls are drawn: no rings on spares
 let botTimer=null, botN=0, lbid=null, gflash=null;   // gflash: 'bust' | 'hot' | 'bank' plays once on the next render (a short colour pulse on the status line)
-const BOT_MS=+new URLSearchParams(location.search).get('botms')||900;
+const BOT_PARAM=new URLSearchParams(location.search).get('botms'), BOT_MS=+BOT_PARAM||900;
+const botDelay=()=>game&&game.id==='dreidel'&&!BOT_PARAM?2000:BOT_MS;   // the dreidel bot waits 2 s after the previous spin has finished (settled and scored) before it spins
 /* PD-159: a bot shooter places its bets, then waits for the humans' 'Ready' before the dice go, so everyone can bet or adjust first (the human shooter's Roll button is its own Ready). */
 function crapsHold(){ if(!game||game.setup||game.id!=='craps'||cbet.ready||!humanSeats().length) return false; const st=GAMES.status(game.state); if(st.phase==='over'||!st.botTurn) return false; const a=GAMES.botMove(game.state,{seed:botN+1}); return !!a&&a.type==='roll'; }
 function crapsReady(){ if(!game||game.id!=='craps') return; cbet.ready=true; gameMsg=''; renderGame(); }
 function botPump(){ clearTimeout(botTimer); botTimer=null; if(!game||game.setup||gameAwaiting||whoop||(rolling&&!settled)) return;
-  const st=GAMES.status(game.state); if(st.phase==='over'||!st.botTurn||crapsHold()) return; botTimer=setTimeout(botStep,BOT_MS); }
+  const st=GAMES.status(game.state); if(st.phase==='over'||!st.botTurn||crapsHold()) return; botTimer=setTimeout(botStep,botDelay()); }
 function botStep(){ botTimer=null; if(!game||game.setup||gameAwaiting||whoop||(rolling&&!settled)||crapsHold()) return;
   const S=game.state, st=GAMES.status(S); if(st.phase==='over'||!st.botTurn) return;
   const a=GAMES.botMove(S,{seed:++botN}); if(!a) return; const nm=S.players[a.player??st.player];
@@ -2791,7 +2792,8 @@ function renderDreidel(S,st,over){
   const res=over?GAMES.result(S):null;
   const last=st.dice&&st.dice[0]?st.dice[0]:null, spun=last?DREIDEL_LETTERS[last-1]+' '+DREIDEL_NAMES[last-1]:'';
   if(over) GP.append(gel('div',{className:'gstat'},'Game over: '+res.winners.map(i=>S.players[i]).join(' & ')+' win'+(res.winners.length>1?'':'s')+' with '+res.ranking[0].total+' gelt',gel('small',{textContent:res.ranking.map(r=>r.name+' '+r.total).join(' · ')})));
-  else GP.append(gel('div',{className:'gstat'},(gameMsg||((S.players.length>1?S.players[st.player]+': ':'')+'spin the dreidel')),gel('small',{textContent:'Pot '+st.pot+' · '+S.players[st.player]+' to spin'+(last?' · last spun '+spun:'')+' · spin '+(st.spins+1)})));
+  if(!over&&last){ const nm=gameMsg||'', lines=nm.split(' · '); GP.append(gel('div',{className:'drd-last','data-face':DREIDEL_NAMES[last-1]},gel('div',{className:'drd-glyph',textContent:DREIDEL_LETTERS[last-1]}),gel('div',{className:'drd-what'},gel('b',{textContent:DREIDEL_NAMES[last-1]}),gel('span',{textContent:lines[0].replace(/^[^:]*: /,'')||''}),...(lines.length>1?[gel('small',{textContent:lines.slice(1).join(' · ')})]:[])))); }   // the result of the last spin, big, at the top of the score area
+  if(over) {} else GP.append(gel('div',{className:'gstat'},((last?'':gameMsg)||((S.players.length>1?S.players[st.player]+': ':'')+'spin the dreidel')),gel('small',{textContent:'Pot '+st.pot+' · '+S.players[st.player]+' to spin'+(last?' · last spun '+spun:'')+' · spin '+(st.spins+1)})));
   const tb=gel('table'), body=gel('tbody'); tb.append(gel('thead',{},gel('tr',{},gel('th',{textContent:'Player'}),gel('th',{textContent:'Gelt'}))));
   S.players.forEach((nm,p)=>{ const cur=p===st.player&&!over, out=st.out[p], tr=gel('tr'); tr.append(gel('td',{textContent:nm+(out?' (out)':''),className:(cur?'cur':'')+(out?' out':'')}),gel('td',{textContent:String(st.gelt[p]),className:cur?'cur':''})); if(out) tr.style.opacity='.5'; body.append(tr); });
   body.append(gel('tr',{className:'tot'},gel('td',{textContent:'Pot'}),gel('td',{textContent:String(st.pot)}))); tb.append(body); GP.append(tb); }

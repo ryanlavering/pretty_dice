@@ -133,3 +133,22 @@ test('dreidel: the stem is solid, so the spindle never sits through the mat', as
   expect(r.n, 'hull plus stem').toBe(2);
   if (r.up < -0.9) expect(r.h, 'inverted: held up by the stem end, block top clear of the mat').toBeGreaterThan(0.9);
 });
+
+test('dreidel game: big result card in the score area, chips clear of the strip, bot waits 2 s before spinning', async ({ shared: app }) => {
+  await app.reset(53, { plain: true }); await app.run(pd => { if (pd.game) pd.endGame(); pd.openGames(); });
+  await app.page.selectOption('#scorepane select >> nth=0', 'dreidel'); await app.page.selectOption('#scorepane select >> nth=1', '2');
+  await app.page.check('#scorepane input[aria-label="Seat 2 is a computer player"]');
+  await app.page.locator('#scorepane .startbtn').click();
+  await app.run(pd => { pd.reseed(61); pd.simRoll(); });
+  const card = await app.run(() => { const c = document.querySelector('#scorepane .drd-last'); return c && { glyph: c.querySelector('.drd-glyph').textContent, size: parseFloat(getComputedStyle(c.querySelector('.drd-glyph')).fontSize), what: c.textContent }; });
+  expect(card, 'result card shown').toBeTruthy(); expect(card.glyph).toMatch(/^[נגהש]$/); expect(card.size).toBeGreaterThan(40);
+  const t0 = Date.now();
+  expect(await app.run(pd => pd.settledNow), 'still showing the finished spin').toBe(true);
+  await app.page.waitForTimeout(1300);
+  expect(await app.run(pd => pd.settledNow), 'bot has not spun yet after 1.3 s').toBe(true);
+  await expect.poll(() => app.run(pd => !pd.settledNow), { timeout: 8000 }).toBe(true);
+  expect(Date.now() - t0, 'bot waited about 2 s').toBeGreaterThan(1800);
+  const chip = await app.run(() => { const R = document.getElementById('result'), b = document.createElement('button'); b.className = 'relean'; R.append(b); const r = b.getBoundingClientRect(), s = document.getElementById('gamepanel').getBoundingClientRect(), strip = document.getElementById('gamepanel').classList.contains('strip'); b.remove(); return { chipTop: r.y, stripBottom: s.y + s.height, strip, w: innerWidth }; });
+  if (chip.strip && chip.w > 760) expect(chip.chipTop, 'chip below the game strip').toBeGreaterThanOrEqual(chip.stripBottom);
+  await app.run(pd => pd.endGame());
+});
