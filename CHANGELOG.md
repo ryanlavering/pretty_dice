@@ -2,6 +2,19 @@
 
 User-facing changes. Versions are git tags.
 
+## 4.3.1
+
+### Added
+- **Dreidel.** A new game (Games menu: pot, gelt, nun / gimel / hey / shin, with computer players) and a die (`d4~dreidel`, More dice). It is tossed up already spinning, lands on its point, walks and wobbles, slows and falls on its own (real gyroscopic physics, not a timer), and the letter on top is the result. Hebrew letters in a plain or a fancy face, following the die font. A round-bottom version (`d4~dreidelround`) tips as it slows. The spindle is solid and drawn in the die's own material. Typical spin about 3.5 s; a Dreidel section in the `?debug` panel tunes it.
+- **Report a bug** link (Settings) with version, engine, device and room prefilled.
+- **Export (3D print):** a spinner while the model builds, and the bare STL / 3MF is offered first (a zip only where the page cannot download those).
+- `?debug` panel: wall opacity, paint the tray and skirt on the mat, per-combo skirt and lip.
+
+### Changed
+- Dice settle without any nudge: the wall rule follows the real top of a tilted die, and leaning dice are flagged (and re-rolled by the Fix chip or Automatically roll leaning dice), never hidden.
+- Help dialog keeps a fixed size on desktop; glyph packs show as grids with index numbers; the Hints menu item is gone (it lives in Help).
+- GitHub Pages now publishes the current app and every release at /versions/.
+
 ## 4.3
 
 ### Added

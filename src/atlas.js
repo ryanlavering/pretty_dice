@@ -4,9 +4,9 @@ import { drawFaceInk, ambiguousLabels, UL_GAP, UL_THICK } from './faceink.js';
 
 /* ---------- number atlas (bump + paint mask) ---------- */
 const LITE_CLIP=typeof location!=='undefined'&&new URLSearchParams(location.search).has('lite');
-export const FONTS={ cinzel:{label:'Cinzel (classic)',css:'PDHebrewFancy,Cinzel,Georgia,serif',load:'700 100px Cinzel'}, metamorphous:{label:'Metamorphous (fantasy)',css:'PDHebrewFancy,Metamorphous,Georgia,serif',load:'400 100px Metamorphous'},
-  uncial:{label:'Uncial Antiqua (runic)',css:'PDHebrewFancy,"Uncial Antiqua",Georgia,serif',load:'400 100px "Uncial Antiqua"'}, inter:{label:'Inter (clean sans)',css:'PDHebrew,Inter,Arial,sans-serif',load:'800 100px Inter'},
-  georgia:{label:'Georgia (serif)',css:'PDHebrew,Georgia,serif',load:null}, mono:{label:'Courier (mono)',css:'PDHebrew,"Courier New",monospace',load:null} };
+export const FONTS={ cinzel:{label:'Cinzel (classic)',css:'Cinzel,Georgia,serif',load:'700 100px Cinzel'}, metamorphous:{label:'Metamorphous (fantasy)',css:'Metamorphous,Georgia,serif',load:'400 100px Metamorphous'},
+  uncial:{label:'Uncial Antiqua (runic)',css:'"Uncial Antiqua",Georgia,serif',load:'400 100px "Uncial Antiqua"'}, inter:{label:'Inter (clean sans)',css:'Inter,Arial,sans-serif',load:'800 100px Inter'},
+  georgia:{label:'Georgia (serif)',css:'Georgia,serif',load:null}, mono:{label:'Courier (mono)',css:'"Courier New",monospace',load:null} };
 export const PIPS={1:[[0,0]],2:[[-1,1],[1,-1]],3:[[-1,1],[0,0],[1,-1]],4:[[-1,1],[1,1],[-1,-1],[1,-1]],5:[[-1,1],[1,1],[0,0],[-1,-1],[1,-1]],6:[[-1,1],[1,1],[-1,0],[1,0],[-1,-1],[1,-1]]};
 export const GLYPH_W=.9;   // mirrors GLYPH_W in oddball.js (numeral box width per digit, in cap heights)
 export const EDGE_CAP=.52;
@@ -17,8 +17,10 @@ export const PIP_R=21;
 export const PIP_GAP=45;   // pip grid spacing in atlas px (was 70, then 56): the pips bled off the edge of a d6; their size was fine
 export const LAYOUT_UNIT={tips:80, pips:140, edges:80};                 // atlas px that correspond to one face inradius (geometry scales to match)
 // opts.layout: 'edges' -> opts.edges[i] = [{txt,ang}...] numbers near the long edges of face i, tops pointing at the edge (ang degrees in the face's UV basis, 0 = +u); null labels draw blank; 'tips' -> opts.tips[i] = the 3 corner numbers of triangular face i; 'pips' -> labels are 1..6 drawn as dots
+/* Dreidel letters (opts.hebrew): the embedded Hebrew subset goes first in the stack: a fancy face (Suez One) with the serif / display fonts, the plain one (DejaVu Sans Bold) with the sans, Georgia and Courier. Other dice keep their font stack untouched (the atlas goldens record it). */
+const HE_FANCY=new Set(['cinzel','metamorphous','uncial']), hebrewFont=(F,k,on)=>on?{...F,css:(HE_FANCY.has(k)?'PDHebrewFancy,':'PDHebrew,')+F.css}:F;
 export function makeAtlas(N, labels, fontKey, soft, pad2, opts={}){      // pad2: percentile (tens) die prints 00, 10 ... 90
-  const cols=Math.ceil(Math.sqrt(N)), rows=Math.ceil(N/cols), F=FONTS[fontKey]||FONTS.cinzel, mark=opts.mark||'dot', ul=mark==='underline', amb=opts.amb||ambiguousLabels(labels,pad2);   // opts.mark: 'dot' (default: plain 6 and 9 print "6." "9.", not on the percentile die), 'underline' (ambiguous numbers, faceink.js isAmbiguous, get an underline), 'none'
+  const cols=Math.ceil(Math.sqrt(N)), rows=Math.ceil(N/cols), F=hebrewFont(FONTS[fontKey]||FONTS.cinzel,fontKey,opts.hebrew), mark=opts.mark||'dot', ul=mark==='underline', amb=opts.amb||ambiguousLabels(labels,pad2);   // opts.mark: 'dot' (default: plain 6 and 9 print "6." "9.", not on the percentile die), 'underline' (ambiguous numbers, faceink.js isAmbiguous, get an underline), 'none'
   let cell=opts.big?384:256;
   if(opts.big&&opts.numSize&&!opts.layout){      // PD-142.38.16: the filigree reaches the face corners (triangle circumradius = 2 x inradius); small print makes the face large in atlas px, so grow the cell until the corner fits
     const m=document.createElement('canvas').getContext('2d'), pxm=labels.some(l=>l!=null&&(pad2?String(l).padStart(2,'0'):String(l)).length>1)?112:136, wt=fontKey==='inter'?800:fontKey==='cinzel'?700:600;

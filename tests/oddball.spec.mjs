@@ -41,6 +41,7 @@ test('@quick oddball geometry over the whole registry: N numbered faces, labels 
     }
     if (r.faces > r.numbered && r.mapped) expect(r.stableAll, `${id}: carrier with ${r.faces - r.numbered} blank void faces: every face is stable, the void ones are re-rolled`).toBe(true);
     else if (id === 'd2~square') expect(r.stableAll, `${id}: numbered faces plus the 24 rim faces are stable`).toBe(true);   // a plain 90 degree rim: rim rests are stable but void and re-rolled
+    else if (id.startsWith('d4~dreidel')) expect(r.numberedStable, `${id}: every side face is stable (the pyramid, dome and block-top rests are stable but void: a lean, flagged)`).toBe(true);
     else if (r.curved) expect(r.numberedStable, `${id}: every numbered face is stable (sphere zone triangles are stable but void)`).toBe(true);
     else expect(r.stable, `${id}: statically stable faces = numbered faces`).toBe(true);
   }
