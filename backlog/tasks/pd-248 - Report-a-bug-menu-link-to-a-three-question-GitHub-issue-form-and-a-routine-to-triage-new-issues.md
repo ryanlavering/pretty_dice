@@ -3,10 +3,10 @@ id: PD-248
 title: >-
   Report a bug: menu link to a three-question GitHub issue form, and a routine
   to triage new issues
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-07T07:41:00Z'
-updated_date: '2026-12-08T05:52:00Z'
+updated_date: '2026-12-08T22:56:00Z'
 labels:
   - feedback
   - github

@@ -1,9 +1,10 @@
 ---
 id: PD-249
 title: Dreidel d4 with proper Hebrew glyphs (add a Hebrew code table)
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-08T03:03:00Z'
+updated_date: '2026-12-08T22:56:00Z'
 labels:
   - glyphs
   - dice

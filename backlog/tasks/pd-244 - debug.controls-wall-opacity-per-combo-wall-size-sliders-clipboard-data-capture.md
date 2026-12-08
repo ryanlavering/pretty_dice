@@ -3,10 +3,10 @@ id: PD-244
 title: >-
   debug.controls: wall opacity, per-combo wall size sliders, clipboard data
   capture
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-07T03:59:00Z'
-updated_date: '2026-12-08T05:52:00Z'
+updated_date: '2026-12-08T22:56:00Z'
 labels:
   - feedback
   - walls
