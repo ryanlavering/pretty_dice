@@ -255,7 +255,7 @@ export function dreidelVerts(o={}){
 }
 const dreidelSide=f=>Math.abs(f.n.z)<1e-6;
 export const dreidelLabels=faces=>longLabels(faces,dreidelSide,1);
-export const dreidelEdges=faces=>{ const lab=dreidelLabels(faces); return faces.map((f,i)=>lab[i]==null?null:[{txt:DREIDEL_LETTERS[lab[i]-1],ang:90,r:0,size:1.15}]); };
+export const dreidelEdges=faces=>{ const lab=dreidelLabels(faces); return faces.map((f,i)=>lab[i]==null?null:[{txt:DREIDEL_LETTERS[lab[i]-1],ang:90,r:0,size:1.7}]); };
 
 /* ---------- prism die (d7~prism): numbered caps and sides, read face-down ---------- */
 export function prismVerts(n,hh){ const v=[]; for(const z of [hh,-hh]) for(let k=0;k<n;k++){ const t=TWO_PI*k/n; v.push(V(Math.cos(t),Math.sin(t),z)); } return v; }
@@ -356,7 +356,7 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
         const o={id:'d'+n,sides:n,label:'d'+n+' barrel (truncated sphere)',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,nfaces:n,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:n%2?(f=>longEdges(f,pred)):antipodeItems}; if(asVariant) delete o.id; return asVariant?variant('d'+n+'~barrel',o):o; };
   const mapped=(id,verts,labels,mult)=>variant(id,{label:id.split('~')[0]+' on '+id.split('~')[1]+' (mapped)',family:'mapped',read:'up',verts:keep(verts),labels,mult});
   const prism=variant('d7~prism',{label:'d7 pentagonal prism',family:'odd',prismKind:true,read:'down',layout:'edges',unequal:true,nfaces:7,verts:keep(()=>prismVerts(5,PRISM_HH)),labels:range(1,7),labelFaces:prismLabels,edgeNumbers:prismEdges});
-  const dreidel=variant('d4~dreidel',{label:'Dreidel (spinning top: nun gimel hey shin)',family:'dreidel',dreidel:true,read:'up',layout:'edges',nfaces:4,verts:()=>dreidelVerts(),labels:range(1,10),labelFaces:dreidelLabels,edgeNumbers:dreidelEdges});
+  const dreidel=variant('d4~dreidel',{label:'Dreidel (nun gimel hey shin)',family:'dreidel',dreidel:true,read:'up',layout:'edges',nfaces:4,verts:()=>dreidelVerts(),labels:range(1,10),labelFaces:dreidelLabels,edgeNumbers:dreidelEdges});
   const list=[
     {id:'d2',sides:2,label:'d2 coin',family:'odd',read:'up',verts:keep(()=>coin()),labels:range(1,50),labelFaces:coinLabels},
     {id:'d2~square',variantOf:'d2',variant:'square',sides:2,label:'d2 coin, square edge',family:'odd',read:'up',verts:keep(()=>coin({bevelDeg:90})),labels:range(1,26),labelFaces:coinLabels},

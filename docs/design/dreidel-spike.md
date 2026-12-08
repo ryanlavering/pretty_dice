@@ -52,3 +52,10 @@ So the single convex hull with a shifted centre of mass is enough (the app's dic
 ## 4. Open questions
 - Answered: 4-5 s typical, 1-8 s range, walking is fine (see section 2). Still to tune: widen the fizzle end and cap the long end; map flick strength to omega.
 - Pey variant is out for now (owner). Gelt UI: coins vs numbers.
+
+## 5. In-app prototype (branch `spike-dreidel`, 2026-12-08)
+
+- Shape `d4~dreidel` (alias `?shape=dreidel`, notation `1d4~dreidel`): block + point as one hull on the z axis, origin at the centre of mass including the stem mass; the stem is a non-colliding mesh. Side faces carry nun, gimel, hey, shin by azimuth (value 1..4), point and top are void; read mode 'up'. Hebrew letters use a 1.3 KB subset of DejaVu Sans Bold (`vendor/fonts/PDHebrew-nun-gimel-hey-shin.ttf`, inlined in `src/app.css` as `PDHebrew`, first in every atlas font stack).
+- Launch (`startRoll`, `d.dreidel` branch): upright 0.4 above the mat, omega about the vertical (log-normal, or from the flick strength), seeded tilt and direction, angular damping 0.1. While the axis is within about 60 degrees of vertical it gets no late damping, no point-spin damping and no sleep; the settle cap is `DRD.maxT` (20 s); a rest on a void face is a lean.
+- Knobs: `?debug` panel, "Dreidel" block, saved in `prettydice.debug.v1` under `dreidel`. Defaults differ from the spike: the app's hull has a real flat tip face that scrubs spin much more than the spike's sim, so tip .002 and omega median 82 (sigma .45, clamp 6..120) give the targets. Measure with `tools/dreidel-spike/app-measure.sh`.
+- Game: Dreidel in the Games menu (`KEPT_GAMES`), `renderDreidel` (pot, gelt per player, out marked, letter and effect in the status line), Spin button.
