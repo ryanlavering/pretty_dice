@@ -1256,6 +1256,11 @@
     "cls": "di",
     "shown": false
    },
+   "bugbtn": {
+    "tag": "a",
+    "cls": "di",
+    "shown": false
+   },
    "spinbtn": {
     "tag": "button",
     "cls": "di",
@@ -2953,6 +2958,11 @@
    },
    "helpbtn": {
     "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
+   "bugbtn": {
+    "tag": "a",
     "cls": "di",
     "shown": false
    },
@@ -4657,6 +4667,11 @@
     "cls": "di",
     "shown": false
    },
+   "bugbtn": {
+    "tag": "a",
+    "cls": "di",
+    "shown": false
+   },
    "spinbtn": {
     "tag": "button",
     "cls": "di",
@@ -6096,6 +6111,11 @@
    },
    "helpbtn": {
     "tag": "button",
+    "cls": "di",
+    "shown": false
+   },
+   "bugbtn": {
+    "tag": "a",
     "cls": "di",
     "shown": false
    },
