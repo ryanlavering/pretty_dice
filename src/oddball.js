@@ -240,6 +240,23 @@ export const sphereParams=n=>n<5?{dc:n===3?0.97:0.9,fan:0}:{dc:SPHERE_DEFAULTS.d
 export const sphereCfg=(n,opts={})=>({...SPHERE_DEFAULTS,...sphereParams(n),...(globalThis.__SPHERE_OVERRIDE||{}),...opts});
 export function sphereDie(n,opts={}){ const {e,dc,fan,K,poles,spike=0}=sphereCfg(n,opts); const pts=truncatedSphere(sphereDiePlanes(n,e,dc,fan).planes,K); if(poles&&fan>0&&n>=5) pts.push(V(0,0,1+spike),V(0,0,-1-spike)); return spike?pts.map(p=>p.multiplyScalar(1/(1+spike))):pts; }   // a spike makes the pole the circumradius: scale so the die still has radius 1 (the numbered faces then sit at ds/(1+spike))   // poles: a sphere vertex at each end turns the flat polygon where the fan facets meet into a low cone of N triangles
 
+/* ---------- dreidel (docs/design/dreidel-spike.md): a square block with a pyramid point, spun like a top; the side face on TOP is the result ---------- */
+export const DREIDEL_DEFAULTS={ a:.45, h:1, p:.8, tip:.01, stemL:.5, stemR:.09 };   // block half-width, block height, pyramid depth, flat tip half-width (all in spike units), stem size (mass only)
+export const DREIDEL_LETTERS=['\u05E0','\u05D2','\u05D4','\u05E9'];   // nun gimel hey shin: value 1..4 (games/dreidel.js FACES), by side-face azimuth
+export const DREIDEL_NAMES=['nun','gimel','hey','shin'];
+/** Hull vertices of the dreidel: axis on z (block top at +z, point at -z), origin at the centre of mass of block + point + stem (the stem is not part of the collider). */
+const dreidelCfg=o=>{ const c={...DREIDEL_DEFAULTS,...(globalThis.__DREIDEL||{}),...o}, {a,h,p,stemL,stemR}=c, V1=4*a*a*h, V2=4*a*a*p/3, V3=Math.PI*stemR*stemR*stemL; c.yc=(V1*(h/2)+V2*(-p/4)+V3*(h+stemL/2))/(V1+V2+V3); return c; };   // yc: height of the centre of mass above the block base
+/** The stem (a non-colliding mesh, only its mass counts): {z0,z1,r} along the model z axis, before the unit-radius scaling. */
+export const dreidelStem=o=>{ const c=dreidelCfg(o); return {z0:c.h-c.yc,z1:c.h-c.yc+c.stemL,r:c.stemR}; };
+export function dreidelVerts(o={}){
+  const {a,h,p,tip,yc}=dreidelCfg(o), pts=[];
+  for(const sx of [-1,1]) for(const sy of [-1,1]) pts.push(V(sx*a,sy*a,h-yc), V(sx*a,sy*a,-yc), V(sx*tip,sy*tip,-p-yc));
+  return pts;
+}
+const dreidelSide=f=>Math.abs(f.n.z)<1e-6;
+export const dreidelLabels=faces=>longLabels(faces,dreidelSide,1);
+export const dreidelEdges=faces=>{ const lab=dreidelLabels(faces); return faces.map((f,i)=>lab[i]==null?null:[{txt:DREIDEL_LETTERS[lab[i]-1],ang:90,r:0,size:1.15}]); };
+
 /* ---------- prism die (d7~prism): numbered caps and sides, read face-down ---------- */
 export function prismVerts(n,hh){ const v=[]; for(const z of [hh,-hh]) for(let k=0;k<n;k++){ const t=TWO_PI*k/n; v.push(V(Math.cos(t),Math.sin(t),z)); } return v; }
 /** Caps 1 (+z) and n+2 (-z), sides 2..n+1 by azimuth. */
@@ -339,10 +356,12 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
         const o={id:'d'+n,sides:n,label:'d'+n+' barrel (truncated sphere)',family:'odd',read:'down',layout:'edges',curved:true,smooth:true,nfaces:n,verts:keep(cloud),get labels(){ return range(1,count()); },labelFaces:f=>longLabels(f,pred),edgeNumbers:n%2?(f=>longEdges(f,pred)):antipodeItems}; if(asVariant) delete o.id; return asVariant?variant('d'+n+'~barrel',o):o; };
   const mapped=(id,verts,labels,mult)=>variant(id,{label:id.split('~')[0]+' on '+id.split('~')[1]+' (mapped)',family:'mapped',read:'up',verts:keep(verts),labels,mult});
   const prism=variant('d7~prism',{label:'d7 pentagonal prism',family:'odd',prismKind:true,read:'down',layout:'edges',unequal:true,nfaces:7,verts:keep(()=>prismVerts(5,PRISM_HH)),labels:range(1,7),labelFaces:prismLabels,edgeNumbers:prismEdges});
+  const dreidel=variant('d4~dreidel',{label:'Dreidel (spinning top: nun gimel hey shin)',family:'dreidel',dreidel:true,read:'up',layout:'edges',nfaces:4,verts:()=>dreidelVerts(),labels:range(1,10),labelFaces:dreidelLabels,edgeNumbers:dreidelEdges});
   const list=[
     {id:'d2',sides:2,label:'d2 coin',family:'odd',read:'up',verts:keep(()=>coin()),labels:range(1,50),labelFaces:coinLabels},
     {id:'d2~square',variantOf:'d2',variant:'square',sides:2,label:'d2 coin, square edge',family:'odd',read:'up',verts:keep(()=>coin({bevelDeg:90})),labels:range(1,26),labelFaces:coinLabels},
     mapped('d2~d6',()=>signs(1,1,1),[1,1,1,2,2,2],3),
+    dreidel,
     barrel(3), long(3), mapped('d3~d6',()=>signs(1,1,1),[1,2,3,3,2,1],2),
     barrel(5), long(5), mapped('d5~d10',()=>trapezohedron(5),[1,2,3,4,5,1,2,3,4,5],2),
     barrel(7), long(7), prism, mapped('d7~d14',()=>trapezohedron(7),[1,2,3,4,5,6,7,1,2,3,4,5,6,7],2),

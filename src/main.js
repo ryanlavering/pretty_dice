@@ -10,7 +10,7 @@ import { SymGSSolver, permuteCollider, rollOrderRng } from './contact-order.js';
 import { ENGINE_VERSION, WALLS_DEFAULT, APRON_DEFAULT, WALLH_DEFAULT } from './engine-version.js';
 import { SHAPES, assignLabels, hull, canonShape, registerRound } from './polyhedra.js';
 import { effectiveMark, ambiguousLabels } from './faceink.js';
-import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, supportedSides, describeShape, faceHint, mappedTag, parseRoundId, roundId, hasRound, ROUND_MIN } from './oddball.js';
+import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, supportedSides, describeShape, faceHint, mappedTag, parseRoundId, roundId, hasRound, ROUND_MIN, dreidelStem, DREIDEL_LETTERS, DREIDEL_NAMES } from './oddball.js';
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
 import { buildGeometry, edgesFrames } from './geometry.js';
 import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
@@ -33,6 +33,7 @@ const SEED=+new URLSearchParams(location.search).get('seed')||0; let rng=SEED?mu
 /* ---------- scene ---------- */
 const __bs=async(l,f)=>{ if(window.__bootStage){ window.__bootStage(l,f); await window.__bootYield(); } };   // boot progress: label + fraction, then let the browser paint it
 await __bs('Setting up the 3D scene',.30);
+try{ await Promise.race([document.fonts.load('700 40px PDHebrew','\u05E0\u05D2\u05D4\u05E9'),new Promise(r=>setTimeout(r,2000))]); }catch{}   // dreidel letters: the embedded Hebrew subset (src/app.css) must be ready before any atlas is drawn
 const stage=document.getElementById('stage');
 const LITE=new URLSearchParams(location.search).has('lite');   // ?lite: test-only render profile (PD-178): no MSAA, no shadow pass, and the animation loop does not draw (physics, state and DOM run as usual; __pd.renderOnce still draws, which is what tests that read pixels call)
 const renderer=new THREE.WebGLRenderer({antialias:!LITE});
@@ -312,7 +313,7 @@ function buildDiceNow(keepRoll){
   specs.forEach(s=>{
     const own=s.design?lookFor(s.design):null, L=own||state;   // the look this die is made from
     const R=Math.max(...s.verts.map(v=>v.length())); s.verts.forEach(v=>v.multiplyScalar(1/R));
-    const key=[s.name,s.labels.join(','),L.font,L.numSoft,L.numMark,L.numStraddle,L.d4Style,L.d6Style,L.radius,L.numSize,L.numRot,L.panel,L.panelDepth,L.filigree,s.glyphs?s.glyphs.map(g=>g.id).join(','):''].join('|');
+    const key=[s.name,s.labels.join(','),L.font,L.numSoft,L.numMark,L.numStraddle,L.d4Style,L.d6Style,L.radius,L.numSize,L.numRot,L.panel,L.panelDepth,L.filigree,s.name==='d4~dreidel'?DRD.tip:'',s.glyphs?s.glyphs.map(g=>g.id).join(','):''].join('|');
     let part=nextParts.get(key)||partCache.get(key);
     if(!part){
       const SH=SHAPES[s.id]||{}; let faces=hull(s.verts), labs=SH.labelFaces?SH.labelFaces(faces):assignLabels(faces,s.labels), cellCap=null;
@@ -334,9 +335,10 @@ function buildDiceNow(keepRoll){
     nextParts.set(key,part);
     const {faces,labs,atlas,geo}=part, mat=makeMaterial(atlas,own?foreign.get(s.design).uni:U);
     const mesh=new THREE.Mesh(geo,mat); mesh.position.set(s.x,s.y||0,0); mesh.castShadow=true; rig.add(mesh);
-    const entry={mesh,geo,mat,atlas,frames:part.frames,panelOn:part.panel>0,id:s.id,straddle:part.straddle||null,verts:s.verts,faces,labs,x:s.x,y:s.y||0,name:s.name,term:s.term,copy:s.copy,part:s.part,design:s.design,glyphs:s.glyphs||null,look:own,inradius:Math.min(...faces.map(f=>f.d)),down:(SHAPES[s.id]||{}).read==='down'||faces.length===4,cockFlat:cockFlatFor(faces,labs)};
+    const entry={mesh,geo,mat,atlas,frames:part.frames,panelOn:part.panel>0,id:s.id,straddle:part.straddle||null,verts:s.verts,faces,labs,x:s.x,y:s.y||0,name:s.name,term:s.term,copy:s.copy,part:s.part,design:s.design,glyphs:s.glyphs||null,look:own,inradius:Math.min(...faces.map(f=>f.d)),down:(SHAPES[s.id]||{}).read==='down'||faces.length===4,cockFlat:cockFlatFor(faces,labs),dreidel:!!SH.dreidel};
     if(L.substrate==='epoxy'){ const inc=makeInclusion(L); if(inc){ mesh.add(inc); entry.inc=inc; } }
     const SHq=SHAPES[s.id]||{}; entry.showQ=(SHq.layout==='edges'&&(SHq.family==='long'||(SHq.family==='odd'&&(SHq.curved||SHq.prismKind))))?showPose(entry,labs):null;   // barrel, long and prism dice have their long axis on z (butt-on to the showcase camera): they start, and reset, with the numeral of their highest value face-on and upright
+    if(SHq.dreidel){ entry.showQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2); const st=dreidelStem(), stem=new THREE.Mesh(new THREE.CylinderGeometry(st.r/R,st.r/R,(st.z1-st.z0)/R,16),new THREE.MeshStandardMaterial({color:0xcdb98f,roughness:.45})); stem.rotation.x=Math.PI/2; stem.position.z=(st.z0+st.z1)/2/R; stem.castShadow=true; mesh.add(stem); }   // dreidel: stands upright (long axis z -> up); the stem is a small non-colliding mesh (only its mass is in the centre of mass)
     if(entry.showQ&&!rolling) mesh.quaternion.copy(entry.showQ);
     dice.push(entry);
   });
@@ -1242,6 +1244,7 @@ function renderDock(){ const go=$('rollbtn'), act=$('dockact'), hint=$('dockhint
   const n=GAMES.rollSpec(S).slots.length; go.disabled=!st.canRoll||busy;
   if(id==='craps'){ if(crapsHold()){ hint.textContent='Place your bets, then Ready'; btn('Ready',crapsReady,false,'ready'); } btn('Cash out',gameCashOut,betsLocked(),'cashout'); return; }
   if(id==='yahtzee'){ if(whoop) act.append(whoopBtn()); if(gpv&&!whoop) hint.textContent=(gpv.mode==='long'?'Hold ':'Double tap ')+gpv.label+(gpv.pts!=null?' ('+gpv.pts+')':'')+' to score it'; go.textContent=st.canRoll&&st.rollsUsed?'Roll '+n+(n>1?' dice':' die'):'Roll'; if(!st.canRoll&&!hint.textContent) hint.textContent='Pick a box'; return; }
+  if(id==='dreidel'){ go.textContent='Spin'; go.title='Spin the dreidel (R)'; hint.textContent=st.canRoll?'':busy?'':'Game over'; return; }
   go.textContent=st.canRoll&&farkle&&st.turnTotal?'Roll '+n+(n>1?' dice':' die'):'Roll'; if(!st.canRoll) hint.textContent=farkle?'Set aside first':'Close tiles first';
   if(['farkle','pig','shipcaptain'].includes(id)) btn('Bank '+(id==='shipcaptain'?st.cargo:st.turnTotal),gameBank,!st.canBank||gameAwaiting,'bank');
   if(farkle&&st.canScore) btn(gsel.size?'Set aside '+gsel.size+(gsel.size>1?' dice':' die'):'Tap dice to set aside',()=>gameSetAside(gsel),!gsel.size||!settled,'aside'); }
@@ -1660,13 +1663,22 @@ const voidLog=[];   // test hook (tools/oddball/fairness.mjs): |z| of the face n
 let _rtV=null; const realTop=b=>{ const vs=b.shapes[0]&&b.shapes[0].vertices; if(!vs) return b.boundingRadius; if(!_rtV) _rtV=new CANNON.Vec3(); let m=-1e9; for(const v of vs){ b.quaternion.vmult(v,_rtV); if(_rtV.y>m) m=_rtV.y; } return m; };
 let wallMask=null, calmNow=false; const WALL_GROUP=2, WALL_T=.3, COCK_FLAT=.985, COCK_LIFT=.1, POINT_SPIN_DAMP=.97;
 function cockFlatFor(faces,labs){ let mn=Math.PI; const f=faces.filter((_,i)=>labs[i]!=null); for(let i=0;i<f.length;i++)for(let j=i+1;j<f.length;j++){ const a=Math.acos(Math.max(-1,Math.min(1,f[i].n.dot(f[j].n)))); if(a>1e-3&&a<mn) mn=a; } return Math.max(COCK_FLAT,Math.cos(mn/4)); }   // oddball dice: faces closer than ~10 degrees need a stricter cocked test (d60, d120)
+/* Dreidel (docs/design/dreidel-spike.md): a spun top, not a tumbling die. Its launch (startRoll), the damping rules and the settle cap are isolated behind b.drd / dice[i].dreidel; every other die is untouched.
+   Tunable (?debug panel, saved with the other debug settings under prettydice.debug.v1 .dreidel): omega is log-normal around omegaMed (sigma omegaSigma) clamped to omegaMin..omegaMax; a flick shifts it by its strength; the axis starts tilted tiltMin..tiltMax rad (skewed small), damp = angular damping while standing, maxT = sim seconds before a spinner that will not fall is read as it is (a lean). */
+const DRD_DEF={omegaMed:62,omegaSigma:.6,omegaMin:6,omegaMax:105,tiltMin:.04,tiltMax:.44,damp:.1,maxT:20,tip:.01};
+const DRD={...DRD_DEF};
+try{ const o=JSON.parse(localStorage.getItem('prettydice.debug.v1')||'{}').dreidel; if(o&&typeof o==='object') for(const k of Object.keys(DRD_DEF)) if(Number.isFinite(+o[k])) DRD[k]=+o[k]; }catch{}
+globalThis.__DREIDEL={tip:DRD.tip};   // read by dreidelVerts (oddball.js)
+const dreidelAxisY=b=>{ const q=b.quaternion; return 2*(q.y*q.z-q.w*q.x); };   // world y of the die's long (z) axis
+const dreidelStanding=b=>!!b.drd&&Math.abs(dreidelAxisY(b))>.5;   // still up on its point (within about 60 degrees of vertical): spinning, so no late damping, point-spin damping or sleep
+function dreidelOmega(sp,r1,r2){ const g=Math.sqrt(-2*Math.log(r1+1e-12))*Math.cos(6.283185*r2), z=sp==null?g:(flickT(sp)-.5)*3.2+.3*g; return Math.min(DRD.omegaMax,Math.max(DRD.omegaMin,DRD.omegaMed*Math.exp(DRD.omegaSigma*z))); }
 function tuneSolver(){ if(!world) return; const hi=state.gravity>GRAV_DEF*1.001; calmNow=state.gravity>=GRAV_DEF*.999; if(calmNow) for(const b of bodies){ if(b.velocity.lengthSquared()+b.angularVelocity.lengthSquared()>=1){ calmNow=false; break; } } world.solver.iterations=(calmNow&&hi)?20:10; world.solver.quiet=calmNow;
   bodies.forEach((b,i)=>{ if(!b.comDir) return; const to=b.unst?1:0; let f=Math.max(0,Math.min(1,b.comF+Math.max(-1,Math.min(1,to-b.comF))*(1/60)/COM_RAMP)); f=(!to&&f<.01)?0:f; b.comF=f; const m=COM_OFFSET*(dice[i]?dice[i].r:1)*f; b.shapeOffsets[0].set(b.comDir[0]*m,b.comDir[1]*m,b.comDir[2]*m); b.aabbNeedsUpdate=true; if(!f&&!b.unst) b.comDir=null; });   // the temporary offset ramps in and out over COM_RAMP s so that no contact is ever popped
   bodies.forEach((b,i)=>{ let t=sleepTimeFor();
     /* Point-spin (owner: a d20 lazily spins on a vertex for seconds). A die poised on one corner, nearly still, keeps its spin about the vertical for 2-10 s because only .1/s (.5/s after 3.5 s) of damping acts on it and a real vertex has torsional friction the solver lacks; it also never goes sleepy, so the early topple below never fires. While it is cocked, not propped on another die and barely moving, damp that spin hard so it goes sleepy and the topple below (or gravity) finishes it. */
-    if(!placing&&dice[i]&&!isCoin(dice[i])&&!b.free&&b.type===CANNON.Body.DYNAMIC&&rollT>1&&b.position.y<TABLE_Y+2.4&&b.velocity.lengthSquared()<.09&&b.angularVelocity.lengthSquared()>.04){ const ti=tiltInfo(i);
+    if(!placing&&dice[i]&&!dice[i].dreidel&&!isCoin(dice[i])&&!b.free&&b.type===CANNON.Body.DYNAMIC&&rollT>1&&b.position.y<TABLE_Y+2.4&&b.velocity.lengthSquared()<.09&&b.angularVelocity.lengthSquared()>.04){ const ti=tiltInfo(i);
       b.angularDamping=(ti.flat<(dice[i].cockFlat||COCK_FLAT)&&!bodies.some((o,j)=>j!==i&&b.position.distanceTo(o.position)<2.2*(dice[i].r+dice[j].r)))?POINT_SPIN_DAMP:(rollT>3.5?.5:.1); }
-    else if(b.angularDamping===POINT_SPIN_DAMP) b.angularDamping=rollT>3.5?.5:.1;
+    else if(b.angularDamping===POINT_SPIN_DAMP&&!dice[i].dreidel) b.angularDamping=rollT>3.5?.5:.1;
     if(calmNow&&!placing&&dice[i]){ const ti=tiltInfo(i), still=b.unst&&b.unstT>.5&&b.velocity.lengthSquared()+b.angularVelocity.lengthSquared()<.01&&!bodyStab(i).wall, cocked=ti.flat<(dice[i].cockFlat||COCK_FLAT)||ti.lift>COCK_LIFT||still;   // still: the stability gate holds it motionless with its centre of mass off the support (a near-flat edge rest the cock test cannot see)
       if(!hi&&(cocked||b.free)) t=1; else if(!hi) t=.1; }
     if(b.unst) t=1e9;
@@ -1768,7 +1780,12 @@ function startRoll(launch=false,place=false,vel=null){        // launch: re-roll
     let px=0,pz=0; for(let t=0;t<60;t++){ px=(rng()*2-1)*(halfX-1.1); pz=(rng()*2-1)*(halfZ-1.1);
       if(starts.every(o=>Math.hypot(o[0]-px,o[1]-pz)>2.3)) break; }                      // random drop spot, kept apart from the other dice when there is room
     starts.push([px,pz]);
-    if(prev){                                                                              // thrown up off the mat from where it lay
+    if(d.dreidel){                                                                          // dreidel: no tumble. Stood upright over the mat (point DRD gap above it), spun about the vertical with a seeded random tilt of the axis; it walks and falls over by itself
+      const tipD=d.tipD||(d.tipD=-Math.min(...d.verts.map(v=>v.z))), sp=vel&&vel.sp!=null?vel.sp:null, om=dreidelOmega(sp,rng(),rng()), sgn=rng()<.5?1:-1, th=DRD.tiltMin+(DRD.tiltMax-DRD.tiltMin)*Math.pow(rng(),1.5), az=rng()*6.2832;
+      const ax=new THREE.Vector3(Math.sin(th)*Math.cos(az),Math.cos(th),Math.sin(th)*Math.sin(az)), dq=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),ax).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2));
+      const pp=prev&&prev[i]; b.position.set(pp?pp.p.x:px*.6,TABLE_Y+tipD+.4,pp?pp.p.z:pz*.6); b.quaternion.set(dq.x,dq.y,dq.z,dq.w); d.mesh.quaternion.copy(dq);
+      b.velocity.set(0,0,0); b.angularVelocity.set(0,sgn*om,0); b.angularDamping=DRD.damp; b.drd=true; b.dreidelOmega=om; b.dreidelTilt=th;
+    } else if(prev){                                                                              // thrown up off the mat from where it lay
       const pp=prev[i]; b.position.set(pp.p.x,pp.p.y+.25,pp.p.z);   /* a die resting on the skirt stays where it lies: the one-way inner wall (WALL_GROUP) lets it rise and pass in */ b.quaternion.copy(pp.q); d.mesh.quaternion.set(pp.q.x,pp.q.y,pp.q.z,pp.q.w);
       b.velocity.set(vel?vel.x+R()*3:-pp.p.x*.5+R()*6,(vel&&vel.sp!=null?flickLaunchVy(vel.sp,rng()):13+rng()*7)*(vel?flickLiftK():1),vel?vel.z+R()*3:-pp.p.z*.5+R()*6); { const sk=vel&&vel.sp!=null?flickSpinScale(vel.sp,rng()):1; b.angularVelocity.set(R()*50*sk,R()*50*sk,R()*50*sk); if(vel&&vel.sp!=null&&isCoin(d)){ const cs=coinFlipSpin(vel.x,vel.z,vel.sp,rng(),rng()); if(cs) b.angularVelocity.set(b.angularVelocity.x+cs.x,b.angularVelocity.y+cs.y,b.angularVelocity.z+cs.z); } }   // PD-199: a gesture's spin follows its strength; R / Roll / shake keep the full random spin
       { const k=throwK(); if(k!==1){ b.velocity.scale(k,b.velocity); b.angularVelocity.scale(k,b.angularVelocity); } }
@@ -1860,7 +1877,7 @@ function assistSettle(dt){          // tracks how long each die has been nearly 
   topple(dt);
 }
 function restCheck(dt){   // every die individually still for a moment (one jittering die no longer resets the others)
-  return rollT>12 || bodies.every(b=>(b.slowT||0)>.35&&b.position.y<TABLE_Y+2.4&&!b.unst);   // after 12 s stop waiting on a die that will not go still
+  return rollT>(bodies.some(b=>b.drd)?DRD.maxT:12) || bodies.every(b=>(b.slowT||0)>.35&&b.position.y<TABLE_Y+2.4&&!b.unst);   // after 12 s stop waiting on a die that will not go still
 }
 /* Restore (PD-142.28, shared with PD-125 / PD-63): a die that ended on the wrong face is lifted, spun to its face of record and set down. */
 const RESTORE_T=.75;
@@ -1936,6 +1953,7 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
   else if(state.shape==='set7'){ main=parts.map((p,i)=>fmt(dice[i],p)).join(' · '); sub=dice.map(d=>d.name).join('  ·  '); }   // sub line labels each value
   else if(SHAPES[state.shape].pair){ const t=parts[0].label+parts[1].label; main=String(t===0?100:t); }
   else { main=String(fmt(dice[0],parts[0])); if(mappedTag(SHAPES,state.shape)) sub=state.shape+mappedTag(SHAPES,state.shape); }   // a single mapped die says so under the number
+  if(dice.length===1&&dice[0].dreidel&&parts[0].label>=1&&parts[0].label<=4){ const v=parts[0].label; main=DREIDEL_LETTERS[v-1]+' '+DREIDEL_NAMES[v-1]; sub='value '+v; subItems=null; }   // dreidel: the letter on top is the result
   const R=$('result'); R.textContent=''; const m=document.createElement('div'); m.className='tot'; m.title='Hold for a top-down view'; m.textContent=main; m.style.fontSize=state.shape==='set7'||main.length>6?'30px':''; R.append(m);
   for(const ev of ['pointerup','pointercancel','lostpointercapture']) m.addEventListener(ev,()=>holdTop(false));
   m.addEventListener('pointerdown',e=>{ e.stopPropagation(); try{m.setPointerCapture(e.pointerId);}catch{} holdTop(true); });
@@ -1988,7 +2006,7 @@ function wallLayout(halfX,halfZ,allCoins){ const q=new URLSearchParams(location.
 /* PD-244 debug controls (?debug): wall opacity (default 0 = invisible), per-combo skirt/lip sliders, a switch that paints the tray and skirt on the mat, and a copy-to-clipboard capture. Overlays are drawn from the same halfX/halfZ/wl the physics uses (dbgShow is called from startRoll). */
 const DBG_ON=new URLSearchParams(location.search).has('debug'), DBG_KEY='prettydice.debug.v1';
 const dbg=(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem(DBG_KEY)||'{}'); }catch{} return {op:+o.op||0, paint:!!o.paint, byKey:o.byKey&&typeof o.byKey==='object'?o.byKey:{}}; })();
-const dbgSave=()=>{ try{ localStorage.setItem(DBG_KEY,JSON.stringify(dbg)); }catch{} };
+const dbgSave=()=>{ try{ const dd={}; for(const k of Object.keys(DRD_DEF)) if(DRD[k]!==DRD_DEF[k]) dd[k]=DRD[k]; localStorage.setItem(DBG_KEY,JSON.stringify({...dbg,dreidel:dd})); }catch{} };   // the dreidel knobs that differ from their defaults ride along (read back by DRD above)
 let dbgGrp=null, dbgLast=null, dbgStat=null;
 function dbgShow(halfX,halfZ,wl){
   if(!DBG_ON) return; dbgLast={halfX,halfZ,wl:{...wl}};
@@ -2007,7 +2025,7 @@ function dbgCapture(){ const wl=rollWall||{}, ov=dbg.byKey[rollKey]||null;
     dice:bodies.map(b=>({x:+b.position.x.toFixed(2),y:+(b.position.y-TABLE_Y).toFixed(2),z:+b.position.z.toFixed(2)}))}; }
 async function dbgCopy(){ const txt=JSON.stringify(dbgCapture(),null,1); let ok=false; try{ await navigator.clipboard.writeText(txt); ok=true; }catch{ try{ const t=document.createElement('textarea'); t.value=txt; document.body.append(t); t.select(); ok=document.execCommand('copy'); t.remove(); }catch{} }
   if(dbgStat) dbgStat.textContent=ok?'Copied to clipboard':'Copy failed (clipboard blocked)'; return txt; }
-const dbgApi={ dbg, capture:dbgCapture, copy:dbgCopy, refresh:dbgRefresh, get group(){ return dbgGrp; } };
+const dbgApi={ dbg, DRD, DRD_DEF, capture:dbgCapture, copy:dbgCopy, refresh:dbgRefresh, get group(){ return dbgGrp; } };
 if(DBG_ON){ const root=document.createElement('div'); root.id='dbgpanel'; root.style.cssText='position:fixed;left:8px;bottom:8px;z-index:60;background:#12151dd9;color:#e8eaf0;border:1px solid #3a4152;border-radius:8px;padding:8px 10px;font:12px system-ui,sans-serif;width:230px';
   const row=(lab,inp)=>{ const r=document.createElement('div'); r.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0'; const l=document.createElement('label'); l.textContent=lab; l.style.cssText='flex:1;min-width:0'; r.append(l,inp); root.append(r); return r; };
   const h=document.createElement('b'); h.textContent='Debug: walls'; root.append(h);
@@ -2019,6 +2037,10 @@ if(DBG_ON){ const root=document.createElement('div'); root.id='dbgpanel'; root.s
   const setOv=(k,v)=>{ if(!rollKey) return; (dbg.byKey[rollKey]=dbg.byKey[rollKey]||{})[k]=+v; dbgSave(); sync(); dbgRefresh(); };
   op.oninput=()=>{ dbg.op=+op.value; dbgSave(); dbgRefresh(); }; pt.onchange=()=>{ dbg.paint=pt.checked; dbgSave(); dbgRefresh(); };
   ap.oninput=()=>setOv('apron',ap.value); lh.oninput=()=>setOv('h',lh.value); cp.onclick=dbgCopy; rs.onclick=()=>{ delete dbg.byKey[rollKey]; dbgSave(); sync(); dbgRefresh(); };
+  { const hd=document.createElement('b'); hd.textContent='Dreidel (applies next spin)'; hd.style.cssText='display:block;margin-top:8px'; root.append(hd);
+    const DK=[['omegaMin','Omega min',1,60,1],['omegaMax','Omega max',20,200,1],['omegaMed','Omega typical',10,120,1],['omegaSigma','Omega spread',0,1.5,.05],['tiltMin','Tilt min',0,.5,.01],['tiltMax','Tilt max',.05,1,.01],['damp','Ang. damping',0,1,.01],['maxT','Settle cap (s)',5,40,1],['tip','Tip size',.002,.06,.002]], upd=[];
+    for(const [k,lab,mn,mx,st] of DK){ const i=range('dbgd_'+k,mn,mx,st), v=document.createElement('span'); i.style.width='80px'; v.style.cssText='width:36px;text-align:right;color:#9aa'; v.id='dbgdv_'+k; upd.push(()=>{ i.value=DRD[k]; v.textContent=String(DRD[k]); }); i.oninput=()=>{ DRD[k]=+i.value; v.textContent=String(DRD[k]); dbgSave(); if(k==='tip'){ globalThis.__DREIDEL={tip:DRD.tip}; if(dice.some(d=>d.dreidel)) buildDice(true); } }; row(lab,i).append(v); }
+    const rd=document.createElement('button'); rd.id='dbgdreset'; rd.type='button'; rd.textContent='Reset dreidel'; rd.onclick=()=>{ Object.assign(DRD,DRD_DEF); globalThis.__DREIDEL={tip:DRD.tip}; dbgSave(); upd.forEach(f=>f()); if(dice.some(d=>d.dreidel)) buildDice(true); }; root.append(rd); upd.forEach(f=>f()); }
   dbgApi.sync=sync; document.body.append(root); sync(); }
 function isLean(i){ const t=tiltInfo(i), b=bodies[i]; return unstable(i)||t.lift>.1||t.flat<(dice[i].cockFlat||COCK_FLAT)-.035||t.void||b.position.y>TABLE_Y+1.45; }   // propped on another die, cocked, or stacked
 function showLeans(){ dropRings(); dice.forEach((d,i)=>{ if(!leanDice[i]) return; const r=(d.r||1)*1.2, m=new THREE.Mesh(new THREE.RingGeometry(r*.84,r,64),new THREE.MeshBasicMaterial({color:RING_COLORS.cocked,transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));   // flat on the mat, under every die; wider than the die so it shows around it
@@ -2116,7 +2138,7 @@ const loop=(t,dtOver)=>{          // dtOver: fixed step from the test API (__pd.
     tuneSolver(); world.step(1/60,dt,4); rollT+=dt; tickRestore(dt);
     if(!settled) assistSettle(dt); else if(leanRings.length){ pulseLeans(performance.now()/1000); refreshLeans(); autoLeans(dt); }
     if(settled&&rrPend) pulseReroll(dt);
-    if(rollT>3.5) bodies.forEach(b=>{ if(!b.free&&!b.unstFree){b.angularDamping=.5; b.linearDamping=.25;} });
+    if(rollT>3.5) bodies.forEach(b=>{ if(!b.free&&!b.unstFree&&!dreidelStanding(b)){b.angularDamping=.5; b.linearDamping=.25;} });
     dice.forEach((d,i)=>{d.mesh.position.copy(bodies[i].position); d.mesh.quaternion.copy(bodies[i].quaternion);});
     if(!settled && rollT>.6 && restCheck(dt)) finishRoll();
     if(settled&&recFaces&&!restoring&&(++faceTick&7)===0) faceCheck('after settle');   // a settled die that was bumped and now shows another face
@@ -2274,7 +2296,7 @@ startLoop();   // frames start only now, so the first (shader-compiling) frame n
 window.__ready=true; window.__bootDone&&window.__bootDone();
 if(new URLSearchParams(location.search).get('lab')==='thumbs'||window.__PD_LAB) startLab();
 /* Test API for the Playwright suite (tests/, docs/design/testing.md). Getters expose live module state. */
-const simSteps=n=>{ for(let i=0;i<n&&!settled;i++){ tuneSolver(); world.step(1/60); rollT+=1/60; tickRestore(1/60); if(!settled) assistSettle(1/60); if(rollT>3.5) bodies.forEach(b=>{ if(!b.free&&!b.unstFree){b.angularDamping=.5; b.linearDamping=.25;} }); if(rollT>.6&&restCheck(1/60)) finishRoll(); } };
+const simSteps=n=>{ for(let i=0;i<n&&!settled;i++){ tuneSolver(); world.step(1/60); rollT+=1/60; tickRestore(1/60); if(!settled) assistSettle(1/60); if(rollT>3.5) bodies.forEach(b=>{ if(!b.free&&!b.unstFree&&!dreidelStanding(b)){b.angularDamping=.5; b.linearDamping=.25;} }); if(rollT>.6&&restCheck(1/60)) finishRoll(); } };
 
 /* ---------- games (PD-142.4/.5): panel, setup, scorecard; the engine is 'pd-games' ---------- */
 const GPstage=$('gamepanel'), SP=$('scorepane'), PT=$('paneltabs'), GKEY='prettydice.games';
@@ -2317,7 +2339,7 @@ const gsave=()=>{ try{ localStorage.setItem(GKEY,JSON.stringify(gprefs)); }catch
 const gel=(tag,props={},...kids)=>{ const e=document.createElement(tag); Object.assign(e,props); for(const k of kids) e.append(k); return e; };
 function gameSync(){ const st=GAMES.status(game.state); held=new Set(st.held.map((h,i)=>h?i:-1).filter(i=>i>=0)); syncHoldRings(); }
 const TURN_GAMES=['farkle','pig','shutbox','shipcaptain','bunco'];   // dice-and-bank games: no scorecard, a running turn total
-const KEPT_GAMES=['yahtzee','farkle','pig','craps','liarsdice','story'];   // PD-142.41: the games offered in 4.0 (ids kept from before the Yacht / Ten Thousand renames so saved games load); Shut the Box, Ship Captain and Crew and Bunco are parked
+const KEPT_GAMES=['yahtzee','farkle','pig','craps','liarsdice','story','dreidel'];   // PD-142.41: the games offered in 4.0 (ids kept from before the Yacht / Ten Thousand renames so saved games load); Shut the Box, Ship Captain and Crew and Bunco are parked
 // PD-162: Craps is hidden from the UI unless ?multipoop is in the URL (remembered for the browser session). All Craps code stays in place; this is a casual gate, not security.
 const SECRET_GAMES=['craps'];
 const secretOn=(()=>{ let on=new URLSearchParams(location.search).has('multipoop'); try{ if(on) sessionStorage.setItem('pd.multipoop','1'); else on=sessionStorage.getItem('pd.multipoop')==='1'; }catch{} return on; })();
@@ -2345,6 +2367,7 @@ function gameOnSettled(parts){ if(!gameAwaiting||!game) return;
   if(game.id==='craps'){ const ev=r.events, tot=ev.find(e=>e.type==='rolled')?.total, pay=ev.filter(e=>e.type==='payout'&&e.amount);
     gameCallout=crapsCallout(ev,prevPoint);
     gameMsg='Rolled '+tot+(ev.some(e=>e.type==='sevenOut')?' · seven out':'')+(ev.some(e=>e.type==='pointMade')?' · point made':'')+pay.map(e=>' · '+game.state.players[e.player]+' '+(e.amount>0?'+':'')+e.amount).join(''); }
+  if(game.id==='dreidel') gameMsg=dreidelLine(r.events,game.state);
   if(TURN_GAMES.includes(game.id)){ const bust=r.events.find(e=>e.type==='bust'); const pts=r.events.find(e=>e.type==='turnScore'||e.type==='scored'); if(bust) gflash='bust'; gameMsg=bust?'Bust! Turn total lost':(pts?(game.id==='bunco'&&pts.kind==='bunco'?'BUNCO! ':'')+'+'+pts.points:''); gameSync(); gtiles.clear(); }
   renderGame(); }
 var gameCallout=null;   // PD-142.33.2: the roll's effect (Craps!, Seven out, Point is 6...) in the big result area while a game runs
@@ -2392,7 +2415,7 @@ async function startGame(id,players,options,botSeats=[],resume=null,look=null){
   if(bag.hold&&bag.hold.game===id&&bag.hold.draft&&!gameLookOn(id)) dropGameDraft(bag.hold);
   if(bag.hold){ const h=bag.hold, wake=h.paused&&resume&&h.wake&&h.draft; if(h.game!==id||(h.paused&&!resume)){ dropGameDraft(h); h.draftOff=false; } h.phase='game'; h.game=id; if(wake){ syncLive(); h.dname=$('dname').value; h.snap=snapshot(); goLive(h); loadLookNow(h.draft.design,h.draft.name); } delete h.paused; delete h.wake; } else bag.hold=newHold(id,'game');   // PD-190: Resume after a reload brings the draft back live with its edits; a fresh start gets a fresh one   // PD-206: the lobby's hold carries on into the game (mine kept); no lobby, a new one
   whoopClear(); gpv=null; gcollapsed=false; game={id,info,state:resume||GAMES.newGame(id,{players,options,bots:botSeats}),setup:false,ack:null,look:!!GL&&gameLookOn(id)}; storyDeal=id==='story'?makeStoryDeal(game.state.options):null; storyTray.hide(); storySalt=0; lbid=null; gameMsg=''; gameAwaiting=false; gsel.clear(); gtiles.clear(); cbet.chip=null; cbet.who=null; cbet.ready=false;
-  state.shape='custom'; state.notation=(id==='story'?game.state.options.dice:info.dice.count)+'d'+(id==='story'?game.state.options.sides:info.dice.sides); enterGameDraft(id); buildDice(); startRoll(false,true); if(info.hidden) hideDice(true); if(resume) gameSync(); syncUI(); if(bag.hold.draft) lookHistoryReset(); paneAuto=true; renderGame(); }   // PD-190: the game's look is a draft in the hold (already there from the lobby); ending the game puts the player's design back
+  state.shape='custom'; state.notation=(id==='story'?game.state.options.dice:info.dice.count)+'d'+(id==='story'?game.state.options.sides:info.dice.sides)+(id==='dreidel'?'~dreidel':''); enterGameDraft(id); buildDice(); startRoll(false,true); if(info.hidden) hideDice(true); if(resume) gameSync(); syncUI(); if(bag.hold.draft) lookHistoryReset(); paneAuto=true; renderGame(); }   // PD-190: the game's look is a draft in the hold (already there from the lobby); ending the game puts the player's design back
 function endGame(){ if(!game) return; gendAsk=false; whoopClear(); gpv=null; storyDeal=null; storyTray.hide(); const wasPlay=!designRoom; try{ localStorage.removeItem(GSAVE); }catch{} clearTimeout(botTimer); for(const d of dice) d.mesh.visible=true; game=null; gameAwaiting=false; clearHolds(); releaseHold(); if(wasPlay&&designRoom) goPlay(); closeGamesUI(); }   // exitRoll with no game drops to Design; ending a game keeps the player in Play (PD-142.14.3.1.6)
 // ---- hidden information (Liar's Dice, PD-142.37): the UI only ever draws from status(state, viewer) ----
 const botLock=()=>!!game&&!game.setup&&GAMES.status(game.state).botTurn;   // a bot's turn: the human buttons that would act for it stay shut
@@ -2644,13 +2667,13 @@ function renderGameBody(){
         for(const c of list){ const cb=gel('input',{type:'checkbox',checked:have.has(c.id),onchange:()=>{ const next=list.filter(x=>x.id===c.id?cb.checked:have.has(x.id)).map(x=>x.id), pk=next.length?next:['noto']; gprefs.opts[g.id+'.'+o.id]=pk; gsave(); renderGame(); }}); GP.append(gel('label',{className:'row',title:c.blurb+' · '+c.credit},cb,gel('span',{textContent:c.name+' ('+c.count+') · '+c.license}))); } } }
     { const L=GAME_LOOKS[g.id]; if(!game&&L&&L.pref){ const cb=gel('input',{type:'checkbox',id:'gamelook',checked:gameLookOn(g.id),onchange:()=>{ gprefs.opts[g.id+'.'+L.pref]=cb.checked; gsave(); const h=bag.hold; if(h&&h.game===g.id){ if(cb.checked) h.draftOff=false; else dropGameDraft(h); h.key=''; } renderGame(); }}); GP.append(gel('label',{className:'row'},cb,gel('span',{textContent:L.label}))); } }   // PD-188: the game look toggle: rebuilds or drops the draft in place
     const sfit=g.id==='story'?storyFit(opts):null;   // too many faces for the glyph pool: preview (and offer) the closest set that fits, never the plain d6s
-    if(!game){ if(g.id!=='story') lobbyOn(g.id,g.dice.count+'d'+g.dice.sides,g.id+'|'+g.dice.count+'|'+g.dice.sides); else if(sfit&&!sfit.short){ const so=sfit.ok?opts:{...opts,dice:sfit.dice,sides:sfit.sides}; lobbyOn('story',so.dice+'d'+so.sides,JSON.stringify([so.dice,so.sides,so.seed,so.packs]),makeStoryDeal(so),{count:so.dice,sides:so.sides,packs:[...so.packs],seed:so.seed,dice:'different',order:'shuffled'}); } else lobbyOff(); }   // the story dice show on the mat while setting up
+    if(!game){ if(g.id!=='story') lobbyOn(g.id,g.dice.count+'d'+g.dice.sides+(g.id==='dreidel'?'~dreidel':''),g.id+'|'+g.dice.count+'|'+g.dice.sides); else if(sfit&&!sfit.short){ const so=sfit.ok?opts:{...opts,dice:sfit.dice,sides:sfit.sides}; lobbyOn('story',so.dice+'d'+so.sides,JSON.stringify([so.dice,so.sides,so.seed,so.packs]),makeStoryDeal(so),{count:so.dice,sides:so.sides,packs:[...so.packs],seed:so.seed,dice:'different',order:'shuffled'}); } else lobbyOff(); }   // the story dice show on the mat while setting up
     if(g.id==='story'){ const need=opts.dice*opts.sides, have=poolFor(opts.packs).length;
       if(sfit&&sfit.ok) GP.append(gel('div',{className:'gstat'},gel('small',{textContent:need+' faces from '+have+' glyphs'})));
       else if(sfit) GP.append(gel('div',{className:'story-warn',role:'alert'},gel('b',{textContent:'Not enough glyphs for '+opts.dice+' × d'+opts.sides}),gel('span',{textContent:' needs '+need+' different faces, but the chosen packs have only '+have+'. '+(sfit.short?'Even 3 × d6 needs 18, so add a glyph pack.':'The mat shows '+sfit.dice+' × d'+sfit.sides+' ('+sfit.dice*sfit.sides+' faces), the closest set that fits. Add a glyph pack to keep your choice.')}),
         sfit.short?'':gel('button',{type:'button',className:'big',textContent:'Use '+sfit.dice+' × d'+sfit.sides,onclick:()=>{ gprefs.opts['story.dice']=sfit.dice; gprefs.opts['story.sides']=sfit.sides; gsave(); renderGame(); }}))); }
     if(!game&&g.id==='story') GP.append(gel('div',{className:'row'},gel('button',{type:'button',id:'storysets',textContent:'Story Dice sets…',title:'See, edit and save Story Dice sets',onclick:()=>{ sset={view:'list'}; renderGame(); }})));
-    if(g.id!=='liarsdice'&&g.id!=='story'){ const sg=gel('input',{type:'checkbox',checked:gprefs.suggest,onchange:()=>{ gprefs.suggest=sg.checked; gsave(); }}); GP.append(gel('label',{className:'row'},sg,gel('span',{textContent:'Suggest scores'}))); }
+    if(g.id!=='liarsdice'&&g.id!=='story'&&g.id!=='dreidel'){ const sg=gel('input',{type:'checkbox',checked:gprefs.suggest,onchange:()=>{ gprefs.suggest=sg.checked; gsave(); }}); GP.append(gel('label',{className:'row'},sg,gel('span',{textContent:'Suggest scores'}))); }
     GP.append(gel('div',{className:'row startrow'},gel('button',{className:'big startbtn',type:'button',textContent:game?'Back to game':'Start game',disabled:g.id==='story'&&opts.dice*opts.sides>poolFor(opts.packs).length,onclick:()=>{ if(game){ game.setup=false; renderGame(); } else { const bs=botIn.map((c,i)=>c.checked?i:-1).filter(i=>i>=0); startGame(g.id,nameIn.map((x,i)=>{ const v=x.value.trim()||('Player '+(i+1)); return botIn[i].checked&&/^Player \d$/.test(v)?'Bot '+(i+1):v; }),opts,bs); } }})));
     return; }
   const S=game.state, st=GAMES.status(S,gviewer()), sug=game.info.hidden?[]:GAMES.suggest(S), over=st.phase==='over';
@@ -2659,6 +2682,7 @@ function renderGameBody(){
   if(storyAsk&&gendAsk) GP.append(gel('div',{className:'story-confirm',role:'alertdialog',ariaLabel:'End the game?'},gel('span',{textContent:'End the game? Scores will be lost.'}),gel('button',{type:'button',className:'big',id:'endyes',textContent:'End game',onclick:()=>{ endGame(); document.dispatchEvent(new CustomEvent('pd-open-games')); }}),gel('button',{type:'button',className:'big',id:'endno',textContent:'Keep playing',onclick:()=>{ gendAsk=false; renderGame(); }})));
   else if(!storyAsk) gendAsk=false; if(false) GP.firstChild.insertBefore(gel('button',{type:'button',textContent:gcollapsed?'Scorecard ▴':'Scorecard ▾',ariaExpanded:String(!gcollapsed),onclick:()=>{ gcollapsed=!gcollapsed; renderGame(); }}),GP.firstChild.lastChild);
   if(game.id==='liarsdice'){ renderLiars(S,st,over); return; }
+  if(game.id==='dreidel'){ renderDreidel(S,st,over); return; }
   if(TURN_GAMES.includes(game.id)){ renderTurn(S,st,over); return; }
   if(game.id==='craps'){ renderCraps(S,st,over); return; }
   if(game.id==='story'){ renderStory(S,st,over); return; }
@@ -2741,6 +2765,22 @@ function turnInfo(S,st){ const sm=rollSum(st), id=game.id, rd=(sm!=null?'Total '
   if(id==='bunco') return rd+'this turn '+(st.turnTotal||0);
   return 'Turn total '+st.turnTotal+' · first to '+st.target+(st.finalRound?' · final round':''); }
 function gameCloseTiles(tiles){ const r=GAMES.act(game.state,{type:'score',tiles:[...tiles].sort((a,b)=>a-b)}); if(!r.ok){ gameMsg=r.error; renderGame(); return; } game.state=r.state; gtiles.clear(); gameMsg=''; clearHolds(); gameSync(); renderGame(); }
+/* Dreidel game UI (prototype): the pot, each player's gelt (out players struck through), whose turn, and the letter just spun with what it did. Events come from games/dreidel.js. */
+function dreidelLine(ev,S){ const sp=ev.find(e=>e.type==='spun'); if(!sp) return ''; const who=S.players[sp.player], v=DREIDEL_NAMES.indexOf(sp.face)+1, L=DREIDEL_LETTERS[v-1]+' '+sp.face+': ';
+  const took=ev.find(e=>e.type==='took'), paid=ev.find(e=>e.type==='paid'), out=ev.filter(e=>e.type==='out'), ante=ev.find(e=>e.type==='ante');
+  let t=sp.face==='nun'?who+' gets nothing':took?who+' takes '+took.gelt+(took.half?' (half the pot)':' (the pot)'):paid?who+' puts one in':sp.face==='shin'?who+' has nothing to pay':'';
+  if(ante&&ev.indexOf(ante)>ev.indexOf(sp)&&!ev.some(e=>e.type==='gameOver')) t+=' · everyone antes';
+  if(out.length) t+=' · '+out.map(e=>S.players[e.player]+' is out').join(', ');
+  if(ev.some(e=>e.type==='gameOver')) t+=' · game over';
+  return L+t; }
+function renderDreidel(S,st,over){
+  const res=over?GAMES.result(S):null;
+  const last=st.dice&&st.dice[0]?st.dice[0]:null, spun=last?DREIDEL_LETTERS[last-1]+' '+DREIDEL_NAMES[last-1]:'';
+  if(over) GP.append(gel('div',{className:'gstat'},'Game over: '+res.winners.map(i=>S.players[i]).join(' & ')+' win'+(res.winners.length>1?'':'s')+' with '+res.ranking[0].total+' gelt',gel('small',{textContent:res.ranking.map(r=>r.name+' '+r.total).join(' · ')})));
+  else GP.append(gel('div',{className:'gstat'},(gameMsg||((S.players.length>1?S.players[st.player]+': ':'')+'spin the dreidel')),gel('small',{textContent:'Pot '+st.pot+' · '+S.players[st.player]+' to spin'+(last?' · last spun '+spun:'')+' · spin '+(st.spins+1)})));
+  const tb=gel('table'), body=gel('tbody'); tb.append(gel('thead',{},gel('tr',{},gel('th',{textContent:'Player'}),gel('th',{textContent:'Gelt'}))));
+  S.players.forEach((nm,p)=>{ const cur=p===st.player&&!over, out=st.out[p], tr=gel('tr'); tr.append(gel('td',{textContent:nm+(out?' (out)':''),className:(cur?'cur':'')+(out?' out':'')}),gel('td',{textContent:String(st.gelt[p]),className:cur?'cur':''})); if(out) tr.style.opacity='.5'; body.append(tr); });
+  body.append(gel('tr',{className:'tot'},gel('td',{textContent:'Pot'}),gel('td',{textContent:String(st.pot)}))); tb.append(body); GP.append(tb); }
 function renderTurn(S,st,over){
   const res=over?GAMES.result(S):null, farkle=game.id==='farkle', sug=farkle?GAMES.suggest(S):[];
   if(over) GP.append(gel('div',{className:'gstat'},'Game over: '+res.winners.map(i=>S.players[i]).join(' & ')+' win'+(res.winners.length>1?'':'s')+' with '+res.ranking[0].total,gel('small',{textContent:res.ranking.map(r=>r.name+' '+r.total).join(' · ')})));
