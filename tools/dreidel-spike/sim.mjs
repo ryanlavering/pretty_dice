@@ -33,16 +33,16 @@ export function run({omega,tilt,damp,seed,dt=1/60,a=.6,h=.8,p=.5,tip=.04,noStem=
   if(!noStem) b.addShape(new CANNON.ConvexPolyhedron({vertices:S.map(q=>new CANNON.Vec3(...q)),faces:sfaces.map(f=>f.idx)}));
   const az=rnd()*6.283; b.position.set(0,p+yc+.4,0); b.quaternion.setFromEuler(tilt*Math.cos(az),0,tilt*Math.sin(az));
   b.angularVelocity.set(0,omega*(rnd()<.5?1:-1),0); world.addBody(b);
-  let t=0, fallT=null, upright=0;
+  let t=0, fallT=null, upright=0, maxTravel=0;
   while(t<maxT){ world.step(dt); t+=dt; 
     // body frame: tip at local y=-p. axis tilt from vertical:
     const ay=new CANNON.Vec3(0,1,0); const ax=b.quaternion.vmult(ay); const tiltNow=Math.acos(Math.min(1,ax.y));
     if(log&&Math.abs(t*10-Math.round(t*10))<dt*5) console.log(t.toFixed(1),tiltNow.toFixed(2),b.angularVelocity.length().toFixed(1),b.position.y.toFixed(2));
-    if(fallT===null&&tiltNow>1.2) fallT=t;
+    if(fallT===null&&tiltNow>1.2) fallT=t; maxTravel=Math.max(maxTravel,Math.hypot(b.position.x,b.position.z));
     if(b.sleepState===CANNON.Body.SLEEPING) break; }
   // up face: among faces with side normals (|n.y|<.3), the one with largest world y
   let best=-2,bi=-1; faces.forEach((f,i)=>{ if(Math.abs(f.n.y)>.3) return; const wn=b.quaternion.vmult(new CANNON.Vec3(...f.n)); if(wn.y>best){best=wn.y;bi=i;} });
   const rest=b.quaternion.vmult(new CANNON.Vec3(0,1,0));
-  return {t,fallT,face:bi,flat:best,axisY:rest.y,sleeping:b.sleepState===CANNON.Body.SLEEPING,y:b.position.y};
+  return {t,maxTravel,travel:Math.hypot(b.position.x,b.position.z),fallT,face:bi,flat:best,axisY:rest.y,sleeping:b.sleepState===CANNON.Body.SLEEPING,y:b.position.y};
 }
 if(process.argv[2]==='one'){ console.log(run({omega:+process.argv[3]||80,tilt:.05,damp:+process.argv[4]||.1,seed:1,log:true})); }

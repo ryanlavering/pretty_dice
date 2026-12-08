@@ -34,6 +34,12 @@ So the single convex hull with a shifted centre of mass is enough (the app's dic
 
 **Caveats**: cannon computes inertia from the bounding box, not the true shape, so the gyroscopic behaviour is approximate; the headless sim has no walls, no other dice, no tray bounds (a spinning dreidel travels: tip friction makes it walk); the 1/60 s step was fair, 1/120 s also (chi-square 2.5).
 
+**Owner decisions (2026-12-08)**: a 4-5 s spin is right for a typical throw; it should vary, sometimes up to about 8 s for a really good spin, sometimes a quick spin that fizzles at about 1 s or less. The dreidel may walk across the mat.
+
+**Spin variety** (`tools/dreidel-spike/variety.mjs`, 400 seeded throws, omega drawn log-normal around 62 rad/s clamped 6-105, tilt 0.04-0.44 skewed small): all 400 land on a side; time to rest p5 2.2 s, p25 2.7 s, median 4.5 s, p75 5.0 s, p95 7.1 s, max 12.5 s (3 under 2 s, 160 in 2-4 s, 200 in 4-6 s, 24 in 6-8 s, 13 over 8 s); faces 103/80/100/117 (chi-square 7.0, just under the 7.8 limit; a perfectly even run of this size should be below about 4). Knobs: **tilt** decides the quick fizzle (a big wobble falls in 1-3 s); **omega** decides the long tail (110+ rad/s runs 12 s or more, so cap it near 100 and let the flick strength choose omega within 6-105). Too few fizzles (1% under 2 s) and a few too-long spins (3% over 8 s) in this draw: widen the low end of omega and cap the long end before shipping. A first draw with a narrower spread (omega 70 x exp(0.45 N), tilt 0.05-0.30) gave p5 2.6 s, median 4.6 s, p95 6.4 s, max 10.3 s with no fizzles.
+
+**Walking**: with the 0.01 tip the dreidel travels a median 1.4 units from where it was dropped (p90 1.8, max 2.4), about one to two die widths, so the walk is natural and fits inside the tray; stronger translation damping would be needed only if it must stay put.
+
 ## 3. What the app needs (not built)
 
 1. A shape in the registry (`src/oddball.js`-style entry): the hull above, `read:'up'` (the face on top is the result, unlike the read-down dice), 4 side faces labelled from the glyph table; point and stem not labelled.
@@ -44,6 +50,5 @@ So the single convex hull with a shifted centre of mass is enough (the app's dic
 6. Grammar for naming specific sides (PD-251): e.g. a die whose faces are named (`nun gimel hey shin`) rather than numbered.
 
 ## 4. Open questions
-- Is a ~4-5 s spin acceptable? (Owner dislikes long tails; a higher initial tilt shortens it, or the tail could be fast-forwarded once the spin is below a threshold, but this keeps the fall natural.)
-- Should the dreidel walk across the mat or be kept near where it was dropped (stronger damping on translation)?
+- Answered: 4-5 s typical, 1-8 s range, walking is fine (see section 2). Still to tune: widen the fizzle end and cap the long end; map flick strength to omega.
 - Pey variant is out for now (owner). Gelt UI: coins vs numbers.
