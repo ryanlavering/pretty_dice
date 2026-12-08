@@ -1450,16 +1450,15 @@ const roomSwitch=()=>{ closeDrawer(); $(document.body.classList.contains('design
 /* PD-203: a double-click / double-tap / long-press on the menu button is the Design | Play switch; a single tap waits for a possible double (tapOrAdd, PD-142.38.40) */
 drawerTapCancel=tapOrAdd($('drawerbtn'),{single:()=>{ if(drawerEl.classList.contains('open')) closeDrawer(); else openDrawer(); },add:roomSwitch,slow:false});
 dset($('resetview'),'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>','Reset view'); $('resetview').onclick=()=>{ resetView(); closeDrawer(); };
-for(const id of ['snd','info','spinbtn']) $(id).addEventListener('click',closeDrawer);
+for(const id of ['snd','spinbtn']) $(id).addEventListener('click',closeDrawer);
 document.addEventListener('pointerdown',e=>{ if(drawerEl.classList.contains('open')&&!drawerEl.contains(e.target)) closeDrawer(); },true);
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&drawerEl.classList.contains('open')) closeDrawer(); });
 { const q=new URLSearchParams(location.search), want=q.get('pill'); let seen=false; try{ seen=sessionStorage.getItem('pd.drawerSeen')==='1'; }catch{}
   if(want==='1'||(want!=='0'&&!q.has('seed')&&!seen)){ try{ sessionStorage.setItem('pd.drawerSeen','1'); }catch{} setTimeout(()=>{ openDrawer(); setTimeout(closeDrawer,3200); },600); } }
 $('layout').onclick=()=>{ toggleFull(); closeDrawer(); }; $('paneclose').onclick=()=>setFull(true); $('paneopen').onclick=()=>setFull(false);
 { let on=false; try{ on=localStorage.getItem('prettydice.full')==='1'; }catch{} if(new URLSearchParams(location.search).get('full')) on=new URLSearchParams(location.search).get('full')==='1'; setFull(on,true); }
-$('hint').onclick=()=>{ $('hint').classList.remove('show'); $('info').classList.remove('on'); $('info').setAttribute('aria-expanded',false); };
 { const hp=mountHelp(); window.__help=hp; const hb=$('helpbtn'); dset(hb,'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.01"/></svg>','Help (F1)'); hb.onclick=()=>{ hp.open(); }; }   // issue #2: F1 or this button
-dset($('info'),ICON_I,'Hints'); $('info').onclick=()=>{ const on=$('hint').classList.toggle('show'); $('info').classList.toggle('on',on); $('info').setAttribute('aria-expanded',on); };
+
 $('loadjson').onclick=()=>$('jsonfile').click();
 const readText=f=>f.text?f.text():new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(new Error('Could not read file')); fr.readAsText(f); });
 $('jsonfile').onchange=async e=>{ const inp=e.target, f=inp.files[0]; if(!f) return;
