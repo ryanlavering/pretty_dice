@@ -241,7 +241,9 @@ export const sphereCfg=(n,opts={})=>({...SPHERE_DEFAULTS,...sphereParams(n),...(
 export function sphereDie(n,opts={}){ const {e,dc,fan,K,poles,spike=0}=sphereCfg(n,opts); const pts=truncatedSphere(sphereDiePlanes(n,e,dc,fan).planes,K); if(poles&&fan>0&&n>=5) pts.push(V(0,0,1+spike),V(0,0,-1-spike)); return spike?pts.map(p=>p.multiplyScalar(1/(1+spike))):pts; }   // a spike makes the pole the circumradius: scale so the die still has radius 1 (the numbered faces then sit at ds/(1+spike))   // poles: a sphere vertex at each end turns the flat polygon where the fan facets meet into a low cone of N triangles
 
 /* ---------- dreidel (docs/design/dreidel-spike.md): a square block with a pyramid point, spun like a top; the side face on TOP is the result ---------- */
-export const DREIDEL_DEFAULTS={ a:.45, h:1, p:.8, tip:.01, stemL:.5, stemR:.09, round:false, ro:1.02 };   // block half-width, block height, pyramid depth, flat tip half-width (all in spike units), stem size (mass only); round: a spherical bottom of radius ro*a instead of the pyramid point (its centre sits below the centre of mass, so the die is a tippe-top style round-bottomed spinner that tips when it slows)
+export const DREIDEL_DEFAULTS={ a:.45, h:1, p:.8, tip:.01, stemL:.5, stemR:.09, round:false, ro:1 };   // block half-width, block height, pyramid depth, flat tip half-width (all in spike units), stem size (mass only); round: a spherical bottom of radius ro*a instead of the pyramid point (its centre sits below the centre of mass, so the die is a tippe-top style round-bottomed spinner that tips when it slows)
+/** The drawn point is a little blunter than the collider's (tip .002): a face that small cannot take a rounded edge (the strips and vertex patches collapse into a blob), a real dreidel's point is blunt anyway. Same topology, so the faces match the collider's. */
+export const DREIDEL_DISPLAY_TIP=.06;
 export const DREIDEL_LETTERS=['\u05E0','\u05D2','\u05D4','\u05E9'];   // nun gimel hey shin: value 1..4 (games/dreidel.js FACES), by side-face azimuth
 export const DREIDEL_NAMES=['nun','gimel','hey','shin'];
 /* Slice integration of the solid (block + point or dome + stem) in base coordinates (z up from the block base): volume, centre of mass height and the two moments of inertia about the centre of mass. */
@@ -262,13 +264,17 @@ export const dreidelStem=o=>{ const c=dreidelCfg(o); return {z0:c.h-c.yc,z1:c.h-
 /** Hull vertices of the dreidel: axis on z (block top at +z, point at -z), origin at the centre of mass of block + point + stem (the stem is not part of the collider). */
 export function dreidelVerts(o={}){
   const c=dreidelCfg(o), {a,h,p,tip,yc}=c, pts=[];
-  if(c.round){ const m=dreidelMass(c), K=5, J=16, phi0=Math.asin(Math.min(1,a/m.rho));
+  if(c.round){ const m=dreidelMass(c), K=8, J=16, phi0=Math.asin(Math.min(1,a/m.rho));   // rings crowd toward the bottom (angle ~ k^2): a big flat patch under the point would scrub the spin like a flat foot
     for(const sx of [-1,1]) for(const sy of [-1,1]) pts.push(V(sx*a,sy*a,h-yc), V(sx*a,sy*a,-yc));
-    pts.push(V(0,0,m.zs-m.rho-yc)); for(let k=1;k<=K;k++){ const ph=phi0*k/K; for(let j=0;j<J;j++){ const th=6.283185307*j/J; pts.push(V(m.rho*Math.sin(ph)*Math.cos(th),m.rho*Math.sin(ph)*Math.sin(th),m.zs-m.rho*Math.cos(ph)-yc)); } }
+    pts.push(V(0,0,m.zs-m.rho-yc)); for(let k=1;k<=K;k++){ const ph=phi0*(k/K)*(k/K); for(let j=0;j<J;j++){ const th=6.283185307*j/J; pts.push(V(m.rho*Math.sin(ph)*Math.cos(th),m.rho*Math.sin(ph)*Math.sin(th),m.zs-m.rho*Math.cos(ph)-yc)); } }
     return pts; }
   for(const sx of [-1,1]) for(const sy of [-1,1]) pts.push(V(sx*a,sy*a,h-yc), V(sx*a,sy*a,-yc), V(sx*tip,sy*tip,-p-yc));
   return pts;
 }
+/** Round bottom as a true sphere collider: {block: the 8 corners of the block (model units, origin at the centre of mass), r, zc: the sphere radius and its centre height}. A faceted dome gives the mat a whole patch of contact points on a hard landing (each one scrubs spin); a sphere gives one point, like the real thing. Null for the pointed dreidel. */
+export function dreidelCollider(o={}){ const c=dreidelCfg({round:true,...o}), m=dreidelMass(c), pts=[];
+  for(const sx of [-1,1]) for(const sy of [-1,1]) pts.push(V(sx*c.a,sy*c.a,c.h-c.yc), V(sx*c.a,sy*c.a,-c.yc));
+  return {block:pts,r:m.rho*.96,zc:m.zs-c.yc}; }   // a hair under the block half-width so the sphere never sticks out of a side face (a die lying on a side would rest on the bulge and read as leaning)
 const dreidelSide=f=>Math.abs(f.n.z)<1e-6;
 export const dreidelLabels=faces=>longLabels(faces,dreidelSide,1);
 export const dreidelEdges=faces=>{ const lab=dreidelLabels(faces); return faces.map((f,i)=>lab[i]==null?null:[{txt:DREIDEL_LETTERS[lab[i]-1],ang:90,r:0,size:1.7}]); };
@@ -373,7 +379,7 @@ export function makeOddballs(hull, trapezohedron, dipyramid){
   const mapped=(id,verts,labels,mult)=>variant(id,{label:id.split('~')[0]+' on '+id.split('~')[1]+' (mapped)',family:'mapped',read:'up',verts:keep(verts),labels,mult});
   const prism=variant('d7~prism',{label:'d7 pentagonal prism',family:'odd',prismKind:true,read:'down',layout:'edges',unequal:true,nfaces:7,verts:keep(()=>prismVerts(5,PRISM_HH)),labels:range(1,7),labelFaces:prismLabels,edgeNumbers:prismEdges});
   const dreidelRound=variant('d4~dreidelround',{label:'Round-bottom dreidel (tips when it slows)',family:'dreidel',dreidel:true,dreidelRound:true,smooth:true,read:'up',layout:'edges',nfaces:4,verts:()=>dreidelVerts({round:true}),labels:range(1,10),labelFaces:dreidelLabels,edgeNumbers:dreidelEdges});
-  const dreidel=variant('d4~dreidel',{label:'Dreidel (nun gimel hey shin)',family:'dreidel',dreidel:true,read:'up',layout:'edges',nfaces:4,verts:()=>dreidelVerts(),labels:range(1,10),labelFaces:dreidelLabels,edgeNumbers:dreidelEdges});
+  const dreidel=variant('d4~dreidel',{label:'Dreidel (nun gimel hey shin)',family:'dreidel',dreidel:true,read:'up',layout:'edges',nfaces:4,verts:()=>dreidelVerts(),displayVerts:()=>dreidelVerts({tip:DREIDEL_DISPLAY_TIP}),labels:range(1,10),labelFaces:dreidelLabels,edgeNumbers:dreidelEdges});
   const list=[
     {id:'d2',sides:2,label:'d2 coin',family:'odd',read:'up',verts:keep(()=>coin()),labels:range(1,50),labelFaces:coinLabels},
     {id:'d2~square',variantOf:'d2',variant:'square',sides:2,label:'d2 coin, square edge',family:'odd',read:'up',verts:keep(()=>coin({bevelDeg:90})),labels:range(1,26),labelFaces:coinLabels},
