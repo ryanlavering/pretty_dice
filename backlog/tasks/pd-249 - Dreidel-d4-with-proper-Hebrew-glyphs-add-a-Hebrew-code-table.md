@@ -23,3 +23,4 @@ A dreidel is a four-sided spinner (nun, gimel, hey, shin; in Israel, pey instead
 ## Owner decisions (2026-12-07)
 - Keep shin; no pey variant for now.
 - Will probably need a grammar for naming specific sides.
+- Rolling: a dreidel roll adds a lot of spin from an up-down (upright) start as we "toss" it, so it needs its own launch: a strong spin about its long axis, started standing, rather than the usual tumble throw.
