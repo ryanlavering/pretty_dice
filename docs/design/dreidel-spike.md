@@ -77,3 +77,9 @@ Changes:
 - Rare: a fast spin can flip and end inverted on the block's top face (a tippe-top flip); it is flagged as a lean like any cocked die (about 1 in 30).
 - Fonts: the letters follow the die font. Cinzel, Metamorphous and Uncial use "fancy" (Suez One, SIL OFL, 2.2 KB subset, `vendor/fonts/PDHebrewFancy-*.ttf`); Inter, Georgia and Courier use "plain" (DejaVu Sans Bold subset). Two faces only, because we embed just four letters.
 - Round bottom: `?shape=dreidelround` / `d4~dreidelround`: the block on a spherical bottom (radius 1.2 a, sphere centre below the centre of mass, so it is a tippe-top style spinner that tips when it slows). Experimental: it settles (end median ~3 s), but the faces are NOT fair yet (hey about 45%): the +y side of the model ends up more often; cause not found (not the gyro step, not the friction). Needs a look before it is offered in the picker.
+
+## 7. Owner review round 3 (2026-12-08): round bottom, tip, solid stem
+
+- Round bottom is now a hemisphere (`ro` 1.02 a, centre of the sphere just below the block base, the centre of mass well above it) so it is tippier; shaded smooth. Still unfair on faces (hey ~45%); 4 of 150 lean. Experimental.
+- Tip: edge rounding for dreidels is x0.5 (x0.25 was too sharp, x1 made a stub), so the point has a small rounding.
+- The stem is solid: a `Box` shape on the same body (offset along the long axis; the temporary centre-of-mass offset moves both shapes). Before, a dreidel could end inverted on the block top with the spindle through the mat; now it cannot (it rests on the stem end at best, which is a lean and topples). 150 seeded spins: 0 leans, faces 35/35/41/39, median 3.6 s.

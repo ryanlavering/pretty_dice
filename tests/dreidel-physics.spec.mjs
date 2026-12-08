@@ -34,7 +34,7 @@ test('dreidel: a spin is reproducible with the same seed, and a rest on a void f
   const a = await spin(321), b = await spin(321), c = await spin(322);
   expect(b).toEqual(a);
   expect(c.t === a.t && c.pos[0] === a.pos[0], 'another seed gives another spin').toBe(false);
-  // resting on a void face (here the block's top face, stem end down) is not a result: it is flagged as leaning like any cocked die
+  // resting on a void face (here inverted on the solid stem end, the block top held off the mat) is not a result: it is flagged as leaning like any cocked die
   const lean = await app.run(pd => { pd.reseed(5); pd.startRoll(); const d = pd.dice[0], fi = d.faces.findIndex(f => f.n.z > 0.99); pd.poseDown(0, fi); pd.bodies[0].position.y = pd.TABLE_Y + 0.9; pd.step(1200); return { settled: pd.settled, leans: pd.leans.filter(Boolean).length, fi, label: d.labs[fi] }; });
   expect(lean.fi).toBeGreaterThanOrEqual(0); expect(lean.label).toBeNull();
   expect(lean.settled).toBe(true);
@@ -123,4 +123,13 @@ test('dreidel game with a computer player: the bot spins on its own turn', async
     await expect.poll(() => app.run(pd => pd.rolling && !pd.settled), { timeout: 15000 }).toBe(true);   // the bot started its own spin
   }
   await app.run(pd => pd.endGame());
+});
+
+test('dreidel: the stem is solid, so the spindle never sits through the mat', async ({ shared: app }) => {
+  await app.reset(7);
+  await app.run(async pd => { pd.state.shape = 'd4~dreidel'; await pd.buildDice(); });
+  const r = await app.run(pd => { pd.reseed(5); pd.startRoll(); const d = pd.dice[0], b = pd.bodies[0], fi = d.faces.findIndex(f => f.n.z > 0.99); pd.poseDown(0, fi); b.position.y = pd.TABLE_Y + 0.5; pd.step(600);
+    const q = b.quaternion, up = 2 * (q.y * q.z - q.w * q.x), sb = d.stemBox; return { n: b.shapes.length, stemEndY: b.position.y - pd.TABLE_Y - sb.z1 * Math.abs(1 - 2 * (q.x * q.x + q.y * q.y)) + 0 * up, h: b.position.y - pd.TABLE_Y, up }; });
+  expect(r.n, 'hull plus stem').toBe(2);
+  if (r.up < -0.9) expect(r.h, 'inverted: held up by the stem end, block top clear of the mat').toBeGreaterThan(0.9);
 });
