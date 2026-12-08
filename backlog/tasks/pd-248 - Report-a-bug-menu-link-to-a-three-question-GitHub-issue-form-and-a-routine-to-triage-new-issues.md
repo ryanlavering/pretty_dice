@@ -34,3 +34,9 @@ Sketch (to confirm when taken up):
 - [ ] #3 Version and device context are prefilled and visible before submit
 - [ ] #4 A documented way to find new issues and turn them into cards
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Branch worktree-agent-a9a806da3ad163744 (from main). Menu link #bugbtn (anchor, target=_blank) in the utilities drawer before Hints; issue form .github/ISSUE_TEMPLATE/bug.yml (did/saw/expected plus a prefilled, editable context field); config.yml disables blank issues. Context (version, engine, room, screen, pointer, browser) is built into the href on hover/focus/touch/click. Triage routine documented in docs/design/bug-report-triage.md (no trigger scheduled). Spec: tests/report-bug.spec.mjs. Open: copy-report-text fallback not built; APP_VERSION in src/main.js must be bumped at release; blank_issues_enabled false is a choice for the owner to confirm.
+<!-- SECTION:NOTES:END -->
