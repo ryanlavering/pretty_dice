@@ -1461,8 +1461,8 @@ $('layout').onclick=()=>{ toggleFull(); closeDrawer(); }; $('paneclose').onclick
 /* PD-248: Report a bug = a plain link (the artifact viewer only opens other sites by <a target=_blank>) to the GitHub issue form; the href is refreshed on hover/focus/touch so the prefilled context (version, room, screen, browser) is current. Nothing is sent until the user submits on GitHub. */
 { const BUG_URL='https://github.com/ryanlavering/pretty_dice/issues/new', APP_VERSION='4.3', a=$('bugbtn');
   dset(a,'<svg viewBox="0 0 24 24"><path d="M9 8V6.5a3 3 0 0 1 6 0V8M7 8h10v6a5 5 0 0 1-10 0zM12 11v8M7 12H3.5M17 12h3.5M7.5 16.5 4.5 18.5M16.5 16.5l3 2M7.5 8.5 5 6.5M16.5 8.5 19 6.5"/></svg>','Report a bug');
-  const href=()=>{ const room=document.body.classList.contains('design')?'Design':'Play', ua=(navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/)||['unknown'])[0], touch=matchMedia('(pointer:coarse)').matches?'touch':'mouse';
-    const ctx=`Version: ${APP_VERSION} (engine ${ENGINE_VERSION})\nRoom: ${room}\nScreen: ${innerWidth}x${innerHeight}, ${touch}\nBrowser: ${ua}`;
+  const href=()=>{ const room=document.body.classList.contains('design')?'Design':'Play', ua=(navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/)||['unknown'])[0], touch=matchMedia('(pointer:coarse)').matches?'touch':'mouse', dev=touch==='touch'?'mobile':'desktop';
+    const ctx=`Version: ${APP_VERSION} (engine ${ENGINE_VERSION})\nDevice: ${dev}\nRoom: ${room}\nScreen: ${innerWidth}x${innerHeight}, ${touch}\nBrowser: ${ua}`;
     return BUG_URL+'?'+new URLSearchParams({template:'bug.yml',context:ctx}).toString(); };
   const upd=()=>{ a.href=href(); }; upd(); for(const ev of ['pointerenter','pointerdown','focus','touchstart']) a.addEventListener(ev,upd,{passive:true}); a.addEventListener('click',()=>{ upd(); setTimeout(closeDrawer,0); }); }
 $('loadjson').onclick=()=>$('jsonfile').click();

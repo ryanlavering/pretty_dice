@@ -11,6 +11,7 @@ test('@quick Report a bug is a new-tab link to the issue form with version and d
   expect(u.searchParams.get('template')).toBe('bug.yml');
   const ctx = u.searchParams.get('context');
   expect(ctx).toMatch(/Version: 4\.3 \(engine e\d+\)/);
+  expect(ctx).toMatch(/Device: (desktop|mobile)/);
   expect(ctx).toMatch(/Room: (Design|Play)/);
   expect(ctx).toMatch(/Screen: \d+x\d+/);
   expect(ctx).not.toMatch(/@/);
