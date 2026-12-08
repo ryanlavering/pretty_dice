@@ -1,0 +1,42 @@
+// PD-244: debug controls (?debug): wall opacity, per-combo wall sliders, paint of tray + skirt, clipboard capture. Off by default and no physics change.
+import { test, expect } from './helpers/app.mjs';
+
+test('@quick no debug panel and no overlay without ?debug', async ({ app }) => {
+  await app.open({ query: 'oddball&shape=custom&notation=1d6', seed: 3 });
+  expect(await app.page.locator('#dbgpanel').count()).toBe(0);
+  expect(await app.run(pd => pd.debugCtl.group)).toBeNull();
+});
+
+test('@quick debug panel: off by default, paint matches the physics bounds and follows a resize, sliders override per combo', async ({ app }) => {
+  await app.open({ query: 'oddball&debug=1&shape=custom&notation=1d6', seed: 3 });
+  const p = app.page;
+  await expect(p.locator('#dbgpanel')).toBeVisible();
+  expect(await p.locator('#dbgpaint').isChecked()).toBe(false);
+  expect(await p.locator('#dbgop').inputValue()).toBe('0');
+  const r0 = await app.run(pd => { const o = pd.simRoll({ rerolls: 0 }); return { w: o.rollWall, h: o.rollHalf, g: pd.debugCtl.group }; });
+  expect(r0.g, 'nothing drawn by default').toBeNull();
+  await p.locator('#dbgpaint').check();
+  const a = await app.run(pd => { const g = pd.debugCtl.group, box = n => { const q = g.getObjectByName(n).geometry.parameters; return [q.width, q.height]; }; return { tray: box('dbgTray'), skirt: box('dbgSkirt') }; });
+  expect(a.tray[0]).toBeCloseTo(2 * r0.h.x, 3); expect(a.tray[1]).toBeCloseTo(2 * r0.h.z, 3);
+  expect(a.skirt[0]).toBeCloseTo(2 * (r0.h.x + r0.w.apron), 3); expect(a.skirt[1]).toBeCloseTo(2 * (r0.h.z + r0.w.apron), 3);
+  // opacity adds wall meshes
+  await p.locator('#dbgop').evaluate(e => { e.value = '0.5'; e.dispatchEvent(new Event('input')); });
+  expect(await app.run(pd => pd.debugCtl.group.children.length)).toBeGreaterThan(2);
+  // a bigger roll resizes the tray and the overlay follows
+  await app.open({ query: 'oddball&debug=1&shape=custom&notation=9d6', seed: 3 });
+  const r1 = await app.run(pd => { const o = pd.simRoll({ rerolls: 0 }); const m = pd.debugCtl.group.getObjectByName('dbgTray'); return { h: o.rollHalf, w: m.geometry.parameters.width }; });
+  expect(r1.h.x).toBeGreaterThan(r0.h.x); expect(r1.w).toBeCloseTo(2 * r1.h.x, 3);
+  // sliders: override for this combo only, applied to the next roll
+  await p.locator('#dbgapron').evaluate(e => { e.value = '2.5'; e.dispatchEvent(new Event('input')); });
+  expect(await app.run(pd => pd.simRoll({ rerolls: 0 }).rollWall.apron)).toBeCloseTo(2.5, 5);
+  await app.open({ query: 'oddball&debug=1&shape=custom&notation=1d6', seed: 3 });
+  expect(await app.run(pd => pd.simRoll({ rerolls: 0 }).rollWall.apron), 'another combo keeps the default').toBeCloseTo(r0.w.apron, 5);
+});
+
+test('@quick capture returns the layout and copies to the clipboard (or reports the failure)', async ({ app }) => {
+  await app.open({ query: 'oddball&debug=1&shape=custom&notation=2d6', seed: 3 });
+  const c = await app.run(pd => { pd.simRoll({ rerolls: 0 }); return pd.debugCtl.capture(); });
+  expect(c.combo).toContain('2d6'); expect(c.dice.length).toBe(2); expect(c.wall.apron).toBeGreaterThan(0); expect(c.engine).toMatch(/^e\d+$/);
+  await app.page.locator('#dbgcopy').click();
+  await expect(app.page.locator('#dbgstat')).toHaveText(/Copied|Copy failed/);
+});
