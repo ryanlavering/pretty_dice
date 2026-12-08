@@ -49,12 +49,13 @@ export function mountExportPanel(host, ctx){
   btn.onclick=()=>{ const open=panel.hidden; panel.hidden=!open; btn.setAttribute('aria-expanded',String(open)); if(open) fill(); };
   dieSel.onchange=syncSize; fmt.onchange=setC.onchange=syncFmt; orient.onchange=syncOrient;
   size.onchange=()=>{ const v=parseFloat(size.value); ctx.setSizeMm(cur(), Number.isFinite(v)&&v>=5?Math.min(200,v):null); syncSize(); };
+  const busy=t=>{ status.textContent=''; const sp=el('span',{class:'exp3dspin','aria-hidden':'true'}); status.append(sp,t); };   // a small spinner while the build runs
   go.onclick=async()=>{
-    go.disabled=true; warn.textContent=''; status.textContent='Loading the 3D engine and building the solid (a few seconds)...';
+    go.disabled=true; warn.textContent=''; busy('Loading the 3D engine and building the solid (a few seconds)...');
     try{
-      await new Promise(r=>setTimeout(r,30));
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,0))));   // two frames: the spinner is on screen before the heavy build blocks the page
       if(fmt.value==='3mf'){
-        const r=await run3mf({set:setC.checked,index:cur(),orient:orient.value,tipFlat:flat.checked,depth:parseFloat(depth.value)||undefined,grow:parseFloat(grow.value),hints:hintC.checked,numerals:numC.checked,progress:t=>{ status.textContent=t; }},ctx);
+        const r=await run3mf({set:setC.checked,index:cur(),orient:orient.value,tipFlat:flat.checked,depth:parseFloat(depth.value)||undefined,grow:parseFloat(grow.value),hints:hintC.checked,numerals:numC.checked,progress:t=>{ busy(t); }},ctx);
         status.textContent=`${r.count} die${r.count>1?'s':''}, ${r.objects} objects, ${r.triangles} triangles, ${(r.bytes.length/1e6).toFixed(2)} MB.`; warn.textContent=r.warnings.join(' ');
         const d=await deliver(r.filename,r.bytes); if(d.savedAs) status.textContent+=/\.zip$/.test(d.savedAs)?` Saved as ${d.savedAs} (the viewer saves a zip; unzip it to get the 3MF).`:` Saved as ${d.savedAs}.`; if(d.error&&d.error!=='declined') warn.textContent+=` Save problem: ${d.error}`;
         go.disabled=false; return; }
