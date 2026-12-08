@@ -21,3 +21,5 @@ Owner artifact comment 2026-12-08: export runs a lot of code and pauses the UI. 
 - Needs: OffscreenCanvas or a pre-rendered ink bitmap, the manifold module and wasm bytes reachable from the worker (the import map and the DOM #manifold-wasm block are not visible there; single-file and artifact builds need a blob/data URL worker), plain-data input instead of ctx.dice() objects, progress messages for the status line, and a main-thread fallback when workers or WebAssembly are blocked.
 - Cheaper interim: show a spinner before the build starts and yield between steps (run3mf already yields between dice).
 - Keep the __pd.exportSolid test hook and the export specs working.
+
+- Owner 2026-12-08: do the cheap interim now (done: spinner + two-frame yield before the build, f234d1b); the full worker comes later (this card stays To Do).
