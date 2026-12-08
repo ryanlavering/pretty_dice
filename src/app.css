@@ -316,3 +316,5 @@ body #qbar.storyq .dact button.rbtn{flex:1 1 44px;max-width:72px;min-width:44px;
 #help .hlp-ex td{padding:3px 12px 3px 0;vertical-align:top} #help code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:5px;font-family:ui-monospace,monospace}
 @media (min-width:641px){ #help .hlp-box{height:min(640px,100%)} }   /* desktop: the box keeps one size whichever topic is selected on the left */
 @media (max-width:640px){ #help .hlp-main{flex-direction:column} #help .hlp-nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);min-width:0} #help .hlp-dl{grid-template-columns:1fr} #help .hlp-dl dd{margin-bottom:6px} }
+
+#help h4{margin:12px 0 6px;font-size:13px} #help .hlp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;margin-bottom:8px} #help .hlp-g{position:relative;aspect-ratio:1;background:rgba(255,255,255,.05);border-radius:8px;padding:6px} #help .hlp-g svg{width:100%;height:100%;display:block} #help .hlp-g small{position:absolute;left:3px;top:1px;font-size:9px;color:var(--dim);line-height:1}

@@ -1,5 +1,6 @@
 // In-app help (issue #2): F1 or the ? button opens it, Esc closes. Plain data -> DOM, no innerHTML, so nothing in here can be an injection path. Keep the grammar sections in step with parseNotation (src/main.js) and parseFaceBlock (src/faces.js).
 import { PACK_LIST } from './story.js';
+import { PACKS } from './story-packs.js';
 
 const ex=(code,says)=>({code,says});
 const GRAMMAR=[
@@ -35,13 +36,24 @@ const TABLE=[
 const el=(t,props,...kids)=>{ const e=document.createElement(t); if(props) Object.assign(e,props); e.append(...kids.filter(k=>k!=null)); return e; };
 const dl=rows=>el('dl',{className:'hlp-dl'},...rows.flatMap(([k,v])=>[el('dt',null,k),el('dd',null,v)]));
 
+const NS='http://www.w3.org/2000/svg';
+function packGrid(id){
+  const pk=PACKS.find(p=>p.id===id), g=el('div',{className:'hlp-grid'});
+  (pk?pk.glyphs:[]).forEach((x,i)=>{
+    const svg=document.createElementNS(NS,'svg'); svg.setAttribute('viewBox',x.vb); svg.setAttribute('aria-label',x.id);
+    const path=document.createElementNS(NS,'path'); path.setAttribute('d',x.path); path.setAttribute('fill','currentColor'); svg.append(path);
+    g.append(el('div',{className:'hlp-g',title:x.id},svg,el('small',null,String(i+1))));
+  });
+  return g;
+}
+
 function sections(){
   return [
     ['roll','Rolling dice',[el('p',null,'Type a roll in the dock box and press Roll (or press R), or tap a preset chip. The Table tab sets up the dice; the Log tab keeps the history.'),
       el('h3',null,'Roll grammar'),dl(GRAMMAR),
       el('h3',null,'Examples'),el('table',{className:'hlp-ex'},...EXAMPLES.map(x=>el('tr',null,el('td',null,el('code',null,x.code)),el('td',null,x.says))))]],
     ['faces','Custom faces and packs',[el('p',null,'A face block {pack#seed} replaces the numbers with glyphs. The roll result reads as the glyph name, and a story line is built from the glyphs that came up.'),
-      el('h3',null,'Glyph packs'),dl(PACK_LIST.map(p=>[p.id,`${p.name} (${p.count} glyphs)`])),
+      el('h3',null,'Glyph packs'),el('p',null,'Small numbers are the position in the pack (what !ordered uses).'),...PACK_LIST.flatMap(p=>[el('h4',null,`${p.id}: ${p.name} (${p.count} glyphs)`),packGrid(p.id)]),
       el('p',null,'Natural 20 / natural 1 effects are off for a glyph d20: its faces are not numbers.')]],
     ['keys','Keys and gestures',[el('h3',null,'Keyboard'),dl(KEYS),el('h3',null,'Mouse and touch'),dl(MOUSE)]],
     ['table','Table settings',[dl(TABLE),el('p',null,'More dice (under the shape buttons) opens a two-column picker: sides on the left, variants on the right. Tap selects; double-click or long press adds one to the formula.')]],
