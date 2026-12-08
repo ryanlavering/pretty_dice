@@ -151,7 +151,7 @@ export function botMove(s, opts = {}, api) {
     case 'pig': return pigMove(s);
     case 'shutbox': return shutboxMove(s, api);
     case 'shipcaptain': return shipMove(s, api);
-    case 'bunco': return { type: 'roll' };
+    case 'bunco': case 'dreidel': return { type: 'roll' };
     case 'liarsdice': return liarsMove(s, api, seat, rng);
     case 'story': return storyMove(s, rng, opts);
   }
