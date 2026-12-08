@@ -6,12 +6,15 @@ import { build3mf, layoutGrid, SET_LIMIT, SET_GAP_MM } from './export-3mf.js';
 const b64=u8=>{ let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s); };
 const el=(tag,attrs={},...kids)=>{ const e=document.createElement(tag); for(const [k,v] of Object.entries(attrs)){ if(k==='style') e.style.cssText=v; else if(k==='text') e.textContent=v; else e.setAttribute(k,v); } kids.forEach(c=>e.append(c)); return e; };
 
-/** Hand the file to the user. In a claude.ai artifact the viewer never allows a plain download: the `downloads` capability saves allow-listed extensions only (zip, not stl), so the STL goes in a zip there. Elsewhere a normal download link. Records the last hand-off in window.__lastExport for tests. */
+/** Hand the file to the user. In a claude.ai artifact the viewer never allows a plain download: the `downloads` capability saves allow-listed extensions only (zip, not stl), so the STL goes in a zip there unless the viewer starts accepting stl (the bare file is tried first). Elsewhere a normal download link. Records the last hand-off in window.__lastExport for tests. */
 export async function deliver(filename, bytes){
   const rec=window.__lastExport={filename,bytes:bytes.length,via:null};
   try{
     const cl=window.claude, dl=cl&&cl.use?await cl.use('downloads'):null;
-    if(dl&&dl.save){ const zn=filename.replace(/\.(stl|3mf)$/,'.zip'); const z=zipStore([{name:filename,data:bytes}]); rec.via='claude.downloads'; rec.savedAs=zn; await dl.save({filename:zn,data:new Blob([z],{type:'application/zip'})}); return rec; }
+    if(dl&&dl.save){
+      try{ rec.via='claude.downloads'; rec.savedAs=filename; await dl.save({filename,data:new Blob([bytes],{type:/\.3mf$/.test(filename)?'model/3mf':'model/stl'})}); return rec; }   // the bare file first: if the viewer's allow-list ever takes stl/3mf, no zip is needed
+      catch(e){ if(!e||(e.code!=='rejected_extension'&&e.code!=='extension_not_enabled')) throw e; rec.savedAs=null; }
+      const zn=filename.replace(/\.(stl|3mf)$/,'.zip'); const z=zipStore([{name:filename,data:bytes}]); rec.via='claude.downloads'; rec.savedAs=zn; await dl.save({filename:zn,data:new Blob([z],{type:'application/zip'})}); return rec; }
   }catch(e){ rec.error=e&&(e.code||e.message)||String(e); if(e&&e.code==='declined') return rec; }
   const url=URL.createObjectURL(new Blob([bytes],{type:/\.3mf$/.test(filename)?'model/3mf':'model/stl'})); rec.via='download-link'; rec.url=url;
   if(!window.__noDownload){ const a=document.createElement('a'); a.href=url; a.download=filename; document.body.append(a); a.click(); a.remove(); }
@@ -53,12 +56,12 @@ export function mountExportPanel(host, ctx){
       if(fmt.value==='3mf'){
         const r=await run3mf({set:setC.checked,index:cur(),orient:orient.value,tipFlat:flat.checked,depth:parseFloat(depth.value)||undefined,grow:parseFloat(grow.value),hints:hintC.checked,numerals:numC.checked,progress:t=>{ status.textContent=t; }},ctx);
         status.textContent=`${r.count} die${r.count>1?'s':''}, ${r.objects} objects, ${r.triangles} triangles, ${(r.bytes.length/1e6).toFixed(2)} MB.`; warn.textContent=r.warnings.join(' ');
-        const d=await deliver(r.filename,r.bytes); if(d.savedAs) status.textContent+=` Saved as ${d.savedAs} (the viewer saves a zip; unzip it to get the 3MF).`; if(d.error&&d.error!=='declined') warn.textContent+=` Save problem: ${d.error}`;
+        const d=await deliver(r.filename,r.bytes); if(d.savedAs) status.textContent+=/\.zip$/.test(d.savedAs)?` Saved as ${d.savedAs} (the viewer saves a zip; unzip it to get the 3MF).`:` Saved as ${d.savedAs}.`; if(d.error&&d.error!=='declined') warn.textContent+=` Save problem: ${d.error}`;
         go.disabled=false; return; }
       const r=await runExport({index:cur(),size:ctx.sizeMm(cur())??undefined,orient:orient.value,tipFlat:flat.checked,depth:parseFloat(depth.value)||undefined},ctx);
       const s=r.stats; status.textContent=`${s.name}: ${s.dims.map(v=>v.toFixed(1)).join(' x ')} mm, ${s.triangles} triangles, ${(s.bytes/1e6).toFixed(2)} MB, ${s.orient==='tip'?'tip down':'flat face down'}, ${(s.ms/1000).toFixed(1)} s. ${r.note||''}`;
       warn.textContent=r.warnings.join(' ');
-      const d=await deliver(r.filename,r.stl); if(d.savedAs) status.textContent+=` Saved as ${d.savedAs} (the viewer saves a zip; unzip it to get the STL).`; if(d.error&&d.error!=='declined') warn.textContent+=` Save problem: ${d.error}`;
+      const d=await deliver(r.filename,r.stl); if(d.savedAs) status.textContent+=/\.zip$/.test(d.savedAs)?` Saved as ${d.savedAs} (the viewer saves a zip; unzip it to get the STL).`:` Saved as ${d.savedAs}.`; if(d.error&&d.error!=='declined') warn.textContent+=` Save problem: ${d.error}`;
     }catch(e){ status.textContent=''; warn.textContent='Export failed: '+(e&&e.message||e); }
     go.disabled=false;
   };

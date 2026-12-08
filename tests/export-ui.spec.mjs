@@ -33,13 +33,21 @@ for (const vp of [{ width: 390, height: 740 }, { width: 1280, height: 800 }]) {
       await page.selectOption('#exp3dfmt', 'stl'); await expect(page.locator('#exp3dhints')).toBeHidden();
     });
 
-    test('artifact viewer: the downloads capability gets a zip holding the STL', async ({ app, page }) => {
-      await page.addInitScript(() => { window.claude = { use: async n => n === 'downloads' ? { save: async r => { window.__saved = { filename: r.filename, size: r.data.size }; return { status: 'saved' }; } } : null }; });
+    test('artifact viewer (allow-list has zip, not stl): the downloads capability gets a zip holding the STL', async ({ app, page }) => {
+      await page.addInitScript(() => { window.claude = { use: async n => n === 'downloads' ? { save: async r => { if (/\.(stl|3mf)$/.test(r.filename)) throw { code: 'rejected_extension', message: 'not allowed' }; window.__saved = { filename: r.filename, size: r.data.size }; return { status: 'saved' }; } } : null }; });
       await app.open({ query: 'shape=d6' });
       const btn = page.locator('#exp3d'); await btn.scrollIntoViewIfNeeded(); await btn.click(); await page.locator('#exp3dgo').scrollIntoViewIfNeeded(); await page.click('#exp3dgo');
       await page.waitForFunction(() => window.__saved, null, { timeout: 60_000 });
       const sv = await page.evaluate(() => window.__saved); expect(sv.filename).toMatch(/^pretty-dice-d6-16mm\.zip$/); expect(sv.size).toBeGreaterThan(5000);
       await expect(page.locator('#exp3dstatus')).toContainText('unzip');
+    });
+    test('artifact viewer that accepts stl: the bare STL is saved, no zip', async ({ app, page }) => {
+      await page.addInitScript(() => { window.claude = { use: async n => n === 'downloads' ? { save: async r => { window.__saved = { filename: r.filename, size: r.data.size }; return { status: 'saved' }; } } : null }; });
+      await app.open({ query: 'shape=d6' });
+      const btn = page.locator('#exp3d'); await btn.scrollIntoViewIfNeeded(); await btn.click(); await page.locator('#exp3dgo').scrollIntoViewIfNeeded(); await page.click('#exp3dgo');
+      await page.waitForFunction(() => window.__saved, null, { timeout: 60_000 });
+      const sv = await page.evaluate(() => window.__saved); expect(sv.filename).toMatch(/^pretty-dice-d6-16mm\.stl$/); expect(sv.size).toBeGreaterThan(5000);
+      await expect(page.locator('#exp3dstatus')).not.toContainText('unzip');
     });
   });
 }
