@@ -1458,7 +1458,13 @@ addEventListener('keydown',e=>{ if(e.key==='Escape'&&drawerEl.classList.contains
 $('layout').onclick=()=>{ toggleFull(); closeDrawer(); }; $('paneclose').onclick=()=>setFull(true); $('paneopen').onclick=()=>setFull(false);
 { let on=false; try{ on=localStorage.getItem('prettydice.full')==='1'; }catch{} if(new URLSearchParams(location.search).get('full')) on=new URLSearchParams(location.search).get('full')==='1'; setFull(on,true); }
 { const hp=mountHelp(); window.__help=hp; const hb=$('helpbtn'); dset(hb,'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.6v.01"/></svg>','Help (F1)'); hb.onclick=()=>{ hp.open(); }; }   // issue #2: F1 or this button
-
+/* PD-248: Report a bug = a plain link (the artifact viewer only opens other sites by <a target=_blank>) to the GitHub issue form; the href is refreshed on hover/focus/touch so the prefilled context (version, room, screen, browser) is current. Nothing is sent until the user submits on GitHub. */
+{ const BUG_URL='https://github.com/ryanlavering/pretty_dice/issues/new', APP_VERSION='4.3', a=$('bugbtn');
+  dset(a,'<svg viewBox="0 0 24 24"><path d="M9 8V6.5a3 3 0 0 1 6 0V8M7 8h10v6a5 5 0 0 1-10 0zM12 11v8M7 12H3.5M17 12h3.5M7.5 16.5 4.5 18.5M16.5 16.5l3 2M7.5 8.5 5 6.5M16.5 8.5 19 6.5"/></svg>','Report a bug');
+  const href=()=>{ const room=document.body.classList.contains('design')?'Design':'Play', ua=(navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/)||['unknown'])[0], touch=matchMedia('(pointer:coarse)').matches?'touch':'mouse';
+    const ctx=`Version: ${APP_VERSION} (engine ${ENGINE_VERSION})\nRoom: ${room}\nScreen: ${innerWidth}x${innerHeight}, ${touch}\nBrowser: ${ua}`;
+    return BUG_URL+'?'+new URLSearchParams({template:'bug.yml',context:ctx}).toString(); };
+  const upd=()=>{ a.href=href(); }; upd(); for(const ev of ['pointerenter','pointerdown','focus','touchstart']) a.addEventListener(ev,upd,{passive:true}); a.addEventListener('click',()=>{ upd(); setTimeout(closeDrawer,0); }); }
 $('loadjson').onclick=()=>$('jsonfile').click();
 const readText=f=>f.text?f.text():new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(new Error('Could not read file')); fr.readAsText(f); });
 $('jsonfile').onchange=async e=>{ const inp=e.target, f=inp.files[0]; if(!f) return;
