@@ -4,8 +4,8 @@ import { drawFaceInk, ambiguousLabels, UL_GAP, UL_THICK } from './faceink.js';
 
 /* ---------- number atlas (bump + paint mask) ---------- */
 const LITE_CLIP=typeof location!=='undefined'&&new URLSearchParams(location.search).has('lite');
-export const FONTS={ cinzel:{label:'Cinzel (classic)',css:'PDHebrew,Cinzel,Georgia,serif',load:'700 100px Cinzel'}, metamorphous:{label:'Metamorphous (fantasy)',css:'PDHebrew,Metamorphous,Georgia,serif',load:'400 100px Metamorphous'},
-  uncial:{label:'Uncial Antiqua (runic)',css:'PDHebrew,"Uncial Antiqua",Georgia,serif',load:'400 100px "Uncial Antiqua"'}, inter:{label:'Inter (clean sans)',css:'PDHebrew,Inter,Arial,sans-serif',load:'800 100px Inter'},
+export const FONTS={ cinzel:{label:'Cinzel (classic)',css:'PDHebrewFancy,Cinzel,Georgia,serif',load:'700 100px Cinzel'}, metamorphous:{label:'Metamorphous (fantasy)',css:'PDHebrewFancy,Metamorphous,Georgia,serif',load:'400 100px Metamorphous'},
+  uncial:{label:'Uncial Antiqua (runic)',css:'PDHebrewFancy,"Uncial Antiqua",Georgia,serif',load:'400 100px "Uncial Antiqua"'}, inter:{label:'Inter (clean sans)',css:'PDHebrew,Inter,Arial,sans-serif',load:'800 100px Inter'},
   georgia:{label:'Georgia (serif)',css:'PDHebrew,Georgia,serif',load:null}, mono:{label:'Courier (mono)',css:'PDHebrew,"Courier New",monospace',load:null} };
 export const PIPS={1:[[0,0]],2:[[-1,1],[1,-1]],3:[[-1,1],[0,0],[1,-1]],4:[[-1,1],[1,1],[-1,-1],[1,-1]],5:[[-1,1],[1,1],[0,0],[-1,-1],[1,-1]],6:[[-1,1],[1,1],[-1,0],[1,0],[-1,-1],[1,-1]]};
 export const GLYPH_W=.9;   // mirrors GLYPH_W in oddball.js (numeral box width per digit, in cap heights)

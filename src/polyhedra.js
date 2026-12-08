@@ -30,7 +30,7 @@ export const SHAPES = {
   ...ODDBALL_SHAPES,   // oddball dice (docs/design/oddball-dice-design.md): always registered; reached only through the More dice control or typed notation
 };
 Object.defineProperty(SHAPES,'rd12',{value:SHAPES['d12~rhombic'],enumerable:false});   // old id: saved looks, bags and ?shape=rd12 keep loading
-export const SHAPE_ALIASES={rd12:'d12~rhombic',dreidel:'d4~dreidel'};
+export const SHAPE_ALIASES={rd12:'d12~rhombic',dreidel:'d4~dreidel',dreidelround:'d4~dreidelround'};
 /** Register a rounded die on demand (docs/design/oddball-dice-design.md, "Owner pass 5a"): 'd48~round=40', 'd24~triakis=74'. Returns the id when it is a valid roundness id (100 canonicalises to the plain die), else null. */
 export function registerRound(id){ const r=parseRoundId(id); if(!r||!hasRound(r.base)||r.pct<ROUND_MIN[r.base]||r.pct>99) return null; if(SHAPES[id]) return id;
   const b=SHAPES[r.base]; if(!b) return null; const o=ODDBALLS.roundSolid(id,r.base,roundSeed(b.seed,r.base,r.pct)); SHAPES[id]=Object.defineProperties({},{...Object.getOwnPropertyDescriptors(o),group:{value:'oddball',enumerable:true,writable:true,configurable:true}}); return id; }
