@@ -39,9 +39,11 @@ function noiseHit(ctx,out,t,freq,q,gain,dur,type='bandpass'){ const src=ctx.crea
   const g=ctx.createGain(); g.gain.setValueAtTime(gain,t); g.gain.exponentialRampToValueAtTime(.0008,t+dur); src.connect(f); f.connect(g); g.connect(out); src.start(t,Math.random()*.5,dur+.02); }
 export function tone(ctx,out,t,type,f0,f1,gain,dur,delay=0){ const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f0,t+delay); if(f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+delay+dur);
   g.gain.setValueAtTime(.0001,t+delay); g.gain.linearRampToValueAtTime(gain,t+delay+.006); g.gain.exponentialRampToValueAtTime(.0004,t+delay+dur); o.connect(g); g.connect(out); o.start(t+delay); o.stop(t+delay+dur+.05); }
+/* state.soundDrop 0..1: steepens the speed->loudness curve. Every backend maps speed with about (speed/14)^.8 (full level at 14); here the speed is remapped so the curve becomes (speed/14)^(.8+2.2*drop): 0 = unchanged, 1 = a soft settling tap is far quieter than a flick hit. Speeds above 14 are unchanged. */
+export function dropSpeed(speed){ const d=Math.max(0,Math.min(1,state.soundDrop||0)); return d>0&&speed<14?14*Math.pow(speed/14,(.8+2.2*d)/.8):speed; }
 export function onImpact(speed,kind,pos){ if(live.placing) return;
   sfx.count++; if(!audioReady()||speed<.8) return; const now=performance.now(); if(now-sfx.last<10) return; sfx.last=now;
-  playImpactNow(speed,kind,pos);
+  playImpactNow(dropSpeed(speed),kind,pos);
 }
 // Spatial (stereo only, no HRTF): pan follows where the impact is on screen through the active camera, level and brightness follow its distance from the camera.
 // state.spatialWidth 0 = mono (the old sound), 1 = full. makeSpatial returns an input node for this impact's voices (sfx.spat while they are created), or null for mono.
@@ -190,6 +192,7 @@ export function initSound(env){ ({state,camera,TABLE_Y,$,save,live}=env);
   const sel=$('sndbk'); if(sel){ sel.innerHTML=Object.entries(SB).map(([k,v])=>'<option value="'+k+'">'+v.label+'</option>').join(''); sel.value=sfx.bk; sel.onchange=e=>{ setSoundBackend(e.target.value,true); }; }
   const aud=$('sndaud'); if(aud) aud.onclick=auditionSound;
   const sf=$('sndsurf'); if(sf){ sf.innerHTML=SURFACES.map(k=>'<option value="'+k+'">'+k+'</option>').join(''); if(!MAT_HARD[state.surfaceMat]) state.surfaceMat='felt'; sf.value=state.surfaceMat; sf.onchange=()=>{ state.surfaceMat=sf.value; save(); }; }
+  const sd=$('snddrop'); if(sd){ sd.value=state.soundDrop||0; sd.oninput=()=>{ state.soundDrop=+sd.value; save(); }; }
   const sw=$('sndwidth'); if(sw){ sw.value=state.spatialWidth; sw.oninput=()=>{ state.spatialWidth=+sw.value; save(); }; }
   const rg=$('sndring'); if(rg){ rg.value=state.ringLevel; rg.oninput=()=>{ state.ringLevel=+rg.value; save(); }; }
   const mx=$('sndmix'), md=$('sndmixmode'); if(mx){ mx.value=state.soundMix; mx.oninput=()=>{ state.soundMix=+mx.value; save(); }; } if(md){ md.value=state.soundMixMode; md.onchange=()=>{ state.soundMixMode=md.value; save(); }; } mixUI(); }

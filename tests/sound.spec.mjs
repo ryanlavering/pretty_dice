@@ -183,3 +183,15 @@ test('rolling sound: soft ticks as a die turns about one face edge; none when it
   expect(r.slow, 'a nearly still die is silent').toBe(0); expect(r.air, 'a die in the air is silent').toBe(0);
   expect(r.fast, 'faster tumbling ticks faster').toBeGreaterThan(r.d6); expect(r.pct, 'the percentile die parses its name').toBeGreaterThan(0);
 });
+
+test('quiet-hit drop-off control: 0 leaves impact speeds alone, higher steepens the curve for soft hits only, saved in state', async ({ app }) => {
+  await app.open({});
+  const r = await app.run(async (pd) => { const S = await import('/src/sound.js'); const out = {};
+    for (const d of [0, .5, 1]) { pd.state.soundDrop = d; out[d] = [2, 7, 14, 30].map(v => S.dropSpeed(v)); }
+    pd.state.soundDrop = 0; return out; });
+  expect(r[0]).toEqual([2, 7, 14, 30]);
+  expect(r[.5][2]).toBe(14); expect(r[.5][3]).toBe(30);
+  expect(r[.5][0]).toBeLessThan(2); expect(r[1][0]).toBeLessThan(r[.5][0]); expect(r[1][1]).toBeLessThan(r[.5][1]);
+  await app.page.evaluate(() => { const s = document.getElementById('snddrop'); s.value = .7; s.dispatchEvent(new Event('input')); });
+  expect(await app.run(pd => pd.state.soundDrop)).toBe(.7);
+});
