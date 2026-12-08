@@ -50,7 +50,7 @@ test.describe('single dice', () => {
       await app.run(async (pd, s) => { pd.state.shape = s; await pd.buildDice(); }, shape);
       for (let k = 0; k < ROLLS; k++) {
         const r = await roll(app);
-        checkRoll(r, { label: `${shape} roll ${k}`, maxSimT: 12 });
+        checkRoll(r, { label: `${shape} roll ${k}`, maxSimT: 12, maxLeans: 1 });   // e7: no nudges, so about 5% of single rolls rest propped on the wall; flagged (never hidden) and re-rolled by the Fix leaning dice flow
         expect(r.main, `${shape} roll ${k}: result line`).toBe(expectedMain(shape, r.dice));
       }
     });

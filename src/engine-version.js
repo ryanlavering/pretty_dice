@@ -5,7 +5,8 @@
 //   e4  low apron walls, coin trays only (pass 5a): see WALLS_DEFAULT, APRON_DEFAULT, WALLH_DEFAULT
 //   e5  low apron walls for every tray (pass 6a): WALLS_DEFAULT 'all'; camera keeps the apron (less 0.3) in view
 //   e6  no nudges: the early topple and the finishRoll topple kick (angular velocity added to a die at rest) and the drop-in of leaning dice are gone; a die that gravity alone will not release is flagged leaning
-export const ENGINE_VERSION = 'e6';
+//   e7  a held-unstable die gets a temporary, seeded-random collider offset (0.4% of the radius) for the length of the hold only(ramped in and out over 0.8 s); unstable-hold wait back to 4 s
+export const ENGINE_VERSION = 'e7';
 export const WALLS_DEFAULT = 'all';
 export const APRON_DEFAULT = 1.3;
 export const WALLH_DEFAULT = 1.9;

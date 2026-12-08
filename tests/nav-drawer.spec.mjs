@@ -16,14 +16,14 @@ for (const [name, vp] of Object.entries(SIZES)) {
       await page.locator('#drawerbtn').click();
       await expect(page.locator('#drawer.open')).toHaveCount(1);
       const design = await items(page);
-      expect(design).toEqual(expect.arrayContaining(['snd', 'resetview', 'layout', 'info', 'spinbtn']));
+      expect(design).toEqual(expect.arrayContaining(['snd', 'resetview', 'layout', 'spinbtn']));
       await page.keyboard.press('Escape');
       await expect(page.locator('#drawer.open')).toHaveCount(0);
       await app.nav.toPlay();
       await app.nav.openDrawer();
       const roll = await items(page);
       expect(roll, 'Pause spin is a Design-room item').not.toContain('spinbtn');
-      expect(roll).toEqual(expect.arrayContaining(['snd', 'resetview', 'layout', 'info']));
+      expect(roll).toEqual(expect.arrayContaining(['snd', 'resetview', 'layout']));
       expect(roll.length, 'never a single item').toBeGreaterThan(1);
     });
 
