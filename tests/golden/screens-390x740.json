@@ -74,7 +74,7 @@
      18,
      494,
      354,
-     789
+     854
     ]
    },
    "actions": {
@@ -150,7 +150,7 @@
      18,
      494,
      354,
-     789
+     854
     ]
    },
    "shapehead": {
@@ -759,7 +759,7 @@
      18,
      942,
      354,
-     342
+     406
     ]
    },
    "rumble": {
@@ -799,13 +799,25 @@
     ],
     "value": "0.5"
    },
+   "snddrop": {
+    "tag": "input",
+    "cls": "",
+    "shown": true,
+    "box": [
+     199,
+     1084,
+     171,
+     16
+    ],
+    "value": "0.35"
+   },
    "soundtest": {
     "tag": "button",
     "cls": "",
     "shown": true,
     "box": [
      18,
-     1062,
+     1127,
      98,
      36
     ],
@@ -817,7 +829,7 @@
     "shown": true,
     "box": [
      124,
-     1080,
+     1145,
      0,
      0
     ]
@@ -828,7 +840,7 @@
     "shown": true,
     "box": [
      148,
-     1133,
+     1198,
      136,
      33
     ],
@@ -840,7 +852,7 @@
     "shown": true,
     "box": [
      292,
-     1132,
+     1197,
      80,
      36
     ],
@@ -852,7 +864,7 @@
     "shown": true,
     "box": [
      18,
-     1173,
+     1238,
      354,
      33
     ]
@@ -863,7 +875,7 @@
     "shown": true,
     "box": [
      135,
-     1182,
+     1247,
      107,
      16
     ],
@@ -875,7 +887,7 @@
     "shown": true,
     "box": [
      251,
-     1173,
+     1238,
      121,
      33
     ],
@@ -887,7 +899,7 @@
     "shown": true,
     "box": [
      192,
-     1212,
+     1277,
      180,
      33
     ],
@@ -899,7 +911,7 @@
     "shown": true,
     "box": [
      199,
-     1253,
+     1318,
      171,
      16
     ],
@@ -911,7 +923,7 @@
     "shown": true,
     "box": [
      18,
-     1277,
+     1342,
      0,
      0
     ]
@@ -2280,7 +2292,7 @@
      171,
      16
     ],
-    "value": "0.076"
+    "value": "0.126"
    },
    "numrotv": {
     "tag": "output",
@@ -2526,6 +2538,11 @@
     "shown": false
    },
    "sndwidth": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "snddrop": {
     "tag": "input",
     "cls": "",
     "shown": false
@@ -3986,7 +4003,7 @@
      171,
      16
     ],
-    "value": "0.076"
+    "value": "0.126"
    },
    "numrotv": {
     "tag": "output",
@@ -4232,6 +4249,11 @@
     "shown": false
    },
    "sndwidth": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "snddrop": {
     "tag": "input",
     "cls": "",
     "shown": false
@@ -5701,6 +5723,11 @@
     "shown": false
    },
    "sndwidth": {
+    "tag": "input",
+    "cls": "",
+    "shown": false
+   },
+   "snddrop": {
     "tag": "input",
     "cls": "",
     "shown": false
