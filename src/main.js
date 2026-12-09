@@ -18,9 +18,21 @@ import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
 const NUM_SHAPE_K={d2:[.6,.65],d3:[.85,.72],d4:[.85,.85],d5:[1.25,1.6],d6:[.64,.67],d7:[1.6,1.75],d8:[.85,.94],d9:[1.2,1.5],d10:[.9,.9],d12:[.83,.79]};   // [factor at the smallest Size, at the largest], blended along the slider (log scale); d6 pips keep .92 (owner: pips perfect at the large end)
 /* Edge-layout dice: the atlas cell grows with the Size setting (the face is drawn s times smaller in atlas px as the geometry scale s grows), so a big numeral is not a magnified small texture: crisper glyphs and bump. Few cells only: a many-faced atlas stays small. */
 const edgeCellK=(s,cells,big)=>{ const k=cells<=12?Math.min(3,Math.max(1,s)):cells<=30?Math.min(2,Math.max(1,s)):1; return Math.max(1,Math.min(k,Math.floor(4096/Math.ceil(Math.sqrt(cells)))/(big?384:256))); };   /* the atlas stays within 4096 px */
-const shapeK=(id,n,pips)=>{ const [b,v]=String(id).split('~'); let k=pips?[.92,.92]:NUM_SHAPE_K[b], mapped=v&&(/^d\d+$/.test(v)||v==='mapped');
-  if(!pips&&v){ if(/^d\d+$/.test(v)) k=NUM_SHAPE_K[v]; else if(v==='mapped') k=null; else if(v==='gum'&&k) k=[k[0]*1.25,k[0]*.5]; else if(v==='prism') k=[1.1,.55]; else if(v==='long'&&k) k=[k[0]*1.3*(1+.06*Math.max(0,(+b.slice(1)||0)-5)),k[1]]; else if(v==='barrel'&&k) k=[k[0]*.9,k[1]]; else if(v==='gem'&&k) k=[k[0]*.8,k[1]*.85]; }   /* small end, owner 2026-12-08 (set 2 at the smallest Size): long, barrel, gem and prism were too small, gum too big */   /* mapped dice (d3 on a d6, d5 on a d10...) print like the die they are drawn on, a quarter smaller at the large end; gum and prism numerals must not outgrow their faces at the large end (owner 2026-12-08) */
-  if(mapped) k=k?[k[0]*(pips?.9:1),k[1]*.75]:[1,.75];
+/* Every entry is its own two-point [factor at the smallest Size, at the largest]: nothing is derived from another entry by a multiplier, so each end can be tuned alone. Owner 2026-12-09 pass 8. Variants of a die (base~variant) look up VARIANT_K[variant][base]; a die drawn on another die (d3~d6) looks up MAPPED_K[host]. */
+const VARIANT_K={
+ gum:{d2:[.75,.3],d3:[1.06,.42],d4:[1.06,.42],d5:[1.56,.63],d6:[.8,.32],d7:[2,.8],d8:[1.06,.42],d9:[1.5,.6],d10:[1.13,.45],d12:[1.04,.41]},
+ long:{d2:[.78,.65],d3:[1.1,.72],d4:[1.1,.85],d5:[1.63,1.6],d6:[.88,.67],d7:[2.33,1.75],d8:[1.3,.94],d9:[1.93,1.5],d10:[1.52,.9],d12:[1.53,.79]},
+ barrel:{d2:[.54,.65],d3:[.77,.72],d4:[.77,.85],d5:[1.13,1.6],d6:[.58,.67],d7:[1.44,1.75],d8:[.77,.94],d9:[1.08,1.5],d10:[.81,.9],d12:[.75,.79]},
+ gem:{d2:[.48,.55],d3:[.68,.61],d4:[.68,.72],d5:[1,1.36],d6:[.51,.57],d7:[1.28,1.49],d8:[.68,.8],d9:[.96,1.27],d10:[.72,.77],d12:[.66,.67]}};
+const PRISM_K=[1.1,.55];   /* all prisms */
+const MAPPED_K={d2:[.6,.49],d3:[.85,.54],d4:[.85,.64],d5:[1.25,1.2],d6:[.64,.5],d7:[1.6,1.31],d8:[.85,.7],d9:[1.2,1.13],d10:[.9,.68],d12:[.83,.59],mapped:[1,.75]};
+const PIP_K=[.92,.92], MAPPED_PIP_K=[.83,.69];   /* d6 pips; pips on a mapped die (d2, d3 on a d6) */
+const shapeK=(id,n,pips)=>{ const [b,v]=String(id).split('~'); let k;
+  if(pips) k=v&&(/^d\d+$/.test(v)||v==='mapped')?MAPPED_PIP_K:PIP_K;
+  else if(!v) k=NUM_SHAPE_K[b];
+  else if(/^d\d+$/.test(v)||v==='mapped') k=MAPPED_K[v];
+  else if(v==='prism') k=PRISM_K;
+  else k=VARIANT_K[v]&&VARIANT_K[v][b];
   if(!k) return 1; const t=Math.log(Math.max(.45,Math.min(1.9,n))/.45)/Math.log(1.9/.45); return k[0]+(k[1]-k[0])*t; };
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
