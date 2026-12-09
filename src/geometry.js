@@ -106,7 +106,7 @@ export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
     let r=1e9; for(let k=0;k<m;k++){const a=P[k],b=P[(k+1)%m],o=new THREE.Vector3().subVectors(b,a).cross(n).normalize();
       r=Math.min(r,-new THREE.Vector3().subVectors(C,a).dot(o));}
     const ic=opts.cellCap!=null?Math.min(i,opts.cellCap):i, col=ic%atlas.cols, row=Math.floor(ic/atlas.cols), cu=(col+.5)/atlas.cols, cv=1-(row+.5)/atlas.rows;
-    const opx=atlas.layout?(numSize/.65)*r/(atlas.unit||LAYOUT_UNIT[atlas.layout]):atlas.shrink?SMALL_FACE_FILL*numSize*r/(atlas.info[ic].halfDiag||maxHD):numSize*r/maxHD;                      // object units per atlas pixel: text box fits numSize * inradius
+    const opx=atlas.layout?(atlas.layout==='tips'?Math.max(1,numSize/.65):atlas.layout==='pips'&&numSize>.65?Math.sqrt(numSize/.65):numSize/.65)*r/(atlas.unit||LAYOUT_UNIT[atlas.layout]):atlas.shrink?SMALL_FACE_FILL*numSize*r/(atlas.info[ic].halfDiag||maxHD):numSize*r/maxHD;                      // object units per atlas pixel: text box fits numSize * inradius
     curCell=[col/atlas.cols,1-(row+1)/atlas.rows,(col+1)/atlas.cols,1-row/atlas.rows];
     frameOf.set(f.idx,{C,right,up,opx,cu,cv,cell:curCell});
     if(opts.frames) opts.frames[i]={C:C.clone(),n:n.clone(),up:up.clone(),right:right.clone(),r,opx,pts:P.map(p=>p.clone()),idx:f.idx,R};   // the solid export (export-solid.js) reads the same face frames

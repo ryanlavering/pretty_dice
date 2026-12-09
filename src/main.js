@@ -14,6 +14,8 @@ import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, su
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
 import { buildGeometry, edgesFrames } from './geometry.js';
 import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
+/* Owner 2026-12-08, compared at the smallest size: d2 smaller, d3 bigger, d4 smaller, d5 a little bigger, d6 smaller, d7 a little bigger, d8 smaller, d10 and d12 a little smaller (the same at the largest size). Multiplies the Size slider per shape. */
+const NUM_SHAPE_K={d2:.85,d3:1.3,d4:.85,d5:1.15,d6:.92,d7:1.15,d8:.85,d9:1.3,d10:.9,d12:.92};
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
@@ -316,20 +318,20 @@ function buildDiceNow(keepRoll){
     const key=[s.name,s.labels.join(','),L.font,L.numSoft,L.numMark,L.numStraddle,L.d4Style,L.d6Style,L.radius,L.numSize,L.numRot,L.panel,L.panelDepth,L.filigree,(SHAPES[s.id]||{}).dreidel?DRD.tip+'/'+DRD.bevel:'',s.glyphs?s.glyphs.map(g=>g.id).join(','):''].join('|');
     let part=nextParts.get(key)||partCache.get(key);
     if(!part){
-      const SH=SHAPES[s.id]||{}; let faces=hull(SH.displayVerts?SH.displayVerts().map(v=>v.clone().multiplyScalar(1/R)):s.verts), labs=SH.labelFaces?SH.labelFaces(faces):assignLabels(faces,s.labels), cellCap=null;
+      const SH=SHAPES[s.id]||{}, NS=L.numSize*(NUM_SHAPE_K[String(s.id).split("~")[0]]||1);; /* per-shape print size factor: the Size slider then means the same visual size on every shape */ let faces=hull(SH.displayVerts?SH.displayVerts().map(v=>v.clone().multiplyScalar(1/R)):s.verts), labs=SH.labelFaces?SH.labelFaces(faces):assignLabels(faces,s.labels), cellCap=null;
       if(SH.smooth&&!s.glyphs){ const ord=faces.map((_,i)=>i).sort((a,b)=>(labs[a]==null)-(labs[b]==null)||a-b); faces=ord.map(i=>faces[i]); labs=ord.map(i=>labs[i]); cellCap=labs.filter(l=>l!=null).length; faces.forEach((f,i)=>{ if(labs[i]==null) f.smooth=true; }); }   // truncated sphere: numbered faces first, every void face shares one blank atlas cell and gets sphere normals
       if(faces.length!==s.labels.length) console.warn(`${s.name}: hull has ${faces.length} faces, expected ${s.labels.length}`);
       let opts={};
       if(s.labels.length===4&&faces.length===4&&L.d4Style==='tips'&&!s.glyphs){          // vertex value = label of the face opposite it
         const val=new Map(); faces.forEach((f,i)=>{ for(let v=0;v<s.verts.length;v++) if(!f.idx.includes(v)) val.set(v,labs[i]); });
-        opts={layout:'tips',tips:faces.map(f=>f.idx.map(v=>val.get(v)))};
+        opts={layout:'tips',tipK:NS/.65,tips:faces.map(f=>f.idx.map(v=>val.get(v)))};
       } else if(faces.length===6&&s.labels.length===6&&L.d6Style==='pips'&&!s.glyphs&&SH.layout!=='edges') opts={layout:'pips'};   // not on the read-down d6 trapezohedron: its numbers sit at the antipode, pips would print the face that is down
-      else if(SH.layout==='edges'&&!s.glyphs){ opts={layout:'edges',edges:SH.edgeNumbers(faces,labs),edgeK:decalScale(L.numSize)/(L.numSize/.65)};   // edgeK: the Size slider spans small..large on edge-numbered dice (straddle.js decalScale); the face frame scale stays numSize/.65
+      else if(SH.layout==='edges'&&!s.glyphs){ opts={layout:'edges',edges:SH.edgeNumbers(faces,labs),edgeK:decalScale(NS)/(NS/.65)};   // edgeK: the Size slider spans small..large on edge-numbered dice (straddle.js decalScale); the face frame scale stays numSize/.65
         if(L.numStraddle&&STRADDLE_FAMILIES.has(SH.family)){      // numerals centred on the edges between faces (straddle.js): one decal per value, projected into each face it overlaps; values that cannot straddle keep the in-face numerals
-          const nCell=cellCap!=null?cellCap+1:faces.length, plan=straddlePlan(faces,labs), fr=edgesFrames(faces,SH.smooth&&SH.sides<3?0:L.radius,L.numSize,{cols:Math.ceil(Math.sqrt(nCell)),unit:LAYOUT_UNIT.edges*(faces.length>60?.5:1),cellCap}), fb=new Set(plan.fallback.map(String));
-          opts.edges=opts.edges.map(arr=>arr&&arr.filter(it=>fb.has(String(it.txt)))); opts.decals=decalPieces(plan,fr); opts.numScale=decalScale(L.numSize);   /* the Number size setting scales the decals like the in-face numerals */ opts.straddle={fallback:plan.fallback,n:plan.decals.length,hDie:plan.hDie}; } }   // long dice: numbers near the long edges, read the face that is down
+          const nCell=cellCap!=null?cellCap+1:faces.length, plan=straddlePlan(faces,labs), fr=edgesFrames(faces,SH.smooth&&SH.sides<3?0:L.radius,NS,{cols:Math.ceil(Math.sqrt(nCell)),unit:LAYOUT_UNIT.edges*(faces.length>60?.5:1),cellCap}), fb=new Set(plan.fallback.map(String));
+          opts.edges=opts.edges.map(arr=>arr&&arr.filter(it=>fb.has(String(it.txt)))); opts.decals=decalPieces(plan,fr); opts.numScale=decalScale(NS);   /* the Number size setting scales the decals like the in-face numerals */ opts.straddle={fallback:plan.fallback,n:plan.decals.length,hDie:plan.hDie}; } }   // long dice: numbers near the long edges, read the face that is down
       if(faces.length>60) opts={...opts,shrink:.5};
-      const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,hebrew:!!SH.dreidel,big:true,numSize:L.numSize,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}:{...opts,hebrew:!!SH.dreidel,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}), frames=[], geo=buildGeometry(faces,atlas,SH.smooth&&SH.sides<3?0:SH.dreidel?L.radius*DRD.bevel:L.radius,L.numSize,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap,frames});
+      const atlasLabs=s.glyphs?labs.map(l=>s.glyphs[l-1]):labs, atlas=makeAtlas(cellCap!=null?cellCap+1:faces.length,cellCap!=null?[...atlasLabs.slice(0,cellCap),null]:atlasLabs,L.font,L.numSoft,s.name==='d%',L.filigree!=='none'?{...opts,hebrew:!!SH.dreidel,big:true,numSize:NS,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}:{...opts,hebrew:!!SH.dreidel,mark:effectiveMark(L.numMark,opts.layout),amb:ambiguousLabels(atlasLabs,s.name==='d%')}), frames=[], geo=buildGeometry(faces,atlas,SH.smooth&&SH.sides<3?0:SH.dreidel?L.radius*DRD.bevel:L.radius,NS,L.numRot,{panel:L.panel,panelDepth:L.panelDepth,filigree:L.filigree,soft:L.numSoft,cellCap,frames});
       part={faces,labs,atlas,geo,frames,panel:L.panel,straddle:opts.straddle||null};
     }
     nextParts.set(key,part);
