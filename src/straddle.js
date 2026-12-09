@@ -9,7 +9,7 @@ export const TILT_MAX=58*Math.PI/180;                              // a face til
 export const MIN_REL=.4;                                           // a straddling numeral must have a cap height of at least this many inradii of its face, or that value keeps the in-face numerals
 export const DECAL_CAP=.4;                                         // a straddling numeral is at most this fraction of the extent (2 x inradius) of a typical numbered face: cap height <= 2 x .4 x median inradius = .8 inradii
 export const DECAL_SMALL_EXP=3;
-export const DECAL_BIG_MAX=1.5;                 // Size slider -> glyph scale: numSize/.65 above the default (at most DECAL_BIG_MAX), (numSize/.65)^3 below it, so the slider minimum (.45) prints at a third of the default
+export const DECAL_BIG_MAX=3.5;                 // Size slider -> glyph scale: numSize/.65 above the default (at most DECAL_BIG_MAX), (numSize/.65)^3 below it, so the slider minimum (.45) prints at a third of the default
 export function decalScale(numSize){ const k=numSize/.65; return k>=1?Math.min(DECAL_BIG_MAX,k):Math.pow(k,DECAL_SMALL_EXP); }
 const GRID=9, V3=THREE.Vector3, CELL_FIT=1.5;   // CELL_FIT: a piece must stay within this many inradii of its face centre (the atlas cell holds about 1.6 at the default Number size)
 
@@ -55,7 +55,7 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
       if(best>0&&bestHit&&bestHit.size>=2) cands.push({A,nd,frm,hmax:best,dist:A.distanceTo(q),at}); }
     if(!cands.length||Math.max(...cands.map(c=>c.hmax))<MIN_REL*rref){ fallback.push(labs[i]); return; }
     work.push({i,txt,rref,cands,hmax:Math.max(...cands.map(c=>c.hmax)),q}); });
-  const hs=work.map(w=>w.hmax).sort((a,b)=>a-b), hDie=hs.length?hs[(hs.length-1)>>1]:0;
+  const hs=work.map(w=>w.hmax).sort((a,b)=>a-b), hDie=hs.length?hs[(hs.length-1)>>2]:0;   /* lower quartile: one numeral size per die, the few numerals with less room fall back to the in-face print at that same size (owner 2026-12-08: a d9 with one tiny 8) */
   // place every numeral at the die size x f; two decals may not overlap (they can share a face). The die size shrinks (f < 1) when neighbours clash, which beats dropping values to the in-face print: the best f minimises fallbacks + 0.4 n (1 - f)
   const clash=(placed,c,h,txt,gap)=>{ const b=numBox(txt,h*sc,amb.has(txt)), g=NUM_GAP*gap; for(const o of placed){ const dist=c.A.distanceTo(o.A); if(dist>Math.hypot(b.hw,b.hh)+Math.hypot(o.hw,o.hh)+g+1e-9) continue;
       for(let a=0;a<=8;a++) for(let e=0;e<=8;e++){ const x=-b.hw-g/2+(2*b.hw+g)*a/8, y=-b.hh-g/2+(2*b.hh+g)*e/8, P=c.A.clone().addScaledVector(c.frm.right,x).addScaledVector(c.frm.up,y).sub(o.A);
@@ -63,7 +63,7 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
     return false; };
   const rs=fr.filter((x,j)=>numbered[j]).map(x=>x.r).sort((a,b)=>a-b), capDie=DECAL_CAP*2*(rs.length?rs[(rs.length-1)>>1]:1);
   const place=f=>{ const placed=[], res=[], fb=[];
-    for(const w of work){ const h=Math.min(w.hmax,hDie*f,capDie); let pick=null;
+    for(const w of work){ const h=Math.min(w.hmax,hDie*f,capDie); let pick=null; if(h<.92*Math.min(hDie*f,capDie)){ fb.push(labs[w.i]); continue; }
       if(h>=MIN_REL*w.rref) for(const c of w.cands){ if(c.hmax<h-1e-9) continue; const r=c.at(c.nd,c.frm,h); if(!r.ok||r.hit.size<2||clash(placed,c,h,w.txt,w.rref)) continue; if(!pick||c.dist<pick.c.dist-1e-9) pick={c,r}; }
       if(!pick){ fb.push(labs[w.i]); continue; }
       const {c,r}=pick, tilt=Math.max(...[...r.hit].map(j=>faces[j].n.angleTo(c.nd)))*180/Math.PI, bx=numBox(w.txt,h*sc,amb.has(w.txt));

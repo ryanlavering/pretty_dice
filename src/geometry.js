@@ -75,6 +75,21 @@ export function edgesFrames(faces, radius, numSize, o){
     return {C,n,up,right,r,opx:(numSize/.65)*r/o.unit,col:ic%o.cols,row:Math.floor(ic/o.cols),pts:P,reach:f.reach||null,idx:f.idx};
   });
 }
+/** The point of a convex face polygon (3D points P on a plane with normal n) that is furthest from every edge: the best centre for a face-centred numeral, which then has the most room on all sides. Irregular faces (kites, scalene triangles, trapezoids) have a centroid that is nearer some edges than others. Returns the centroid C unless the best point gains more than 3% of the inradius, so regular faces keep their exact centre. */
+export function bestFaceCenter(P,n,C){
+  const m=P.length; if(m<3) return C;
+  const e1=new THREE.Vector3().subVectors(P[1],P[0]).normalize(), e2=new THREE.Vector3().crossVectors(n,e1).normalize();
+  const Q=P.map(p=>{ const d=new THREE.Vector3().subVectors(p,C); return [d.dot(e1),d.dot(e2)]; });
+  const sg=Q.reduce((s,q,k)=>{ const r=Q[(k+1)%m]; return s+(q[0]*r[1]-r[0]*q[1]); },0)>=0?1:-1;
+  const E=Q.map((a,k)=>{ const b=Q[(k+1)%m], dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy)||1; return [-sg*dy/L, sg*dx/L, a]; });   // inward normal, a point on the edge
+  const dist=(x,y)=>{ let d=1e9; for(const [nx,ny,a] of E){ d=Math.min(d,(x-a[0])*nx+(y-a[1])*ny); } return d; };
+  let x0=Math.min(...Q.map(q=>q[0])), x1=Math.max(...Q.map(q=>q[0])), y0=Math.min(...Q.map(q=>q[1])), y1=Math.max(...Q.map(q=>q[1]));
+  const base=dist(0,0); let bx=0, by=0, bd=base;
+  for(let lv=0;lv<4;lv++){ const G=15; for(let i=0;i<=G;i++) for(let j=0;j<=G;j++){ const x=x0+(x1-x0)*i/G, y=y0+(y1-y0)*j/G, d=dist(x,y)-1e-6*Math.hypot(x,y); if(d>bd){ bd=d; bx=x; by=y; } }
+    const w=(x1-x0)/G*1.5, h=(y1-y0)/G*1.5; x0=bx-w; x1=bx+w; y0=by-h; y1=by+h; }
+  if(!(bd>base*1.03)) return C;
+  return C.clone().addScaledVector(e1,bx).addScaledVector(e2,by);
+}
 export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
   const pos=[],nor=[],uv=[],cb=[],rc=[]; let curRC=0; const panelF=opts.panel||0;
   let curCell=[0,0,1,1]; const frameOf=new Map();
@@ -96,7 +111,7 @@ export function buildGeometry(faces, atlas, radius, numSize, numRot, opts={}){
     const P=f.pts, n=f.n, m=P.length, p0=P[0], C=new THREE.Vector3(); let A=0;
     for(let k=1;k<m-1;k++){const a=new THREE.Vector3().subVectors(P[k],p0).cross(new THREE.Vector3().subVectors(P[k+1],p0)).length();
       C.add(new THREE.Vector3().add(p0).add(P[k]).add(P[k+1]).multiplyScalar(a/3)); A+=a;}
-    C.multiplyScalar(1/A);
+    C.multiplyScalar(1/A); if(!atlas.layout&&!f.smooth) C.copy(bestFaceCenter(P,n,C));   /* face-centred numerals sit at the point with the most room (owner 2026-12-08) */
     let far=P[0]; P.forEach(p=>{if(p.distanceTo(C)>far.distanceTo(C)+1e-6) far=p;});
     const equi=P.every(p=>Math.abs(p.distanceTo(C)-far.distanceTo(C))<1e-4*far.distanceTo(C)+1e-6);
     const up=atlas.layout==='edges'?(Math.abs(n.z)>.999?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1).addScaledVector(n,-n.z).normalize()):new THREE.Vector3().subVectors(far,C).normalize();   // 'edges' (long dice): up is the die's long axis
