@@ -26,8 +26,8 @@ function decalFrame(nd,ni){
 /** Plan the straddling numerals of a read-down die. faces = hull faces (unrounded), labs = value per face (null = no numeral). Returns {decals, fallback, hDie}:
  *  decals[k] = {txt,i,A,n,up,right,h,faces,tilt,rel} (A, n, up, right: arrays; h = cap height in world units; faces = the face indices the glyph box (with margin) overlaps; tilt = largest face tilt in degrees; rel = h / the largest inradius at the antipode);
  *  fallback = values that could not straddle (no feasible edge anchor with a readable size): those keep their in-face numerals. */
-export function straddlePlan(faces,labs,scale=1){
-  const sc=Math.max(1,scale||1);   // the Size setting prints decals at sc x the planned height (main.js numScale): plan the glyph box at that size, so a bigger numeral never spills past the faces it was fitted to (it was clipped flat at the face edge, owner 2026-12-08)
+export function straddlePlan(faces,labs,scale=1,gs=1){
+  const sc=Math.max(1,scale||1), CF=CELL_FIT*Math.min(1,gs||1);   // CF: an atlas cell holds ~1.6 x the geometry scale gs of face inradii, so below the default Size the pieces must stay nearer the face centre   // the Size setting prints decals at sc x the planned height (main.js numScale): plan the glyph box at that size, so a bigger numeral never spills past the faces it was fitted to (it was clipped flat at the face edge, owner 2026-12-08)
   const fr=faces.map(f=>{ try{ return faceFrame(f); }catch(e){ return {r:.3}; } }), numbered=faces.map((f,j)=>labs[j]!=null);
   const amb=ambiguousLabels(labs), out=[], fallback=[], work=[], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const FJ=faces.map((g,j)=>{ const f=fr[j]; return numbered[j]&&f.C?{n:g.n.toArray(),d:g.n.dot(g.pts[0]),C:f.C.toArray(),rt:f.right.toArray(),up:f.up.toArray(),r:f.r}:null; });
@@ -44,7 +44,7 @@ export function straddlePlan(faces,labs,scale=1){
         const {hw,hh}=numBox(txt,h*sc,amb.has(txt)), ex=hw+NUM_MARGIN*rref, ey=hh+NUM_MARGIN*rref, hit=new Set(); let ok=true;
         for(let a=0;a<GRID&&ok;a++) for(let b=0;b<GRID;b++){ const x=-ex+2*ex*a/(GRID-1), y=-ey+2*ey*b/(GRID-1); let any=false; for(const P of pol) if(inPoly(P.poly,x,y,P.sg)){ any=true; hit.add(P.j);
             const q=FJ[P.j], p0=[Ar[0]+x*Rr[0]+y*Ur[0],Ar[1]+x*Rr[1]+y*Ur[1],Ar[2]+x*Rr[2]+y*Ur[2]], t=(q.d-dot(q.n,p0))/P.nN, d=[p0[0]+t*Nn[0]-q.C[0],p0[1]+t*Nn[1]-q.C[1],p0[2]+t*Nn[2]-q.C[2]];
-            if(Math.abs(dot(d,q.rt))>CELL_FIT*q.r||Math.abs(dot(d,q.up))>CELL_FIT*q.r){ ok=false; break; } }
+            if(Math.abs(dot(d,q.rt))>CF*q.r||Math.abs(dot(d,q.up))>CF*q.r){ ok=false; break; } }
           if(!any) ok=false; if(!ok) break; }
         return {ok,hit}; };
       // the decal plane: normal = mean normal of the faces the glyph spans, found from the top view (-n_i) at a trial size
