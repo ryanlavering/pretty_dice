@@ -14,26 +14,80 @@ import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, su
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
 import { buildGeometry, edgesFrames } from './geometry.js';
 import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
-/* Owner 2026-12-08, compared at the smallest size: d2 smaller, d3 bigger, d4 smaller, d5 a little bigger, d6 smaller, d7 a little bigger, d8 smaller, d10 and d12 a little smaller (the same at the largest size). Multiplies the Size slider per shape. */
-const NUM_SHAPE_K={d2:[.6,.65],d3:[.85,.72],d4:[.85,.85],d5:[1.25,1.6],d6:[.64,.67],d7:[1.6,1.75],d8:[.85,.94],d9:[1.2,1.5],d10:[.9,.9],d12:[.83,.79]};   // [factor at the smallest Size, at the largest], blended along the slider (log scale); d6 pips keep .92 (owner: pips perfect at the large end)
 /* Edge-layout dice: the atlas cell grows with the Size setting (the face is drawn s times smaller in atlas px as the geometry scale s grows), so a big numeral is not a magnified small texture: crisper glyphs and bump. Few cells only: a many-faced atlas stays small. */
 const edgeCellK=(s,cells,big)=>{ const k=cells<=12?Math.min(3,Math.max(1,s)):cells<=30?Math.min(2,Math.max(1,s)):1; return Math.max(1,Math.min(k,Math.floor(4096/Math.ceil(Math.sqrt(cells)))/(big?384:256))); };   /* the atlas stays within 4096 px */
-/* Every entry is its own two-point [factor at the smallest Size, at the largest]: nothing is derived from another entry by a multiplier, so each end can be tuned alone. Owner 2026-12-09 pass 8. Variants of a die (base~variant) look up VARIANT_K[variant][base]; a die drawn on another die (d3~d6) looks up MAPPED_K[host]. */
-const VARIANT_K={
- gum:{d2:[.75,.3],d3:[1.06,.42],d4:[1.06,.42],d5:[1.56,.63],d6:[.8,.32],d7:[2,.8],d8:[1.06,.42],d9:[1.5,.6],d10:[1.13,.45],d12:[1.04,.41]},
- long:{d2:[.78,.65],d3:[1.1,.72],d4:[1.1,.85],d5:[1.63,1.6],d6:[.88,.67],d7:[2.33,1.75],d8:[1.3,.94],d9:[1.93,1.5],d10:[1.52,.9],d12:[1.53,.79]},
- barrel:{d2:[.54,.65],d3:[.77,.72],d4:[.77,.85],d5:[1.13,1.6],d6:[.58,.67],d7:[1.44,1.75],d8:[.77,.94],d9:[1.08,1.5],d10:[.81,.9],d12:[.75,.79]},
- gem:{d2:[.48,.55],d3:[.68,.61],d4:[.68,.72],d5:[1,1.36],d6:[.51,.57],d7:[1.28,1.49],d8:[.68,.8],d9:[.96,1.27],d10:[.72,.77],d12:[.66,.67]}};
-const PRISM_K=[1.1,.55];   /* all prisms */
-const MAPPED_K={d2:[.6,.49],d3:[.85,.54],d4:[.85,.64],d5:[1.25,1.2],d6:[.64,.5],d7:[1.6,1.31],d8:[.85,.7],d9:[1.2,1.13],d10:[.9,.68],d12:[.83,.59],mapped:[1,.75]};
-const PIP_K=[.92,.92], MAPPED_PIP_K=[.83,.69];   /* d6 pips; pips on a mapped die (d2, d3 on a d6) */
-const shapeK=(id,n,pips)=>{ const [b,v]=String(id).split('~'); let k;
-  if(pips) k=v&&(/^d\d+$/.test(v)||v==='mapped')?MAPPED_PIP_K:PIP_K;
-  else if(!v) k=NUM_SHAPE_K[b];
-  else if(/^d\d+$/.test(v)||v==='mapped') k=MAPPED_K[v];
-  else if(v==='prism') k=PRISM_K;
-  else k=VARIANT_K[v]&&VARIANT_K[v][b];
-  if(!k) return 1; const t=Math.log(Math.max(.45,Math.min(1.9,n))/.45)/Math.log(1.9/.45); return k[0]+(k[1]-k[0])*t; };
+/* Numeral size factors (owner 2026-12-09): each die shape or family has three points [smallest Size, Large, Ludacris]. Large sits at 70% of the Size slider; the factor runs in a straight line (slider position) smallest to Large, then a second straight line Large to Ludacris (the right end). Nothing is derived from another entry. Tunable live from the ?debug panel (saved with the debug settings, under .numk); keys: 'd7' plain, 'd7~gum' variant (gum, long, barrel, gem), 'prism', 'map:d6' a die drawn on another die (d3 on a d6), 'pips', 'map:pips'. */
+const DBG_ON=new URLSearchParams(location.search).has('debug'), DBG_KEY='prettydice.debug.v1', NUM_POS_LARGE=.7;
+const NUMK_DEF={
+'d2':[0.6,0.64,0.65],
+'d3':[0.85,0.76,0.72],
+'d4':[0.85,0.85,0.85],
+'d5':[1.25,1.5,1.6],
+'d6':[0.64,0.66,0.67],
+'d7':[1.6,1.71,1.75],
+'d8':[0.85,0.91,0.94],
+'d9':[1.2,1.41,1.5],
+'d10':[0.9,0.9,0.9],
+'d12':[0.83,0.8,0.79],
+'d2~gum':[0.75,0.43,0.3],
+'d3~gum':[1.06,0.61,0.42],
+'d4~gum':[1.06,0.61,0.42],
+'d5~gum':[1.56,0.91,0.63],
+'d6~gum':[0.8,0.46,0.32],
+'d7~gum':[2,1.16,0.8],
+'d8~gum':[1.06,0.61,0.42],
+'d9~gum':[1.5,0.87,0.6],
+'d10~gum':[1.13,0.65,0.45],
+'d12~gum':[1.04,0.6,0.41],
+'d2~long':[0.78,0.69,0.65],
+'d3~long':[1.1,0.83,0.72],
+'d4~long':[1.1,0.93,0.85],
+'d5~long':[1.63,1.61,1.6],
+'d6~long':[0.88,0.73,0.67],
+'d7~long':[2.33,1.92,1.75],
+'d8~long':[1.3,1.05,0.94],
+'d9~long':[1.93,1.63,1.5],
+'d10~long':[1.52,1.09,0.9],
+'d12~long':[1.53,1.01,0.79],
+'d2~barrel':[0.54,0.62,0.65],
+'d3~barrel':[0.77,0.73,0.72],
+'d4~barrel':[0.77,0.83,0.85],
+'d5~barrel':[1.13,1.46,1.6],
+'d6~barrel':[0.58,0.64,0.67],
+'d7~barrel':[1.44,1.66,1.75],
+'d8~barrel':[0.77,0.89,0.94],
+'d9~barrel':[1.08,1.37,1.5],
+'d10~barrel':[0.81,0.87,0.9],
+'d12~barrel':[0.75,0.78,0.79],
+'d2~gem':[0.48,0.53,0.55],
+'d3~gem':[0.68,0.63,0.61],
+'d4~gem':[0.68,0.71,0.72],
+'d5~gem':[1,1.25,1.36],
+'d6~gem':[0.51,0.55,0.57],
+'d7~gem':[1.28,1.43,1.49],
+'d8~gem':[0.68,0.76,0.8],
+'d9~gem':[0.96,1.18,1.27],
+'d10~gem':[0.72,0.76,0.77],
+'d12~gem':[0.66,0.67,0.67],
+'prism':[1.1,0.72,0.55],
+'map:d2':[0.6,0.52,0.49],
+'map:d3':[0.85,0.63,0.54],
+'map:d4':[0.85,0.7,0.64],
+'map:d5':[1.25,1.21,1.2],
+'map:d6':[0.64,0.54,0.5],
+'map:d7':[1.6,1.4,1.31],
+'map:d8':[0.85,0.74,0.7],
+'map:d9':[1.2,1.15,1.13],
+'map:d10':[0.9,0.75,0.68],
+'map:d12':[0.83,0.66,0.59],
+'map:mapped':[1,0.82,0.75],
+'pips':[0.92,0.92,0.92],
+'map:pips':[0.83,0.73,0.69]};
+const NUMK=JSON.parse(JSON.stringify(NUMK_DEF)); let NUMK_VER=0;
+if(DBG_ON) try{ const o=JSON.parse(localStorage.getItem(DBG_KEY)||'{}').numk; if(o&&typeof o==='object') for(const k of Object.keys(o)) if(NUMK[k]&&Array.isArray(o[k])&&o[k].length===3&&o[k].every(Number.isFinite)) NUMK[k]=o[k]; }catch{}
+const numkKey=(id,pips)=>{ const [b,v]=String(id).split('~'), mapped=v&&(/^d\d+$/.test(v)||v==='mapped'); if(pips) return mapped?'map:pips':'pips'; if(!v) return b; if(mapped) return 'map:'+v; if(v==='prism') return 'prism'; return b+'~'+v; };
+const shapeK=(id,n,pips)=>{ const k=NUMK[numkKey(id,pips)]; if(!k) return 1; const p=Math.log(Math.max(.45,Math.min(1.9,n))/.45)/Math.log(1.9/.45);
+  return p<=NUM_POS_LARGE?k[0]+(k[1]-k[0])*p/NUM_POS_LARGE:k[1]+(k[2]-k[1])*(p-NUM_POS_LARGE)/(1-NUM_POS_LARGE); };
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
 import { STONES, STONE_KEYS, SUBSTRATES, bindState, hsl, pickPaint } from './substrates.js';
@@ -333,7 +387,7 @@ function buildDiceNow(keepRoll){
   specs.forEach(s=>{
     const own=s.design?lookFor(s.design):null, L=own||state;   // the look this die is made from
     const R=Math.max(...s.verts.map(v=>v.length())); s.verts.forEach(v=>v.multiplyScalar(1/R));
-    const key=[s.name,s.labels.join(','),L.font,L.numSoft,L.numMark,L.numStraddle,L.d4Style,L.d6Style,L.radius,L.numSize,L.numRot,L.panel,L.panelDepth,L.filigree,(SHAPES[s.id]||{}).dreidel?DRD.tip+'/'+DRD.bevel:'',s.glyphs?s.glyphs.map(g=>g.id).join(','):''].join('|');
+    const key=[s.name,s.labels.join(','),L.font,L.numSoft,L.numMark,L.numStraddle,L.d4Style,L.d6Style,L.radius,L.numSize,L.numRot,L.panel,L.panelDepth,L.filigree,(SHAPES[s.id]||{}).dreidel?DRD.tip+'/'+DRD.bevel:'',NUMK_VER,s.glyphs?s.glyphs.map(g=>g.id).join(','):''].join('|');
     let part=nextParts.get(key)||partCache.get(key);
     if(!part){
       const SH=SHAPES[s.id]||{}, NN=SH.sides||s.labels.length, NS=Math.max(L.numSize*(NN>24?Math.max(.8,1-.1*(NN-24)/36):1)*shapeK(s.id,L.numSize,L.d6Style==='pips'&&s.labels.length===6&&!s.glyphs),.45*Math.min(2,Math.max(1,Math.sqrt(NN/20))));   /* legibility floor: faces shrink as the face count grows, so the smallest Size on a many-faced die prints at least .45 x sqrt(N/20) (x2 at most): d60 at the slider minimum is .78, not .45 (owner 2026-12-08) */ /* per-shape print size factor: the Size slider then means the same visual size on every shape */ let faces=hull(SH.displayVerts?SH.displayVerts().map(v=>v.clone().multiplyScalar(1/R)):s.verts), labs=SH.labelFaces?SH.labelFaces(faces):assignLabels(faces,s.labels), cellCap=null;
@@ -2040,9 +2094,8 @@ function wallLayout(halfX,halfZ,allCoins){ const q=new URLSearchParams(location.
   return {apron:ov&&ov.apron!=null?+ov.apron:+(q.get('apron')||APRON_DEFAULT), h:ov&&ov.h!=null?+ov.h:+(q.get('wallh')||WALLH_DEFAULT)}; }
 
 /* PD-244 debug controls (?debug): wall opacity (default 0 = invisible), per-combo skirt/lip sliders, a switch that paints the tray and skirt on the mat, and a copy-to-clipboard capture. Overlays are drawn from the same halfX/halfZ/wl the physics uses (dbgShow is called from startRoll). */
-const DBG_ON=new URLSearchParams(location.search).has('debug'), DBG_KEY='prettydice.debug.v1';
 const dbg=(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem(DBG_KEY)||'{}'); }catch{} return {op:+o.op||0, paint:!!o.paint, byKey:o.byKey&&typeof o.byKey==='object'?o.byKey:{}}; })();
-const dbgSave=()=>{ try{ const dd={}; for(const k of Object.keys(DRD_DEF)) if(DRD[k]!==DRD_DEF[k]) dd[k]=DRD[k]; localStorage.setItem(DBG_KEY,JSON.stringify({...dbg,dreidel:dd})); }catch{} };   // the dreidel knobs that differ from their defaults ride along (read back by DRD above)
+const dbgSave=()=>{ try{ const dd={}; for(const k of Object.keys(DRD_DEF)) if(DRD[k]!==DRD_DEF[k]) dd[k]=DRD[k]; const nk={}; for(const k of Object.keys(NUMK_DEF)) if(NUMK[k].some((v,i)=>v!==NUMK_DEF[k][i])) nk[k]=NUMK[k]; localStorage.setItem(DBG_KEY,JSON.stringify({...dbg,dreidel:dd,numk:nk})); }catch{} };   // the dreidel knobs that differ from their defaults ride along (read back by DRD above)
 let dbgGrp=null, dbgLast=null, dbgStat=null;
 function dbgShow(halfX,halfZ,wl){
   if(!DBG_ON) return; dbgLast={halfX,halfZ,wl:{...wl}};
@@ -2077,6 +2130,17 @@ if(DBG_ON){ const root=document.createElement('div'); root.id='dbgpanel'; root.s
     const DK=[['omegaMin','Omega min',1,60,1],['omegaMax','Omega max',20,200,1],['omegaMed','Omega typical',10,120,1],['omegaSigma','Omega spread',0,1.5,.05],['tiltMin','Tilt min',0,.5,.01],['tiltMax','Tilt max',.05,1,.01],['damp','Ang. damping',0,1,.01],['fric','Tip friction (rad/s2)',0,60,1],['flywheel','Rim weight (x inertia)',1,8,.1],['tossVy','Toss speed',0,20,.5],['bevel','Edge rounding (x)',0,1.5,.05],['roundFric','Round-bottom friction (x)',.3,4,.1],['fizzle','Weak spin chance',0,.5,.01],['maxT','Settle cap (s)',5,40,1],['tip','Tip size',.0005,.03,.0005]], upd=[];
     for(const [k,lab,mn,mx,st] of DK){ const i=range('dbgd_'+k,mn,mx,st), v=document.createElement('span'); i.style.width='80px'; v.style.cssText='width:36px;text-align:right;color:#9aa'; v.id='dbgdv_'+k; upd.push(()=>{ i.value=DRD[k]; v.textContent=String(DRD[k]); }); i.oninput=()=>{ DRD[k]=+i.value; v.textContent=String(DRD[k]); dbgSave(); if(k==='tip'||k==='bevel'){ globalThis.__DREIDEL={tip:DRD.tip}; if(dice.some(d=>d.dreidel)) buildDice(true); } }; row(lab,i).append(v); }
     const rd=document.createElement('button'); rd.id='dbgdreset'; rd.type='button'; rd.textContent='Reset dreidel'; rd.onclick=()=>{ Object.assign(DRD,DRD_DEF); globalThis.__DREIDEL={tip:DRD.tip}; dbgSave(); upd.forEach(f=>f()); if(dice.some(d=>d.dreidel)) buildDice(true); }; root.append(rd); upd.forEach(f=>f()); }
+  { const hd=document.createElement('b'); hd.textContent='Number size per shape (smallest / Large at 70% / Ludacris)'; hd.style.cssText='display:block;margin-top:8px'; root.append(hd);
+    const sel=document.createElement('select'); sel.id='dbgnk'; sel.style.cssText='width:100%;margin:4px 0'; for(const k of Object.keys(NUMK_DEF)){ const o=document.createElement('option'); o.value=k; o.textContent=k; sel.append(o); } root.append(sel);
+    const ins=[], vs=[]; const upd2=()=>{ const k=NUMK[sel.value]; ins.forEach((i,j)=>{ i.value=k[j]; vs[j].textContent=k[j].toFixed(2); }); };
+    ['Smallest','Large (70%)','Ludacris'].forEach((lab,j)=>{ const i=range('dbgnk'+j,.1,3,.01), v=document.createElement('span'); v.style.cssText='width:36px;text-align:right;color:#9aa'; i.style.width='110px'; i.oninput=()=>{ NUMK[sel.value][j]=+i.value; v.textContent=(+i.value).toFixed(2); NUMK_VER++; dbgSave(); scheduleRebuild(); }; ins.push(i); vs.push(v); const r2=document.createElement('div'); r2.style.cssText='display:flex;align-items:center;gap:6px;margin:2px 0'; const l=document.createElement('label'); l.textContent=lab; l.style.cssText='flex:1'; r2.append(l,i,v); root.append(r2); });
+    const bar=document.createElement('div'); bar.style.cssText='display:flex;gap:6px;margin-top:4px;flex-wrap:wrap';
+    const btn=(t,f)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=t; b.onclick=f; bar.append(b); return b; };
+    const slide=pos=>{ const e=$('numsize'); if(e){ e.value=pos; e.dispatchEvent(new Event('input')); } };
+    btn('Size: smallest',()=>slide(0)); btn('Size: Large',()=>slide(NUM_POS_LARGE)); btn('Size: Ludacris',()=>slide(1));
+    btn('Reset shape',()=>{ NUMK[sel.value]=[...NUMK_DEF[sel.value]]; NUMK_VER++; dbgSave(); upd2(); scheduleRebuild(); });
+    const cpb=btn('Copy all changes',async()=>{ const nk={}; for(const k of Object.keys(NUMK_DEF)) if(NUMK[k].some((v,i)=>v!==NUMK_DEF[k][i])) nk[k]=NUMK[k]; const txt=JSON.stringify({what:'pretty-dice number sizes',engine:ENGINE_VERSION,changed:nk,all:NUMK}); let ok=false; try{ await navigator.clipboard.writeText(txt); ok=true; }catch{} cpb.textContent=ok?'Copied':'Copy failed'; setTimeout(()=>cpb.textContent='Copy all changes',1500); });
+    root.append(bar); sel.onchange=upd2; upd2(); dbgApi.nk={NUMK,NUMK_DEF}; }
   dbgApi.sync=sync; document.body.append(root); sync(); }
 function isLean(i){ const t=tiltInfo(i), b=bodies[i]; return unstable(i)||t.lift>.1||t.flat<(dice[i].cockFlat||COCK_FLAT)-.035||t.void||b.position.y>TABLE_Y+1.45; }   // propped on another die, cocked, or stacked
 function showLeans(){ dropRings(); dice.forEach((d,i)=>{ if(!leanDice[i]) return; const r=(d.r||1)*1.2, m=new THREE.Mesh(new THREE.RingGeometry(r*.84,r,64),new THREE.MeshBasicMaterial({color:RING_COLORS.cocked,transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));   // flat on the mat, under every die; wider than the die so it shows around it

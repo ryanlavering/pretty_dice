@@ -40,3 +40,17 @@ test('@quick capture returns the layout and copies to the clipboard (or reports 
   await app.page.locator('#dbgcopy').click();
   await expect(app.page.locator('#dbgstat')).toHaveText(/Copied|Copy failed/);
 });
+
+test('@quick debug number sizes: three points per shape, Large at 70% of the slider, an edit is stored under .numk', async ({ app }) => {
+  await app.open({ query: 'oddball&debug=1&shape=custom&notation=1d7~gum', seed: 3 });
+  const p = app.page;
+  await expect(p.locator('#dbgnk')).toBeVisible();
+  const f = await app.run(pd => { const { NUMK } = pd.debugCtl.nk; const k = NUMK['d7~gum'];
+    return { k: [...k], n: Object.keys(NUMK).length }; });
+  expect(f.k.length).toBe(3); expect(f.n).toBeGreaterThan(50);
+  await p.locator('#dbgnk').selectOption('d7~gum');
+  await p.locator('#dbgnk1').evaluate(e => { e.value = '2.5'; e.dispatchEvent(new Event('input')); });
+  expect(await app.run(pd => pd.debugCtl.nk.NUMK['d7~gum'][1])).toBe(2.5);
+  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('prettydice.debug.v1')).numk);
+  expect(saved['d7~gum'][1]).toBe(2.5); expect(Object.keys(saved)).toEqual(['d7~gum']);
+});
