@@ -19,8 +19,8 @@ const NUM_SHAPE_K={d2:[.78,.82],d3:[1.65,1.42],d4:[.85,.85],d5:[1.25,1.6],d6:[.8
 /* Edge-layout dice: the atlas cell grows with the Size setting (the face is drawn s times smaller in atlas px as the geometry scale s grows), so a big numeral is not a magnified small texture: crisper glyphs and bump. Few cells only: a many-faced atlas stays small. */
 const edgeCellK=(s,cells,big)=>{ const k=cells<=12?Math.min(3,Math.max(1,s)):cells<=30?Math.min(2,Math.max(1,s)):1; return Math.max(1,Math.min(k,Math.floor(4096/Math.ceil(Math.sqrt(cells)))/(big?384:256))); };   /* the atlas stays within 4096 px */
 const shapeK=(id,n,pips)=>{ const [b,v]=String(id).split('~'); let k=pips?[.92,.92]:NUM_SHAPE_K[b], mapped=v&&(/^d\d+$/.test(v)||v==='mapped');
-  if(!pips&&v){ if(/^d\d+$/.test(v)) k=NUM_SHAPE_K[v]; else if(v==='mapped') k=null; else if(v==='gum'&&k) k=[k[0],k[0]*.5]; else if(v==='prism') k=[1,.6]; }   /* mapped dice (d3 on a d6, d5 on a d10...) print like the die they are drawn on, a quarter smaller at the large end; gum and prism numerals must not outgrow their faces at the large end (owner 2026-12-08) */
-  if(mapped) k=k?[k[0],k[1]*.75]:[1,.75];
+  if(!pips&&v){ if(/^d\d+$/.test(v)) k=NUM_SHAPE_K[v]; else if(v==='mapped') k=null; else if(v==='gum'&&k) k=[k[0]*.8,k[0]*.5]; else if(v==='prism') k=[1.4,.6]; else if(v==='long'&&k) k=[k[0]*1.3,k[1]]; else if((v==='barrel'||v==='gem')&&k) k=[k[0]*1.25,k[1]]; }   /* small end, owner 2026-12-08 (set 2 at the smallest Size): long, barrel, gem and prism were too small, gum too big */   /* mapped dice (d3 on a d6, d5 on a d10...) print like the die they are drawn on, a quarter smaller at the large end; gum and prism numerals must not outgrow their faces at the large end (owner 2026-12-08) */
+  if(mapped) k=k?[k[0]*(pips?1.15:1),k[1]*.75]:[1,.75];
   if(!k) return 1; const t=Math.log(Math.max(.45,Math.min(1.9,n))/.45)/Math.log(1.9/.45); return k[0]+(k[1]-k[0])*t; };
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
