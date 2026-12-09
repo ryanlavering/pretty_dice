@@ -26,7 +26,8 @@ function decalFrame(nd,ni){
 /** Plan the straddling numerals of a read-down die. faces = hull faces (unrounded), labs = value per face (null = no numeral). Returns {decals, fallback, hDie}:
  *  decals[k] = {txt,i,A,n,up,right,h,faces,tilt,rel} (A, n, up, right: arrays; h = cap height in world units; faces = the face indices the glyph box (with margin) overlaps; tilt = largest face tilt in degrees; rel = h / the largest inradius at the antipode);
  *  fallback = values that could not straddle (no feasible edge anchor with a readable size): those keep their in-face numerals. */
-export function straddlePlan(faces,labs){
+export function straddlePlan(faces,labs,scale=1){
+  const sc=Math.max(1,scale||1);   // the Size setting prints decals at sc x the planned height (main.js numScale): plan the glyph box at that size, so a bigger numeral never spills past the faces it was fitted to (it was clipped flat at the face edge, owner 2026-12-08)
   const fr=faces.map(f=>{ try{ return faceFrame(f); }catch(e){ return {r:.3}; } }), numbered=faces.map((f,j)=>labs[j]!=null);
   const amb=ambiguousLabels(labs), out=[], fallback=[], work=[], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const FJ=faces.map((g,j)=>{ const f=fr[j]; return numbered[j]&&f.C?{n:g.n.toArray(),d:g.n.dot(g.pts[0]),C:f.C.toArray(),rt:f.right.toArray(),up:f.up.toArray(),r:f.r}:null; });
@@ -40,7 +41,7 @@ export function straddlePlan(faces,labs){
     for(const A of pts){ if(seen.some(s=>s.distanceToSquared(A)<1e-10)) continue; seen.push(A);
       const at=(nd,fr_,h)=>{ const Nn=nd.toArray(), Ar=A.toArray(), Rr=fr_.right.toArray(), Ur=fr_.up.toArray(); // projected polygons of the faces within TILT_MAX of nd; samples of the margin box inside any of them
         const pol=[]; faces.forEach((g,j)=>{ if(!numbered[j]||g.n.angleTo(nd)>TILT_MAX) return; const poly=g.pts.map(p=>[p.clone().sub(A).dot(fr_.right),p.clone().sub(A).dot(fr_.up)]); pol.push({j,poly,sg:area2(poly)>=0?1:-1,nN:dot(FJ[j].n,Nn)}); });
-        const {hw,hh}=numBox(txt,h,amb.has(txt)), ex=hw+NUM_MARGIN*rref, ey=hh+NUM_MARGIN*rref, hit=new Set(); let ok=true;
+        const {hw,hh}=numBox(txt,h*sc,amb.has(txt)), ex=hw+NUM_MARGIN*rref, ey=hh+NUM_MARGIN*rref, hit=new Set(); let ok=true;
         for(let a=0;a<GRID&&ok;a++) for(let b=0;b<GRID;b++){ const x=-ex+2*ex*a/(GRID-1), y=-ey+2*ey*b/(GRID-1); let any=false; for(const P of pol) if(inPoly(P.poly,x,y,P.sg)){ any=true; hit.add(P.j);
             const q=FJ[P.j], p0=[Ar[0]+x*Rr[0]+y*Ur[0],Ar[1]+x*Rr[1]+y*Ur[1],Ar[2]+x*Rr[2]+y*Ur[2]], t=(q.d-dot(q.n,p0))/P.nN, d=[p0[0]+t*Nn[0]-q.C[0],p0[1]+t*Nn[1]-q.C[1],p0[2]+t*Nn[2]-q.C[2]];
             if(Math.abs(dot(d,q.rt))>CELL_FIT*q.r||Math.abs(dot(d,q.up))>CELL_FIT*q.r){ ok=false; break; } }
@@ -56,7 +57,7 @@ export function straddlePlan(faces,labs){
     work.push({i,txt,rref,cands,hmax:Math.max(...cands.map(c=>c.hmax)),q}); });
   const hs=work.map(w=>w.hmax).sort((a,b)=>a-b), hDie=hs.length?hs[(hs.length-1)>>1]:0;
   // place every numeral at the die size x f; two decals may not overlap (they can share a face). The die size shrinks (f < 1) when neighbours clash, which beats dropping values to the in-face print: the best f minimises fallbacks + 0.4 n (1 - f)
-  const clash=(placed,c,h,txt,gap)=>{ const b=numBox(txt,h,amb.has(txt)), g=NUM_GAP*gap; for(const o of placed){ const dist=c.A.distanceTo(o.A); if(dist>Math.hypot(b.hw,b.hh)+Math.hypot(o.hw,o.hh)+g+1e-9) continue;
+  const clash=(placed,c,h,txt,gap)=>{ const b=numBox(txt,h*sc,amb.has(txt)), g=NUM_GAP*gap; for(const o of placed){ const dist=c.A.distanceTo(o.A); if(dist>Math.hypot(b.hw,b.hh)+Math.hypot(o.hw,o.hh)+g+1e-9) continue;
       for(let a=0;a<=8;a++) for(let e=0;e<=8;e++){ const x=-b.hw-g/2+(2*b.hw+g)*a/8, y=-b.hh-g/2+(2*b.hh+g)*e/8, P=c.A.clone().addScaledVector(c.frm.right,x).addScaledVector(c.frm.up,y).sub(o.A);
         if(Math.abs(P.dot(o.n))<.5*(o.hh+o.hw)&&Math.abs(P.dot(o.right))<o.hw+g/2&&Math.abs(P.dot(o.up))<o.hh+g/2) return true; } }
     return false; };
@@ -65,7 +66,7 @@ export function straddlePlan(faces,labs){
     for(const w of work){ const h=Math.min(w.hmax,hDie*f,capDie); let pick=null;
       if(h>=MIN_REL*w.rref) for(const c of w.cands){ if(c.hmax<h-1e-9) continue; const r=c.at(c.nd,c.frm,h); if(!r.ok||r.hit.size<2||clash(placed,c,h,w.txt,w.rref)) continue; if(!pick||c.dist<pick.c.dist-1e-9) pick={c,r}; }
       if(!pick){ fb.push(labs[w.i]); continue; }
-      const {c,r}=pick, tilt=Math.max(...[...r.hit].map(j=>faces[j].n.angleTo(c.nd)))*180/Math.PI, bx=numBox(w.txt,h,amb.has(w.txt));
+      const {c,r}=pick, tilt=Math.max(...[...r.hit].map(j=>faces[j].n.angleTo(c.nd)))*180/Math.PI, bx=numBox(w.txt,h*sc,amb.has(w.txt));
       placed.push({A:c.A,n:c.nd,right:c.frm.right,up:c.frm.up,hw:bx.hw,hh:bx.hh});
       res.push({txt:w.txt,ul:amb.has(w.txt),i:w.i,A:c.A.toArray(),n:c.nd.toArray(),up:c.frm.up.toArray(),right:c.frm.right.toArray(),h,faces:[...r.hit].sort((a,b)=>a-b),tilt,rel:h/w.rref}); }
     return {res,fb,f,cost:fb.length+.4*work.length*(1-f)}; };
