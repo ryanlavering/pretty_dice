@@ -18,8 +18,9 @@ import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
 const NUM_SHAPE_K={d2:[.78,.82],d3:[1.65,1.42],d4:[.85,.85],d5:[1.25,1.6],d6:[.85,.89],d7:[1.6,1.75],d8:[.85,.94],d9:[1.2,1.5],d10:[.9,.9],d12:[.92,.875]};   // [factor at the smallest Size, at the largest], blended along the slider (log scale); d6 pips keep .92 (owner: pips perfect at the large end)
 /* Edge-layout dice: the atlas cell grows with the Size setting (the face is drawn s times smaller in atlas px as the geometry scale s grows), so a big numeral is not a magnified small texture: crisper glyphs and bump. Few cells only: a many-faced atlas stays small. */
 const edgeCellK=(s,cells,big)=>{ const k=cells<=12?Math.min(3,Math.max(1,s)):cells<=30?Math.min(2,Math.max(1,s)):1; return Math.max(1,Math.min(k,Math.floor(4096/Math.ceil(Math.sqrt(cells)))/(big?384:256))); };   /* the atlas stays within 4096 px */
-const shapeK=(id,n,pips)=>{ const [b,v]=String(id).split('~'); let k=pips?[.92,.92]:NUM_SHAPE_K[b];
-  if(!pips&&v){ if(/^d\d+$/.test(v)) k=NUM_SHAPE_K[v]; else if(v==='mapped') k=null; else if(v==='gum'&&k) k=[k[0],k[0]*.75]; else if(v==='prism') k=[1,.85]; }   /* mapped dice (d3 on a d6, d5 on a d10...) print like the die they are drawn on; gum and prism numerals must not outgrow their faces at the large end (owner 2026-12-08) */
+const shapeK=(id,n,pips)=>{ const [b,v]=String(id).split('~'); let k=pips?[.92,.92]:NUM_SHAPE_K[b], mapped=v&&(/^d\d+$/.test(v)||v==='mapped');
+  if(!pips&&v){ if(/^d\d+$/.test(v)) k=NUM_SHAPE_K[v]; else if(v==='mapped') k=null; else if(v==='gum'&&k) k=[k[0],k[0]*.5]; else if(v==='prism') k=[1,.6]; }   /* mapped dice (d3 on a d6, d5 on a d10...) print like the die they are drawn on, a quarter smaller at the large end; gum and prism numerals must not outgrow their faces at the large end (owner 2026-12-08) */
+  if(mapped) k=k?[k[0],k[1]*.75]:[1,.75];
   if(!k) return 1; const t=Math.log(Math.max(.45,Math.min(1.9,n))/.45)/Math.log(1.9/.45); return k[0]+(k[1]-k[0])*t; };
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
