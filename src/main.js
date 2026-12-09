@@ -83,10 +83,13 @@ const NUMK_DEF={
 'map:mapped':[1,0.82,0.75],
 'pips':[0.92,0.92,0.92],
 'map:pips':[0.83,0.73,0.69]};
-const NUMK=JSON.parse(JSON.stringify(NUMK_DEF)); let NUMK_VER=0;
-if(DBG_ON) try{ const o=JSON.parse(localStorage.getItem(DBG_KEY)||'{}').numk; if(o&&typeof o==='object') for(const k of Object.keys(o)) if(NUMK[k]&&Array.isArray(o[k])&&o[k].length===3&&o[k].every(Number.isFinite)) NUMK[k]=o[k]; }catch{}
+const NUMK=JSON.parse(JSON.stringify(NUMK_DEF)); let NUMK_VER=0, numkOnNew=null;
+/* Any other die shape (d20, d24~hexakis, d12~triakis, d4~dreidel, d2~square...) gets its own entry the first time it is seen, starting from its base die's default (or 1,1,1 with none); the ?debug panel lists it from then on. */
+const numkEnsure=key=>{ if(!/^[a-z0-9]+(~[a-z0-9]+)?$/i.test(key)&&!/^map:[a-z0-9]+$/i.test(key)) return null; if(!NUMK[key]){ const base=NUMK_DEF[key.split('~')[0]]||[1,1,1]; NUMK_DEF[key]=[...base]; NUMK[key]=[...base]; if(numkOnNew) numkOnNew(key); } return NUMK[key]; };
+for(const k of ['d20','d24','d60','d2~square','d4~dreidel','d4~dreidelround','d4~disphenoid','d4~rhombic','d6~trapezohedron','d6~rhombohedron','d8~scalenohedron','d12~rhombic','d12~scalenohedron','d12~tetartoid','d12~deltoidal','d12~triakis','d24~hexakis','d24~dyakis','d24~triakis','d24~tetrakis','d24~pent','d60~triakis','d60~pentakis','d60~pent']) numkEnsure(k);
+if(DBG_ON) try{ const o=JSON.parse(localStorage.getItem(DBG_KEY)||'{}').numk; if(o&&typeof o==='object') for(const k of Object.keys(o)) if(Array.isArray(o[k])&&o[k].length===3&&o[k].every(Number.isFinite)&&numkEnsure(k)) NUMK[k]=o[k]; }catch{}
 const numkKey=(id,pips)=>{ const [b,v]=String(id).split('~'), mapped=v&&(/^d\d+$/.test(v)||v==='mapped'); if(pips) return mapped?'map:pips':'pips'; if(!v) return b; if(mapped) return 'map:'+v; if(v==='prism') return 'prism'; return b+'~'+v; };
-const shapeK=(id,n,pips)=>{ const k=NUMK[numkKey(id,pips)]; if(!k) return 1; const p=Math.log(Math.max(.45,Math.min(1.9,n))/.45)/Math.log(1.9/.45);
+const shapeK=(id,n,pips)=>{ const k=numkEnsure(numkKey(id,pips)); if(!k) return 1; const p=Math.log(Math.max(.45,Math.min(1.9,n))/.45)/Math.log(1.9/.45);
   return p<=NUM_POS_LARGE?k[0]+(k[1]-k[0])*p/NUM_POS_LARGE:k[1]+(k[2]-k[1])*(p-NUM_POS_LARGE)/(1-NUM_POS_LARGE); };
 import { straddlePlan, decalPieces, decalScale, STRADDLE_FAMILIES } from './straddle.js';
 import { U, makeMaterial, makeUniforms } from './material.js';
@@ -2114,7 +2117,7 @@ function dbgCapture(){ const wl=rollWall||{}, ov=dbg.byKey[rollKey]||null;
     dice:bodies.map(b=>({x:+b.position.x.toFixed(2),y:+(b.position.y-TABLE_Y).toFixed(2),z:+b.position.z.toFixed(2)}))}; }
 async function dbgCopy(){ const txt=JSON.stringify(dbgCapture(),null,1); let ok=false; try{ await navigator.clipboard.writeText(txt); ok=true; }catch{ try{ const t=document.createElement('textarea'); t.value=txt; document.body.append(t); t.select(); ok=document.execCommand('copy'); t.remove(); }catch{} }
   if(dbgStat) dbgStat.textContent=ok?'Copied to clipboard':'Copy failed (clipboard blocked)'; return txt; }
-const dbgApi={ dbg, DRD, DRD_DEF, capture:dbgCapture, copy:dbgCopy, refresh:dbgRefresh, get group(){ return dbgGrp; } };
+const dbgApi={ dieScreen:i=>dieScreen(i), dbg, DRD, DRD_DEF, capture:dbgCapture, copy:dbgCopy, refresh:dbgRefresh, get group(){ return dbgGrp; } };
 if(DBG_ON){ const root=document.createElement('div'); root.id='dbgpanel'; root.style.cssText='position:fixed;left:8px;bottom:8px;z-index:60;background:#12151dd9;color:#e8eaf0;border:1px solid #3a4152;border-radius:8px;padding:8px 10px;font:12px system-ui,sans-serif;width:230px;max-height:calc(100vh - 16px);overflow:auto';
   const row=(lab,inp)=>{ const r=document.createElement('div'); r.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0'; const l=document.createElement('label'); l.textContent=lab; l.style.cssText='flex:1;min-width:0'; r.append(l,inp); root.append(r); return r; };
   const h=document.createElement('b'); h.textContent='Debug: walls'; root.append(h);
@@ -2132,6 +2135,7 @@ if(DBG_ON){ const root=document.createElement('div'); root.id='dbgpanel'; root.s
     const rd=document.createElement('button'); rd.id='dbgdreset'; rd.type='button'; rd.textContent='Reset dreidel'; rd.onclick=()=>{ Object.assign(DRD,DRD_DEF); globalThis.__DREIDEL={tip:DRD.tip}; dbgSave(); upd.forEach(f=>f()); if(dice.some(d=>d.dreidel)) buildDice(true); }; root.append(rd); upd.forEach(f=>f()); }
   { const hd=document.createElement('b'); hd.textContent='Number size per shape (smallest / Large at 70% / Ludacris)'; hd.style.cssText='display:block;margin-top:8px'; root.append(hd);
     const sel=document.createElement('select'); sel.id='dbgnk'; sel.style.cssText='width:100%;margin:4px 0'; for(const k of Object.keys(NUMK_DEF)){ const o=document.createElement('option'); o.value=k; o.textContent=k; sel.append(o); } root.append(sel);
+    numkOnNew=k=>{ const o=document.createElement('option'); o.value=k; o.textContent=k; sel.append(o); };
     const ins=[], vs=[]; const upd2=()=>{ const k=NUMK[sel.value]; ins.forEach((i,j)=>{ i.value=k[j]; vs[j].textContent=k[j].toFixed(2); }); };
     ['Smallest','Large (70%)','Ludacris'].forEach((lab,j)=>{ const i=range('dbgnk'+j,.1,3,.01), v=document.createElement('span'); v.style.cssText='width:36px;text-align:right;color:#9aa'; i.style.width='110px'; i.oninput=()=>{ NUMK[sel.value][j]=+i.value; v.textContent=(+i.value).toFixed(2); NUMK_VER++; dbgSave(); scheduleRebuild(); }; ins.push(i); vs.push(v); const r2=document.createElement('div'); r2.style.cssText='display:flex;align-items:center;gap:6px;margin:2px 0'; const l=document.createElement('label'); l.textContent=lab; l.style.cssText='flex:1'; r2.append(l,i,v); root.append(r2); });
     const bar=document.createElement('div'); bar.style.cssText='display:flex;gap:6px;margin-top:4px;flex-wrap:wrap';
@@ -2140,6 +2144,12 @@ if(DBG_ON){ const root=document.createElement('div'); root.id='dbgpanel'; root.s
     btn('Size: smallest',()=>slide(0)); btn('Size: Large',()=>slide(NUM_POS_LARGE)); btn('Size: Ludacris',()=>slide(1));
     btn('Reset shape',()=>{ NUMK[sel.value]=[...NUMK_DEF[sel.value]]; NUMK_VER++; dbgSave(); upd2(); scheduleRebuild(); });
     const cpb=btn('Copy all changes',async()=>{ const nk={}; for(const k of Object.keys(NUMK_DEF)) if(NUMK[k].some((v,i)=>v!==NUMK_DEF[k][i])) nk[k]=NUMK[k]; const txt=JSON.stringify({what:'pretty-dice number sizes',engine:ENGINE_VERSION,changed:nk,all:NUMK}); let ok=false; try{ await navigator.clipboard.writeText(txt); ok=true; }catch{} cpb.textContent=ok?'Copied':'Copy failed'; setTimeout(()=>cpb.textContent='Copy all changes',1500); });
+    /* Pick die: click a die on the table to select its entry in the list (a die drawn on another die picks the host's mapped entry; a d6 in pips mode picks pips) */
+    let picking=false; const pickBtn=btn('Pick die: off',()=>{ picking=!picking; pickBtn.textContent=picking?'Pick die: click a die':'Pick die: off'; pickBtn.style.background=picking?'#e0a030':''; cv.style.cursor=picking?'crosshair':''; });
+    const pickAt=ev=>{ const r=cv.getBoundingClientRect(); _ndc.set((ev.clientX-r.left)/r.width*2-1,-((ev.clientY-r.top)/r.height)*2+1); _ray.setFromCamera(_ndc,camera);
+      let best=-1,bd=1e9; dice.forEach((d,i)=>{ if(!d.mesh.visible) return; const h=_ray.intersectObject(d.mesh,true); if(h.length&&h[0].distance<bd){ bd=h[0].distance; best=i; } }); return best; };
+    for(const t of ['pointerdown','pointerup','mousedown','mouseup','click','touchstart','touchend','dblclick','contextmenu']) addEventListener(t,ev=>{ if(!picking||ev.target!==cv) return; ev.stopImmediatePropagation(); ev.preventDefault();
+      if(t==='pointerdown'){ const i=pickAt(ev); if(i<0){ pickBtn.textContent='Pick die: no die there'; return; } const d=dice[i], L=d.look||state, pips=L.d6Style==='pips'&&d.labs.length===6&&!d.glyphs, key=numkKey(d.id,pips); if(!numkEnsure(key)){ pickBtn.textContent='Pick die: '+d.id+' has no entry'; return; } sel.value=key; upd2(); pickBtn.textContent='Pick die: '+key+' (click another)'; } },true);
     root.append(bar); sel.onchange=upd2; upd2(); dbgApi.nk={NUMK,NUMK_DEF}; }
   dbgApi.sync=sync; document.body.append(root); sync(); }
 function isLean(i){ const t=tiltInfo(i), b=bodies[i]; return unstable(i)||t.lift>.1||t.flat<(dice[i].cockFlat||COCK_FLAT)-.035||t.void||b.position.y>TABLE_Y+1.45; }   // propped on another die, cocked, or stacked

@@ -54,3 +54,18 @@ test('@quick debug number sizes: three points per shape, Large at 70% of the sli
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('prettydice.debug.v1')).numk);
   expect(saved['d7~gum'][1]).toBe(2.5); expect(Object.keys(saved)).toEqual(['d7~gum']);
 });
+
+test('@quick debug number sizes: every shape of the bag sets is listed, and Pick die selects the clicked die', async ({ app }) => {
+  await app.open({ query: 'oddball&debug=1&shape=custom&notation=1d7~gum+1d12~triakis', seed: 3 });
+  const p = app.page;
+  const opts = await p.locator('#dbgnk option').evaluateAll(o => o.map(x => x.value));
+  for (const k of ['d20', 'd60', 'd24~hexakis', 'd12~triakis', 'd2~square', 'd4~dreidel', 'd60~pent', 'd9~gem', 'prism', 'map:d6', 'pips']) expect(opts, k).toContain(k);
+  await app.run(async pd => { pd.state.shape = 'custom'; pd.state.notation = '1d7~gum+1d12~triakis'; await pd.buildDice(); });
+  await p.waitForTimeout(500);
+  const pts = await app.run(pd => [0, 1].map(i => pd.debugCtl.dieScreen(i)));
+  await p.getByRole('button', { name: /Pick die/ }).click();
+  for (const [i, key] of [[0, 'd7~gum'], [1, 'd12~triakis']]) {
+    await p.mouse.click(pts[i].x, pts[i].y);
+    expect(await p.locator('#dbgnk').inputValue(), `die ${i}`).toBe(key);
+  }
+});
