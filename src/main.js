@@ -79,10 +79,10 @@ const NUMK_DEF={
 'd5~gem':[1.07,0.98,0.54],
 'd6~gem':[0.55,0.74,0.4],
 'd7~gem':[1.1,1.43,1.01],
-'d8~gem':[0.75,0.75,0.49],
+'d8~gem':[1.13,1.09,0.85],
 'd9~gem':[1.16,0.74,0.68],
-'d10~gem':[0.82,0.47,0.41],
-'d12~gem':[0.76,0.42,0.36],
+'d10~gem':[1.16,0.74,0.68],
+'d12~gem':[1.16,0.74,0.68],
 'prism':[1.16,0.72,0.63],
 'map:d2':[0.51,0.52,0.66],
 'map:d3':[1.21,0.77,1.0],
@@ -118,7 +118,7 @@ const NUMK_DEF={
 };
 const NUMK=JSON.parse(JSON.stringify(NUMK_DEF)); let NUMK_VER=0, numkOnNew=null;
 /* Any other die shape (d20, d24~hexakis, d12~triakis, d4~dreidel, d2~square...) gets its own entry the first time it is seen, starting from its base die's default (or 1,1,1 with none); the ?debug panel lists it from then on. */
-const numkEnsure=key=>{ if(!/^[a-z0-9]+(~[a-z0-9]+)?$/i.test(key)&&!/^map:[a-z0-9]+$/i.test(key)) return null; if(!NUMK[key]){ const base=NUMK_DEF[key.split('~')[0]]||[1,1,1]; NUMK_DEF[key]=[...base]; NUMK[key]=[...base]; if(numkOnNew) numkOnNew(key); } return NUMK[key]; };
+const numkEnsure=key=>{ if(!/^[a-z0-9]+(~[a-z0-9]+)?$/i.test(key)&&!/^map:[a-z0-9]+$/i.test(key)) return null; if(!NUMK[key]){ const kp=key.split('~'), base=(kp[1]==='gem'&&+kp[0].slice(1)>=10?NUMK_DEF['d9~gem']:NUMK_DEF[kp[0]])||[1,1,1];   /* gems from d10 up: the owner-tuned d9~gem values (2026-12-10: gem factors from d7 and d9; d8 sits midway between d7 and d9) */ NUMK_DEF[key]=[...base]; NUMK[key]=[...base]; if(numkOnNew) numkOnNew(key); } return NUMK[key]; };
 for(const k of ['d20','d24','d60','d2~square','d4~dreidel','d4~dreidelround','d4~disphenoid','d4~rhombic','d6~trapezohedron','d6~rhombohedron','d8~scalenohedron','d12~rhombic','d12~scalenohedron','d12~tetartoid','d12~deltoidal','d12~triakis','d24~hexakis','d24~dyakis','d24~triakis','d24~tetrakis','d24~pent','d60~triakis','d60~pentakis','d60~pent']) numkEnsure(k);
 if(DBG_ON) try{ const o=JSON.parse(localStorage.getItem(DBG_KEY)||'{}').numk; if(o&&typeof o==='object') for(const k of Object.keys(o)) if(Array.isArray(o[k])&&o[k].length===3&&o[k].every(Number.isFinite)&&numkEnsure(k)) NUMK[k]=o[k]; }catch{}
 const numkKey=(id,pips)=>{ const [b,v]=String(id).split('~'), mapped=v&&(/^d\d+$/.test(v)||v==='mapped'); if(pips) return mapped?'map:pips':'pips'; if(!v) return b; if(mapped) return 'map:'+v; if(v==='prism') return 'prism'; return b+'~'+v; };
