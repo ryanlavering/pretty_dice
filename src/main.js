@@ -923,7 +923,8 @@ function applyDesign(d){   // the state change of a design load, without the dic
   const L=lookFromDesign(d), {colors,shape:_suggested,...rest}=L; Object.assign(state,rest);   /* PD-202: a design is a look: its shape/notation are only a suggestion (the Suggested chip), the live dice stay */  state.palettes[palKey()]=colors; state.colors=state.palettes[palKey()];
 }
 const exportCtx={dice:()=>dice, sizeMm:i=>{ const d=dice[i]; return (d&&d.look?d.look.sizeMm:state.sizeMm)||null; }, setSizeMm:(i,v)=>{ const d=dice[i]; if(d&&d.look) d.look.sizeMm=v; else state.sizeMm=v; }};
-{ const h=$('exp3dhost'); if(h) mountExportPanel(h,exportCtx); }   // the export panel (src/export-ui.js): the wasm engine loads on its first Export only
+let exportRefresh=()=>{};
+{ const h=$('exp3dhost'); if(h){ const ep=mountExportPanel(h,exportCtx); exportRefresh=ep.refresh; } }   // the export panel (src/export-ui.js): the wasm engine loads on its first Export only
 $('savejson').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(designToJSON(),null,2)],{type:'application/json'}));
   a.download=`${(designToJSON().name||`pretty-dice-${state.shape}-${state.substrate}`).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'pretty-dice'}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); };
 /* ---------- dice bag: many designs in one file (see docs/design/dice-bag-design.md, phase 1) ---------- */
@@ -2424,7 +2425,7 @@ addEventListener('visibilitychange',()=>{ if(!document.hidden){ clock.getDelta()
 
 /* ---------- lag monitor hooks: name the heavy operations so a pause report says what was running ---------- */
 if(window.__lag){ const L=window.__lag;
-  buildDice=L.wrap('buildDice',buildDice); randomize=L.wrap('randomize',randomize); restore=L.wrap('restore',restore); loadDesign=L.wrap('loadDesign',loadDesign); importBag=L.wrap('importBag',importBag);
+  buildDice=L.wrap('buildDice',buildDice); { const bd0=buildDice; buildDice=(...a)=>{ const r=bd0(...a); try{ exportRefresh(); }catch{} return r; }; }  /* PD-236 */ randomize=L.wrap('randomize',randomize); restore=L.wrap('restore',restore); loadDesign=L.wrap('loadDesign',loadDesign); importBag=L.wrap('importBag',importBag);
   renderDesignPicture=L.wrap('renderDesignPicture',renderDesignPicture); updateThumbs=L.wrap('updateThumbs',updateThumbs); startRoll=L.wrap('startRoll',startRoll); audioInit=L.wrap('audioInit',audioInit); wrapAudioInit(audioInit);
   L.ctx=()=>({shape:state.shape,sub:state.substrate,notation:state.notation,dice:dice.length,bagDesigns:bag?bag.designs.length:0,rolling,thumbBusy,thumbs:Object.keys(thumbs).length,mem:{...renderer.info.memory},programs:(renderer.info.programs||[]).length,calls:renderer.info.render.calls,tris:renderer.info.render.triangles}); }
 /* ---------- go ---------- */

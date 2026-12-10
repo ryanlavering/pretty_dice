@@ -51,3 +51,14 @@ for (const vp of [{ width: 390, height: 740 }, { width: 1280, height: 800 }]) {
     });
   });
 }
+
+// PD-236: an open export panel follows the dice on the table (die list, size placeholder) without being hidden and shown again.
+test('export panel follows a dice change while open', async ({ app, page }) => {
+  await app.open({ query: 'shape=d6' });
+  await page.locator('#exp3d').scrollIntoViewIfNeeded(); await page.locator('#exp3d').click();
+  await expect(page.locator('#exp3ddie option').first()).toContainText('d6');
+  const ph0 = await page.locator('#exp3dsize').getAttribute('placeholder');
+  await app.run(async pd => { pd.state.shape = 'd20'; pd.state.notation = 'd20'; await pd.buildDice(); });
+  await expect(page.locator('#exp3ddie option').first()).toContainText('d20');
+  expect(await page.locator('#exp3dsize').getAttribute('placeholder')).not.toBe(ph0);
+});

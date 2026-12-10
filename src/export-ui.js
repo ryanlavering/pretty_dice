@@ -66,7 +66,9 @@ export function mountExportPanel(host, ctx){
     }catch(e){ status.textContent=''; warn.textContent='Export failed: '+(e&&e.message||e); }
     go.disabled=false;
   };
-  return {fill};
+  /* PD-236: the app calls this after every dice rebuild; an open panel re-reads the die list, the size field and its placeholder (keeping the chosen die when it still exists) */
+  const refresh=()=>{ if(panel.hidden) return; const keep=dieSel.value; fill(); if([...dieSel.options].some(o=>o.value===keep)){ dieSel.value=keep; syncFmt(); syncSize(); } };
+  return {fill,refresh};
 }
 
 /** Build one die's solid (also the test hook __pd.exportSolid). */
