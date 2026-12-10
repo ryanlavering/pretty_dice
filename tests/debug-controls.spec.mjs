@@ -69,3 +69,17 @@ test('@quick debug number sizes: every shape of the bag sets is listed, and Pick
     expect(await p.locator('#dbgnk').inputValue(), `die ${i}`).toBe(key);
   }
 });
+
+test('@quick debug panel: collapses with the button, drags by its title, and keeps both across a reload', async ({ app }) => {
+  await app.open({ query: 'oddball&debug=1&shape=custom&notation=1d6', seed: 3 });
+  const p = app.page, box = async () => p.locator('#dbgpanel').boundingBox();
+  const full = await box(); await expect(p.locator('#dbgop')).toBeVisible();
+  await p.locator('#dbgtoggle').click();
+  await expect(p.locator('#dbgop')).toBeHidden(); expect((await box()).height).toBeLessThan(full.height / 2);
+  const start = await box(), h = await p.locator('#dbghead').boundingBox(), x0 = h.x + 20, y0 = h.y + h.height / 2;
+  await p.mouse.move(x0, y0); await p.mouse.down(); await p.mouse.move(x0 + 200, y0 - 150, { steps: 4 }); await p.mouse.up();
+  const moved = await box(); expect(Math.abs(moved.x - (start.x + 200))).toBeLessThan(3); expect(Math.abs(moved.y - (start.y - 150))).toBeLessThan(3);
+  await p.reload(); await p.waitForFunction(() => window.__ready === true, null, { timeout: 90_000 });
+  const again = await box(); expect(Math.abs(again.x - moved.x)).toBeLessThan(3); await expect(p.locator('#dbgop')).toBeHidden();
+  await p.locator('#dbgtoggle').click(); await expect(p.locator('#dbgop')).toBeVisible();
+});

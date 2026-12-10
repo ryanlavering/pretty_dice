@@ -2184,6 +2184,17 @@ if(DBG_ON){ const root=document.createElement('div'); root.id='dbgpanel'; root.s
     for(const t of ['pointerdown','pointerup','mousedown','mouseup','click','touchstart','touchend','dblclick','contextmenu']) addEventListener(t,ev=>{ if(!picking||ev.target!==cv) return; ev.stopImmediatePropagation(); ev.preventDefault();
       if(t==='pointerdown'){ const i=pickAt(ev); if(i<0){ pickBtn.textContent='Pick die: no die there'; return; } const d=dice[i], L=d.look||state, pips=L.d6Style==='pips'&&d.labs.length===6&&!d.glyphs, key=numkKey(d.id,pips); if(!numkEnsure(key)){ pickBtn.textContent='Pick die: '+d.id+' has no entry'; return; } sel.value=key; upd2(); pickBtn.textContent='Pick die: '+key+' (click another)'; } },true);
     root.append(bar); sel.onchange=upd2; upd2(); dbgApi.nk={NUMK,NUMK_DEF}; }
+  /* the panel header: collapse with the button, drag by the title (position and state are kept across reloads) */
+  { const kids=[...root.childNodes], body=document.createElement('div'), head=document.createElement('div'), ttl=document.createElement('b'), tg=document.createElement('button'), PK='prettydice.debug.panel'; let ps={}; try{ ps=JSON.parse(localStorage.getItem(PK)||'{}')||{}; }catch{}
+    kids.forEach(k=>body.append(k)); ttl.textContent='Debug controls'; ttl.style.flex='1'; tg.type='button'; tg.id='dbgtoggle'; head.id='dbghead'; head.style.cssText='display:flex;align-items:center;gap:6px;cursor:move;touch-action:none;user-select:none;margin:0 0 4px'; head.append(ttl,tg); root.append(head,body);
+    const save=()=>{ try{ localStorage.setItem(PK,JSON.stringify(ps)); }catch{} };
+    const place=()=>{ if(ps.x==null) return; const r=root.getBoundingClientRect(), x=Math.max(0,Math.min(ps.x,innerWidth-Math.min(r.width,innerWidth)+0)), y=Math.max(0,Math.min(ps.y,innerHeight-Math.min(r.height,40))); root.style.left=x+'px'; root.style.top=y+'px'; root.style.bottom='auto'; };
+    const apply=()=>{ body.style.display=ps.c?'none':''; tg.textContent=ps.c?'+':'–'; tg.title=ps.c?'Expand the debug controls':'Collapse the debug controls'; root.style.width=ps.c?'auto':'230px'; root.style.overflow=ps.c?'visible':'auto'; place(); };
+    tg.onclick=()=>{ ps.c=!ps.c; save(); apply(); };
+    let drag=null; head.addEventListener('pointerdown',e=>{ if(e.target===tg) return; const r=root.getBoundingClientRect(); drag={dx:e.clientX-r.left,dy:e.clientY-r.top}; head.setPointerCapture(e.pointerId); e.preventDefault(); });
+    head.addEventListener('pointermove',e=>{ if(!drag) return; ps.x=e.clientX-drag.dx; ps.y=e.clientY-drag.dy; place(); });
+    const end=e=>{ if(!drag) return; drag=null; const r=root.getBoundingClientRect(); ps.x=r.left; ps.y=r.top; save(); }; head.addEventListener('pointerup',end); head.addEventListener('pointercancel',end);
+    addEventListener('resize',place); apply(); }
   dbgApi.sync=sync; document.body.append(root); sync(); }
 function isLean(i){ const t=tiltInfo(i), b=bodies[i]; return unstable(i)||t.lift>.1||t.flat<(dice[i].cockFlat||COCK_FLAT)-.035||t.void||b.position.y>TABLE_Y+1.45; }   // propped on another die, cocked, or stacked
 function showLeans(){ dropRings(); dice.forEach((d,i)=>{ if(!leanDice[i]) return; const r=(d.r||1)*1.2, m=new THREE.Mesh(new THREE.RingGeometry(r*.84,r,64),new THREE.MeshBasicMaterial({color:RING_COLORS.cocked,transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));   // flat on the mat, under every die; wider than the die so it shows around it
