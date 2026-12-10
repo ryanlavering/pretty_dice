@@ -32,6 +32,7 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
   const fr=faces.map(f=>{ try{ return faceFrame(f); }catch(e){ return {r:.3}; } }), numbered=faces.map((f,j)=>labs[j]!=null);
   const amb=ambiguousLabels(labs), out=[], fallback=[], work=[], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const FJ=faces.map((g,j)=>{ const f=fr[j]; return numbered[j]&&f.C?{n:g.n.toArray(),d:g.n.dot(g.pts[0]),C:f.C.toArray(),rt:f.right.toArray(),up:f.up.toArray(),r:f.r}:null; });
+  const rawH=[];
   faces.forEach((f,i)=>{ if(labs[i]==null) return;
     const {q,hits}=antipode(faces,i), ni=f.n, rref=Math.max(...hits.map(h=>fr[h].r)), capH=NUM_CAP*rref, txt=String(labs[i]);
     { const nh=hits.filter(h=>numbered[h]); if(nh.length===1&&fr[nh[0]].C&&q.distanceTo(fr[nh[0]].C)<.03*fr[nh[0]].r){ const back=antipode(faces,nh[0]).hits.filter(h=>numbered[h]); if(back.length===1&&back[0]===i&&fr[i].C&&antipode(faces,nh[0]).q.distanceTo(fr[i].C)<.03*fr[i].r){ fallback.push(labs[i]); return; } } }   // centrally symmetric pair (even-N barrels, long dice, the symmetric solids): the antipode is the centre of one numbered face and that face's antipode is this one, so the numeral stays centred there (face-up reading, owner 2026-12-04); it straddles only where the antipode is on an edge or vertex
@@ -56,6 +57,7 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
       let lo=0, hi=capH, best=0, bestHit=null; const r1=at(nd,frm,capH);
       if(r1.ok){ best=capH; bestHit=r1.hit; } else { for(let it=0;it<12;it++){ const mid=(lo+hi)/2, r=at(nd,frm,mid); if(r.ok){ lo=mid; best=mid; bestHit=r.hit; } else hi=mid; } }
       if(best>0&&bestHit&&(bestHit.size>=2||A.distanceTo(q)<=DISC_MOVE*rref+1e-9)) cands.push({A,nd,frm,hmax:best,dist:A.distanceTo(q),at}); }
+    if(cands.length) rawH.push(Math.max(...cands.map(c=>c.hmax)));   /* every numeral with any room, also the cramped ones that fall back: the in-face print needs a size when no decal is left */
     if(!cands.length||Math.max(...cands.map(c=>c.hmax))<MIN_REL*rref){ fallback.push(labs[i]); return; }
     work.push({i,txt,rref,cands,hmax:Math.max(...cands.map(c=>c.hmax)),q}); });
   const hs=work.map(w=>w.hmax).sort((a,b)=>a-b), hDie=hs.length?hs[(hs.length-1)>>2]:0;   /* lower quartile: one numeral size per die, the few numerals with less room fall back to the in-face print at that same size (owner 2026-12-08: a d9 with one tiny 8) */
@@ -90,7 +92,7 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
   /* the ladder steps are 8% apart, so the printed size dipped and jumped by that much from one Size setting to the next: refine the winning step upward (largest f that keeps no more fallbacks) so the size follows the room smoothly */
   if(best&&best.f<1){ const above=best.f===1?1:Math.min(1,best.f+.08); let lo=best.f, hi=above; for(let it=0;it<6;it++){ const mid=(lo+hi)/2, t=place(mid); if(t.fb.length<=best.fb.length){ lo=mid; best=t; } else hi=mid; } }
   out.push(...best.res); fallback.push(...best.fb);
-  return {decals:out,fallback,hDie:Math.min(capDie,hDie*(best?best.f:1))};
+  const hr=rawH.sort((x,y)=>x-y); return {decals:out,fallback,hDie:Math.min(capDie,hDie*(best?best.f:1)),refH:hr.length?Math.min(capDie,hr[(hr.length-1)>>2]):capDie};   /* refH: the die's size from all numerals' room, used by the in-face print when no decal is left (no jump to a different size rule) */
 }
 
 /** Offset every edge k (poly[k] to poly[k+1]) of a convex polygon outward by off[k] and re-intersect the neighbours: the clip grows over the rim strip (round paint). */
