@@ -86,7 +86,9 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
       placed.push({A:c.A,n:c.nd,right:c.frm.right,up:c.frm.up,hw:bx.hw,hh:bx.hh});
       res.push({txt:w.txt,ul:amb.has(w.txt),i:w.i,A:c.A.toArray(),n:c.nd.toArray(),up:c.frm.up.toArray(),right:c.frm.right.toArray(),h,faces:[...r.hit].sort((a,b)=>a-b),tilt,rel:h/w.rref}); });
     return {res,fb,f,cost:fb.length+.4*work.length*(1-f)}; };
-  let best=null; for(const f of [1,.92,.84,.76,.68,.6,.52]){ const t=place(f); if(!best||t.cost<best.cost-1e-9) best=t; if(!t.fb.length) break; }
+  let best=null, prevF=1; for(const f of [1,.92,.84,.76,.68,.6,.52]){ const t=place(f); if(!best||t.cost<best.cost-1e-9) best=t; if(!t.fb.length) break; prevF=f; }
+  /* the ladder steps are 8% apart, so the printed size dipped and jumped by that much from one Size setting to the next: refine the winning step upward (largest f that keeps no more fallbacks) so the size follows the room smoothly */
+  if(best&&best.f<1){ const above=best.f===1?1:Math.min(1,best.f+.08); let lo=best.f, hi=above; for(let it=0;it<6;it++){ const mid=(lo+hi)/2, t=place(mid); if(t.fb.length<=best.fb.length){ lo=mid; best=t; } else hi=mid; } }
   out.push(...best.res); fallback.push(...best.fb);
   return {decals:out,fallback,hDie:Math.min(capDie,hDie*(best?best.f:1))};
 }
