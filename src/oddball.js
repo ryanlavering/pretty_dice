@@ -118,7 +118,18 @@ export const NUM_MARGIN=.1;
 export const NUM_GAP=.05;
 export const CELL_HALF=1.55;
 /* An ambiguous number (one that reads as another number of the same die upside down; faceink.js ambiguousLabels, passed as ul) carries an underline below the ink, so its box reserves the room (symmetric about the ink centre, whether or not the underline setting is on, so a placement never depends on the setting). */
-export const numBox=(txt,size,ul)=>({hw:(String(txt).length*GLYPH_W/2+GLYPH_STROKE)*size, hh:(Math.max(GLYPH_H/2,ul?UL_HALF_H:0)+GLYPH_STROKE)*size});
+/* Close bounds (owner 2026-12-10): the measured ink box of each digit per font, in cap heights (the ink height of an "8", which is what `size` means), measured with drawNumeral at 200 px in the weights atlas.js draws: digit widths w[0..9], digit heights h[0..9], and the gap between two digits. A numeral's box is the sum of its digit widths and the tallest digit; the generic GLYPH_W / GLYPH_H box (the widest and tallest of all the fonts) stays for an unknown font. */
+export const FONT_INK={
+  cinzel:{w:[.815,.466,.781,.692,.842,.699,.788,.733,.767,.781],h:[1,.979,.979,1.075,.979,1.11,1.048,.959,1,1.048],gap:.11},
+  metamorphous:{w:[.674,.449,.691,.596,.815,.596,.646,.624,.624,.646],h:[.798,.77,.848,1.084,1.258,1.152,1.011,1.056,1,1.011],gap:.1},
+  uncial:{w:[.961,.484,.902,.928,.869,.928,.895,.797,.922,.895],h:[.771,.739,.908,1,.993,.987,1.007,.967,1,1.007],gap:.05},
+  inter:{w:[.82,.46,.74,.773,.807,.747,.78,.707,.78,.78],h:[1,.973,.987,1,.973,.987,1,.973,1,1.007],gap:.13},
+  georgia:{w:[.637,.548,.622,.644,.704,.63,.659,.63,.652,.652],h:[1,.978,.978,.993,.978,.985,.993,.97,1,.993],gap:.13},
+  mono:{w:[.8,.8,.8,.8,.8,.8,.8,.8,.8,.8],h:[.993,.964,.978,1,.964,.978,.993,.971,1,.993],gap:.01}};
+export const numBox=(txt,size,ul,font)=>{ const t=String(txt), F=font&&FONT_INK[font];
+  if(!F||!/^\d+$/.test(t)) return {hw:(t.length*GLYPH_W/2+GLYPH_STROKE)*size, hh:(Math.max(GLYPH_H/2,ul?UL_HALF_H:0)+GLYPH_STROKE)*size};
+  const d=[...t].map(Number), w=d.reduce((a,x)=>a+F.w[x],0)+F.gap*(d.length-1), h=Math.max(...d.map(x=>F.h[x]));
+  return {hw:(w/2+GLYPH_STROKE)*size, hh:(Math.max(h/2,ul?UL_HALF_H:0)+GLYPH_STROKE)*size}; };
 const clipHalf=(poly,ox,oy,c)=>{ const out=[]; for(let i=0;i<poly.length;i++){ const a=poly[i], b=poly[(i+1)%poly.length], da=a[0]*ox+a[1]*oy-c, db=b[0]*ox+b[1]*oy-c;
   if(da<=1e-12) out.push(a); if((da<=1e-12)!==(db<=1e-12)){ const t=da/(da-db); out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]); } } return out; };
 const nearestIn=(poly,hp,x,y)=>{ if(hp.every(([ox,oy,c])=>x*ox+y*oy<=c+1e-9)) return [x,y]; let best=null,bd=1e18;

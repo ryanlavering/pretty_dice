@@ -28,7 +28,7 @@ function decalFrame(nd,ni){
 /** Plan the straddling numerals of a read-down die. faces = hull faces (unrounded), labs = value per face (null = no numeral). Returns {decals, fallback, hDie}:
  *  decals[k] = {txt,i,A,n,up,right,h,faces,tilt,rel} (A, n, up, right: arrays; h = cap height in world units; faces = the face indices the glyph box (with margin) overlaps; tilt = largest face tilt in degrees; rel = h / the largest inradius at the antipode);
  *  fallback = values that could not straddle (no feasible edge anchor with a readable size): those keep their in-face numerals. */
-export function straddlePlan(faces,labs,scale=1,gs=1){
+export function straddlePlan(faces,labs,scale=1,gs=1,font=null){
   const sc=Math.max(1,scale||1), CF=CELL_FIT*Math.min(1,gs||1);   // CF: an atlas cell holds ~1.6 x the geometry scale gs of face inradii, so below the default Size the pieces must stay nearer the face centre   // the Size setting prints decals at sc x the planned height (main.js numScale): plan the glyph box at that size, so a bigger numeral never spills past the faces it was fitted to (it was clipped flat at the face edge, owner 2026-12-08)
   const fr=faces.map(f=>{ try{ return faceFrame(f); }catch(e){ return {r:.3}; } }), numbered=faces.map((f,j)=>labs[j]!=null);
   const amb=ambiguousLabels(labs), out=[], fallback=[], work=[], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -40,7 +40,7 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
       const ux=[u.dot(F.right),u.dot(F.up)], ax=[ux[1],-ux[0]], poly=faces[j].pts.map(p=>[p.clone().sub(F.C).dot(F.right),p.clone().sub(F.C).dot(F.up)]), sg=area2(poly)>=0?1:-1;
       const edges=poly.map((a,k)=>{ const b=poly[(k+1)%poly.length], dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy)||1; return [-sg*dy/L,sg*dx/L,a]; }), qd=q.clone().sub(F.C), q2=[qd.dot(F.right),qd.dot(F.up)], spots=[[0,0]];
       for(const rho of [.5,1]) for(let t=0;t<8;t++){ const a=t*Math.PI/4; spots.push([DISC_MOVE*rho*rref*Math.cos(a),DISC_MOVE*rho*rref*Math.sin(a)]); }
-      const fits=h=>{ const {hw,hh}=numBox(txt,h*sc,ul), mg=NUM_MARGIN*rref; for(const sp of spots){ const cx=q2[0]+sp[0], cy=q2[1]+sp[1]; let ok=true;
+      const fits=h=>{ const {hw,hh}=numBox(txt,h*sc,ul,font), mg=NUM_MARGIN*rref; for(const sp of spots){ const cx=q2[0]+sp[0], cy=q2[1]+sp[1]; let ok=true;
           for(const [p0,p1] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ const X=cx+p0*hw*ax[0]+p1*hh*ux[0], Y=cy+p0*hw*ax[1]+p1*hh*ux[1]; for(const [nx,ny,a] of edges) if((X-a[0])*nx+(Y-a[1])*ny<mg){ ok=false; break; } if(!ok) break; }
           if(ok) return true; } return false; };
       let lo=0, hi=capDie; if(fits(hi)) lo=hi; else for(let it=0;it<14;it++){ const mid=(lo+hi)/2; if(fits(mid)) lo=mid; else hi=mid; }
@@ -59,7 +59,7 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
     for(const A of pts){ if(seen.some(s=>s.distanceToSquared(A)<1e-10)) continue; seen.push(A);
       const at=(nd,fr_,h)=>{ const Nn=nd.toArray(), Ar=A.toArray(), Rr=fr_.right.toArray(), Ur=fr_.up.toArray(); // projected polygons of the faces within TILT_MAX of nd; samples of the margin box inside any of them
         const pol=[]; faces.forEach((g,j)=>{ if(!numbered[j]||g.n.angleTo(nd)>TILT_MAX) return; const poly=g.pts.map(p=>[p.clone().sub(A).dot(fr_.right),p.clone().sub(A).dot(fr_.up)]); pol.push({j,poly,sg:area2(poly)>=0?1:-1,nN:dot(FJ[j].n,Nn)}); });
-        const {hw,hh}=numBox(txt,h*sc,amb.has(txt)), ex=hw+NUM_MARGIN*rref, ey=hh+NUM_MARGIN*rref, hit=new Set(); let ok=true;
+        const {hw,hh}=numBox(txt,h*sc,amb.has(txt),font), ex=hw+NUM_MARGIN*rref, ey=hh+NUM_MARGIN*rref, hit=new Set(); let ok=true;
         for(let a=0;a<GRID;a++) for(let b=0;b<GRID;b++){ const x=-ex+2*ex*a/(GRID-1), y=-ey+2*ey*b/(GRID-1); let any=false; for(const P of pol) if(inPoly(P.poly,x,y,P.sg)){ any=true; hit.add(P.j);
             const q=FJ[P.j], p0=[Ar[0]+x*Rr[0]+y*Ur[0],Ar[1]+x*Rr[1]+y*Ur[1],Ar[2]+x*Rr[2]+y*Ur[2]], t=(q.d-dot(q.n,p0))/P.nN, d=[p0[0]+t*Nn[0]-q.C[0],p0[1]+t*Nn[1]-q.C[1],p0[2]+t*Nn[2]-q.C[2]];
             if(Math.abs(dot(d,q.rt))>CF*q.r||Math.abs(dot(d,q.up))>CF*q.r) ok=false; }
@@ -77,11 +77,11 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
   /* ONE numeral size for the whole die (owner 2026-12-10): the lower quartile of the numerals' rooms (each the better of its decal and its in-face print); a numeral whose decal cannot reach that size prints in its face at the same size, shrunk only if its face is too small. The size follows the room smoothly (cap = min(capDie x Size, the room), no steps) */
   const pos0=rooms.filter(x=>x>1e-6).sort((a,b)=>a-b), med=pos0.length?pos0[(pos0.length-1)>>1]:0, pos=pos0.filter(x=>x>=ROOM_OUTLIER*med), hDie=Math.min(capDie,pos.length?pos[(pos.length-1)>>2]:capDie*.3);   /* lower quartile of the rooms, leaving out the hopeless numerals (room under ROOM_OUTLIER x the median: a face too small for any decal or in-face print at the die's size): they print in their faces shrunk to fit, and no longer shrink the whole die */
   // place every numeral at the die size x f; two decals may not overlap (they can share a face). The die size shrinks (f < 1) when neighbours clash, which beats dropping values to the in-face print: the best f minimises fallbacks + 0.4 n (1 - f)
-  const clash=(placed,c,h,txt,gap)=>{ const b=numBox(txt,h*sc,amb.has(txt)), g=NUM_GAP*gap; for(const o of placed){ const dist=c.A.distanceTo(o.A); if(dist>Math.hypot(b.hw,b.hh)+Math.hypot(o.hw,o.hh)+g+1e-9) continue;
+  const clash=(placed,c,h,txt,gap)=>{ const b=numBox(txt,h*sc,amb.has(txt),font), g=NUM_GAP*gap; for(const o of placed){ const dist=c.A.distanceTo(o.A); if(dist>Math.hypot(b.hw,b.hh)+Math.hypot(o.hw,o.hh)+g+1e-9) continue;
       for(let a=0;a<=8;a++) for(let e=0;e<=8;e++){ const x=-b.hw-g/2+(2*b.hw+g)*a/8, y=-b.hh-g/2+(2*b.hh+g)*e/8, P=c.A.clone().addScaledVector(c.frm.right,x).addScaledVector(c.frm.up,y).sub(o.A);
         if(Math.abs(P.dot(o.n))<.5*(o.hh+o.hw)&&Math.abs(P.dot(o.right))<o.hw+g/2&&Math.abs(P.dot(o.up))<o.hh+g/2) return true; } }
     return false; };
-  const place=f=>{ const sel=[], fb=[], fcap=Math.min(hDie*f,capDie), boxOf=(w,h)=>numBox(w.txt,h*sc,amb.has(w.txt));
+  const place=f=>{ const sel=[], fb=[], fcap=Math.min(hDie*f,capDie), boxOf=(w,h)=>numBox(w.txt,h*sc,amb.has(w.txt),font);
     const pl=(k,c)=>{ const w=work[k], bx=boxOf(w,sel[k]?sel[k].h:Math.min(w.hmax,fcap)); return {A:c.A,n:c.nd,right:c.frm.right,up:c.frm.up,hw:bx.hw,hh:bx.hh}; };
     const others=skip=>sel.map((x,k)=>x&&k!==skip.k&&!(skip.also&&skip.also.has(k))?pl(k,x.c):null).filter(Boolean);
     const feasible=(k,c,h)=>{ const w=work[k]; if(c.hmax<h-1e-9) return null; const r=c.at(c.nd,c.frm,h); return r.ok&&(r.hit.size>=2||c.dist<=DISC_MOVE*w.rref+1e-9)?r:null; };
