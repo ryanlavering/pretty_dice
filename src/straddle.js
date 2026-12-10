@@ -11,6 +11,7 @@ export const DECAL_CAP=.4;                                         // a straddli
 export const DECAL_SMALL_EXP=3;
 export const DECAL_BIG_MAX=3.5;                 // Size slider -> glyph scale: numSize/.65 above the default (at most DECAL_BIG_MAX), (numSize/.65)^3 below it, so the slider minimum (.45) prints at a third of the default
 export function decalScale(numSize){ const k=numSize/.65; return k>=1?Math.min(DECAL_BIG_MAX,k):Math.pow(k,DECAL_SMALL_EXP); }
+export const ROOM_OUTLIER=.5;
 export const DISC_MOVE=.25;   // a numeral may sit up to this fraction of its face inradius away from q, the spot above the centre of mass when the die rests on the face (owner 2026-12-10); a decal there may lie on one face only
 const GRID=9, V3=THREE.Vector3, CELL_FIT=1.5;   // CELL_FIT: a piece must stay within this many inradii of its face centre (the atlas cell holds about 1.6 at the default Number size)
 
@@ -32,10 +33,23 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
   const fr=faces.map(f=>{ try{ return faceFrame(f); }catch(e){ return {r:.3}; } }), numbered=faces.map((f,j)=>labs[j]!=null);
   const amb=ambiguousLabels(labs), out=[], fallback=[], work=[], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const FJ=faces.map((g,j)=>{ const f=fr[j]; return numbered[j]&&f.C?{n:g.n.toArray(),d:g.n.dot(g.pts[0]),C:f.C.toArray(),rt:f.right.toArray(),up:f.up.toArray(),r:f.r}:null; });
-  const rawH=[];
+  const rs=fr.filter((x,j)=>numbered[j]).map(x=>x.r).sort((a,b)=>a-b), capDie=DECAL_CAP*2*(rs.length?rs[(rs.length-1)>>1]:1), rooms=[];
+  /* The largest cap height h (before the Size factor sc) at which the numeral for face i still fits INSIDE a face at q, the spot above the centre of mass, or up to DISC_MOVE x the inradius from it: its box (numBox, with NUM_MARGIN, turned to the up-slope) must lie within the face polygon. This is the room of the in-face print. */
+  const inRoom=(i,q,hits,rref,txt)=>{ const ul=amb.has(txt), ni=faces[i].n; let best=0;
+    for(const j of hits){ if(!numbered[j]||!FJ[j]) continue; const F=fr[j], nj=faces[j].n; let u=ni.clone().negate(); u.addScaledVector(nj,-u.dot(nj)); if(u.length()<.25) u=F.up.clone(); u.normalize();
+      const ux=[u.dot(F.right),u.dot(F.up)], ax=[ux[1],-ux[0]], poly=faces[j].pts.map(p=>[p.clone().sub(F.C).dot(F.right),p.clone().sub(F.C).dot(F.up)]), sg=area2(poly)>=0?1:-1;
+      const edges=poly.map((a,k)=>{ const b=poly[(k+1)%poly.length], dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy)||1; return [-sg*dy/L,sg*dx/L,a]; }), qd=q.clone().sub(F.C), q2=[qd.dot(F.right),qd.dot(F.up)], spots=[[0,0]];
+      for(const rho of [.5,1]) for(let t=0;t<8;t++){ const a=t*Math.PI/4; spots.push([DISC_MOVE*rho*rref*Math.cos(a),DISC_MOVE*rho*rref*Math.sin(a)]); }
+      const fits=h=>{ const {hw,hh}=numBox(txt,h*sc,ul), mg=NUM_MARGIN*rref; for(const sp of spots){ const cx=q2[0]+sp[0], cy=q2[1]+sp[1]; let ok=true;
+          for(const [p0,p1] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ const X=cx+p0*hw*ax[0]+p1*hh*ux[0], Y=cy+p0*hw*ax[1]+p1*hh*ux[1]; for(const [nx,ny,a] of edges) if((X-a[0])*nx+(Y-a[1])*ny<mg){ ok=false; break; } if(!ok) break; }
+          if(ok) return true; } return false; };
+      let lo=0, hi=capDie; if(fits(hi)) lo=hi; else for(let it=0;it<14;it++){ const mid=(lo+hi)/2; if(fits(mid)) lo=mid; else hi=mid; }
+      best=Math.max(best,lo); }
+    return best; };
   faces.forEach((f,i)=>{ if(labs[i]==null) return;
     const {q,hits}=antipode(faces,i), ni=f.n, rref=Math.max(...hits.map(h=>fr[h].r)), capH=NUM_CAP*rref, txt=String(labs[i]);
-    { const nh=hits.filter(h=>numbered[h]); if(nh.length===1&&fr[nh[0]].C&&q.distanceTo(fr[nh[0]].C)<.03*fr[nh[0]].r){ const back=antipode(faces,nh[0]).hits.filter(h=>numbered[h]); if(back.length===1&&back[0]===i&&fr[i].C&&antipode(faces,nh[0]).q.distanceTo(fr[i].C)<.03*fr[i].r){ fallback.push(labs[i]); return; } } }   // centrally symmetric pair (even-N barrels, long dice, the symmetric solids): the antipode is the centre of one numbered face and that face's antipode is this one, so the numeral stays centred there (face-up reading, owner 2026-12-04); it straddles only where the antipode is on an edge or vertex
+    const inR=inRoom(i,q,hits,rref,txt);
+    { const nh=hits.filter(h=>numbered[h]); if(nh.length===1&&fr[nh[0]].C&&q.distanceTo(fr[nh[0]].C)<.03*fr[nh[0]].r){ const back=antipode(faces,nh[0]).hits.filter(h=>numbered[h]); if(back.length===1&&back[0]===i&&fr[i].C&&antipode(faces,nh[0]).q.distanceTo(fr[i].C)<.03*fr[i].r){ rooms.push(inR); fallback.push(labs[i]); return; } } }   // centrally symmetric pair (even-N barrels, long dice, the symmetric solids): the antipode is the centre of one numbered face and that face's antipode is this one, so the numeral stays centred there (face-up reading, owner 2026-12-04); it straddles only where the antipode is on an edge or vertex
     // candidate anchors: the antipode itself, the nearest point of each edge of the faces it touches, their vertices and edge midpoints
     const pts=[q.clone()]; for(const h of hits){ const P=faces[h].pts, m=P.length; for(let k=0;k<m;k++){ const a=P[k], b=P[(k+1)%m], ab=b.clone().sub(a), t=Math.max(0,Math.min(1,q.clone().sub(a).dot(ab)/ab.lengthSq()));
       pts.push(a.clone().addScaledVector(ab,t),a.clone().addScaledVector(ab,.5),a.clone()); } }
@@ -57,22 +71,22 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
       let lo=0, hi=capH, best=0, bestHit=null; const r1=at(nd,frm,capH);
       if(r1.ok){ best=capH; bestHit=r1.hit; } else { for(let it=0;it<12;it++){ const mid=(lo+hi)/2, r=at(nd,frm,mid); if(r.ok){ lo=mid; best=mid; bestHit=r.hit; } else hi=mid; } }
       if(best>0&&bestHit&&(bestHit.size>=2||A.distanceTo(q)<=DISC_MOVE*rref+1e-9)) cands.push({A,nd,frm,hmax:best,dist:A.distanceTo(q),at}); }
-    if(cands.length) rawH.push(Math.max(...cands.map(c=>c.hmax)));   /* every numeral with any room, also the cramped ones that fall back: the in-face print needs a size when no decal is left */
-    if(!cands.length||Math.max(...cands.map(c=>c.hmax))<MIN_REL*rref){ fallback.push(labs[i]); return; }
+    const dec=cands.length?Math.max(...cands.map(c=>c.hmax)):0; rooms.push(Math.max(dec,inR));   /* a numeral's room = the better of its decal and its in-face print */
+    if(!cands.length||dec<MIN_REL*rref){ fallback.push(labs[i]); return; }
     work.push({i,txt,rref,cands,hmax:Math.max(...cands.map(c=>c.hmax)),q}); });
-  const hs=work.map(w=>w.hmax).sort((a,b)=>a-b), hDie=hs.length?hs[(hs.length-1)>>2]:0;   /* lower quartile: one numeral size per die, the few numerals with less room fall back to the in-face print at that same size (owner 2026-12-08: a d9 with one tiny 8) */
+  /* ONE numeral size for the whole die (owner 2026-12-10): the lower quartile of the numerals' rooms (each the better of its decal and its in-face print); a numeral whose decal cannot reach that size prints in its face at the same size, shrunk only if its face is too small. The size follows the room smoothly (cap = min(capDie x Size, the room), no steps) */
+  const pos0=rooms.filter(x=>x>1e-6).sort((a,b)=>a-b), med=pos0.length?pos0[(pos0.length-1)>>1]:0, pos=pos0.filter(x=>x>=ROOM_OUTLIER*med), hDie=Math.min(capDie,pos.length?pos[(pos.length-1)>>2]:capDie*.3);   /* lower quartile of the rooms, leaving out the hopeless numerals (room under ROOM_OUTLIER x the median: a face too small for any decal or in-face print at the die's size): they print in their faces shrunk to fit, and no longer shrink the whole die */
   // place every numeral at the die size x f; two decals may not overlap (they can share a face). The die size shrinks (f < 1) when neighbours clash, which beats dropping values to the in-face print: the best f minimises fallbacks + 0.4 n (1 - f)
   const clash=(placed,c,h,txt,gap)=>{ const b=numBox(txt,h*sc,amb.has(txt)), g=NUM_GAP*gap; for(const o of placed){ const dist=c.A.distanceTo(o.A); if(dist>Math.hypot(b.hw,b.hh)+Math.hypot(o.hw,o.hh)+g+1e-9) continue;
       for(let a=0;a<=8;a++) for(let e=0;e<=8;e++){ const x=-b.hw-g/2+(2*b.hw+g)*a/8, y=-b.hh-g/2+(2*b.hh+g)*e/8, P=c.A.clone().addScaledVector(c.frm.right,x).addScaledVector(c.frm.up,y).sub(o.A);
         if(Math.abs(P.dot(o.n))<.5*(o.hh+o.hw)&&Math.abs(P.dot(o.right))<o.hw+g/2&&Math.abs(P.dot(o.up))<o.hh+g/2) return true; } }
     return false; };
-  const rs=fr.filter((x,j)=>numbered[j]).map(x=>x.r).sort((a,b)=>a-b), capDie=DECAL_CAP*2*(rs.length?rs[(rs.length-1)>>1]:1);
   const place=f=>{ const sel=[], fb=[], fcap=Math.min(hDie*f,capDie), boxOf=(w,h)=>numBox(w.txt,h*sc,amb.has(w.txt));
     const pl=(k,c)=>{ const w=work[k], bx=boxOf(w,sel[k]?sel[k].h:Math.min(w.hmax,fcap)); return {A:c.A,n:c.nd,right:c.frm.right,up:c.frm.up,hw:bx.hw,hh:bx.hh}; };
     const others=skip=>sel.map((x,k)=>x&&k!==skip.k&&!(skip.also&&skip.also.has(k))?pl(k,x.c):null).filter(Boolean);
     const feasible=(k,c,h)=>{ const w=work[k]; if(c.hmax<h-1e-9) return null; const r=c.at(c.nd,c.frm,h); return r.ok&&(r.hit.size>=2||c.dist<=DISC_MOVE*w.rref+1e-9)?r:null; };
     const best1=(k,placed)=>{ const w=work[k], h=sel[k].h; let pick=null; for(const c of w.cands){ const r=feasible(k,c,h); if(!r||clash(placed,c,h,w.txt,w.rref)) continue; if(!pick||c.dist<pick.c.dist-1e-9) pick={c,r}; } return pick; };
-    work.forEach((w,k)=>{ const h=Math.min(w.hmax,fcap); if(h<.92*fcap||h<MIN_REL*w.rref){ sel[k]=null; fb.push(labs[w.i]); return; }
+    work.forEach((w,k)=>{ const h=fcap; if(w.hmax<h-1e-6){ sel[k]=null; fb.push(labs[w.i]); return; }
       sel[k]={h,c:null,r:null}; const pick=best1(k,others({k})); if(!pick){ sel[k]=null; fb.push(labs[w.i]); return; } sel[k]={h,c:pick.c,r:pick.r}; });
     /* average impact: a numeral that was pushed off q by a neighbour may take its better spot if that neighbour can move instead and the two together end up closer to their antipodes */
     for(let sweep=0;sweep<2;sweep++){ let changed=false;
@@ -88,11 +102,9 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
       placed.push({A:c.A,n:c.nd,right:c.frm.right,up:c.frm.up,hw:bx.hw,hh:bx.hh});
       res.push({txt:w.txt,ul:amb.has(w.txt),i:w.i,A:c.A.toArray(),n:c.nd.toArray(),up:c.frm.up.toArray(),right:c.frm.right.toArray(),h,faces:[...r.hit].sort((a,b)=>a-b),tilt,rel:h/w.rref}); });
     return {res,fb,f,cost:fb.length+.4*work.length*(1-f)}; };
-  let best=null, prevF=1; for(const f of [1,.92,.84,.76,.68,.6,.52]){ const t=place(f); if(!best||t.cost<best.cost-1e-9) best=t; if(!t.fb.length) break; prevF=f; }
-  /* the ladder steps are 8% apart, so the printed size dipped and jumped by that much from one Size setting to the next: refine the winning step upward (largest f that keeps no more fallbacks) so the size follows the room smoothly */
-  if(best&&best.f<1){ const above=best.f===1?1:Math.min(1,best.f+.08); let lo=best.f, hi=above; for(let it=0;it<6;it++){ const mid=(lo+hi)/2, t=place(mid); if(t.fb.length<=best.fb.length){ lo=mid; best=t; } else hi=mid; } }
+  const best=place(1);
   out.push(...best.res); fallback.push(...best.fb);
-  const hr=rawH.sort((x,y)=>x-y); return {decals:out,fallback,hDie:Math.min(capDie,hDie*(best?best.f:1)),refH:hr.length?Math.min(capDie,hr[(hr.length-1)>>2]):capDie};   /* refH: the die's size from all numerals' room, used by the in-face print when no decal is left (no jump to a different size rule) */
+  return {decals:out,fallback,hDie,refH:hDie};
 }
 
 /** Offset every edge k (poly[k] to poly[k+1]) of a convex polygon outward by off[k] and re-intersect the neighbours: the clip grows over the rim strip (round paint). */
