@@ -1,7 +1,7 @@
 ---
 id: PD-149
 title: 'View from above: default light causes glare that hides the die faces'
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-11-18T07:44:00Z'
 updated_date: '2026-11-22T17:18:00Z'
@@ -28,4 +28,5 @@ Owner review 2026-11-21: does not like the washed-out look of the matte rework (
 Lighting lab (2026-11-21): artifact https://claude.ai/artifact/2Vsxbh3Fvcz9XFMBufBiYs, branch v42-lighttune (a155c80, 6605c6b; build with build-static.py --artifact --lights; NOT on v4.2). Lane finding: the 4.2 matte rework (topGlareOn: zero specular/clearcoat/sheen, roughness up, key down) is the washed-out part. First-pass best look: matte OFF + key (-3,3.5,5) intensity 1.7 white, fill directional (4,5,-2) 0.35, env intensity 0.6 rotated y=2.4 rad, ambient 0, exposure 1.5 (the lab button 'Load suggested top lights'); tested on one copper d20 only. Env rotation is not tweened (swaps at blend 0.5). Waiting for the owner to tune and Copy settings.
 
 Owner 2026-11-22: slips to 4.3. Revert of bb146a6 + 9874851 on v4.2 in progress. Resume from the lighting lab (v42-lighttune 6605c6b, suggested top lights recorded earlier).
+PARKED by owner 2026-12-10: no further lighting tuning round; not scheduled. The lighting lab (branch v42-lighttune) stays as is.
 <!-- SECTION:NOTES:END -->
