@@ -60,10 +60,10 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
       const at=(nd,fr_,h)=>{ const Nn=nd.toArray(), Ar=A.toArray(), Rr=fr_.right.toArray(), Ur=fr_.up.toArray(); // projected polygons of the faces within TILT_MAX of nd; samples of the margin box inside any of them
         const pol=[]; faces.forEach((g,j)=>{ if(!numbered[j]||g.n.angleTo(nd)>TILT_MAX) return; const poly=g.pts.map(p=>[p.clone().sub(A).dot(fr_.right),p.clone().sub(A).dot(fr_.up)]); pol.push({j,poly,sg:area2(poly)>=0?1:-1,nN:dot(FJ[j].n,Nn)}); });
         const {hw,hh}=numBox(txt,h*sc,amb.has(txt)), ex=hw+NUM_MARGIN*rref, ey=hh+NUM_MARGIN*rref, hit=new Set(); let ok=true;
-        for(let a=0;a<GRID&&ok;a++) for(let b=0;b<GRID;b++){ const x=-ex+2*ex*a/(GRID-1), y=-ey+2*ey*b/(GRID-1); let any=false; for(const P of pol) if(inPoly(P.poly,x,y,P.sg)){ any=true; hit.add(P.j);
+        for(let a=0;a<GRID;a++) for(let b=0;b<GRID;b++){ const x=-ex+2*ex*a/(GRID-1), y=-ey+2*ey*b/(GRID-1); let any=false; for(const P of pol) if(inPoly(P.poly,x,y,P.sg)){ any=true; hit.add(P.j);
             const q=FJ[P.j], p0=[Ar[0]+x*Rr[0]+y*Ur[0],Ar[1]+x*Rr[1]+y*Ur[1],Ar[2]+x*Rr[2]+y*Ur[2]], t=(q.d-dot(q.n,p0))/P.nN, d=[p0[0]+t*Nn[0]-q.C[0],p0[1]+t*Nn[1]-q.C[1],p0[2]+t*Nn[2]-q.C[2]];
-            if(Math.abs(dot(d,q.rt))>CF*q.r||Math.abs(dot(d,q.up))>CF*q.r){ ok=false; break; } }
-          if(!any) ok=false; if(!ok) break; }
+            if(Math.abs(dot(d,q.rt))>CF*q.r||Math.abs(dot(d,q.up))>CF*q.r) ok=false; }
+          if(!any) ok=false; }   /* every sample is visited (no early exit): `hit` lists all the faces the box overlaps even when it does not fit, and the decal plane's normal comes from that set (an early exit gave the plane of the first face the scan met, so a numeral whose spot lies near a face edge found no room at all) */
         return {ok,hit}; };
       // the decal plane: normal = mean normal of the faces the glyph spans, found from the top view (-n_i) at a trial size
       let nd=ni.clone().negate(), f0=decalFrame(nd,ni), r0=at(nd,f0,.6*capH); if(!r0.hit.size) continue;
