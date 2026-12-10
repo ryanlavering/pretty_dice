@@ -11,6 +11,7 @@ export const DECAL_CAP=.4;                                         // a straddli
 export const DECAL_SMALL_EXP=3;
 export const DECAL_BIG_MAX=3.5;                 // Size slider -> glyph scale: numSize/.65 above the default (at most DECAL_BIG_MAX), (numSize/.65)^3 below it, so the slider minimum (.45) prints at a third of the default
 export function decalScale(numSize){ const k=numSize/.65; return k>=1?Math.min(DECAL_BIG_MAX,k):Math.pow(k,DECAL_SMALL_EXP); }
+export const DISC_MOVE=.25;   // a numeral may sit up to this fraction of its face inradius away from q, the spot above the centre of mass when the die rests on the face (owner 2026-12-10); a decal there may lie on one face only
 const GRID=9, V3=THREE.Vector3, CELL_FIT=1.5;   // CELL_FIT: a piece must stay within this many inradii of its face centre (the atlas cell holds about 1.6 at the default Number size)
 
 const inPoly=(poly,x,y,sg)=>{ for(let k=0;k<poly.length;k++){ const a=poly[k], b=poly[(k+1)%poly.length]; if(sg*((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))<-1e-7) return false; } return true; };
@@ -37,6 +38,8 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
     // candidate anchors: the antipode itself, the nearest point of each edge of the faces it touches, their vertices and edge midpoints
     const pts=[q.clone()]; for(const h of hits){ const P=faces[h].pts, m=P.length; for(let k=0;k<m;k++){ const a=P[k], b=P[(k+1)%m], ab=b.clone().sub(a), t=Math.max(0,Math.min(1,q.clone().sub(a).dot(ab)/ab.lengthSq()));
       pts.push(a.clone().addScaledVector(ab,t),a.clone().addScaledVector(ab,.5),a.clone()); } }
+    /* the numeral belongs where the vertical through the centre of mass leaves the body when the die rests on face i (q): extra anchors on a disc of DISC_MOVE x the inradius around q (two rings, 8 directions), in the plane of the face that holds q, so a numeral can sit at q or close to it instead of snapping to a far edge */
+    { const fh=fr[hits[0]]; if(fh&&fh.C) for(const rho of [.5,1]) for(let t=0;t<8;t++){ const a=t*Math.PI/4, k=DISC_MOVE*rho*rref; pts.push(q.clone().addScaledVector(fh.right,k*Math.cos(a)).addScaledVector(fh.up,k*Math.sin(a))); } }
     const cands=[]; const seen=[];
     for(const A of pts){ if(seen.some(s=>s.distanceToSquared(A)<1e-10)) continue; seen.push(A);
       const at=(nd,fr_,h)=>{ const Nn=nd.toArray(), Ar=A.toArray(), Rr=fr_.right.toArray(), Ur=fr_.up.toArray(); // projected polygons of the faces within TILT_MAX of nd; samples of the margin box inside any of them
@@ -52,7 +55,7 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
       const nn=new V3(); r0.hit.forEach(j=>nn.add(faces[j].n)); if(nn.length()<1e-6) continue; nd=nn.normalize(); const frm=decalFrame(nd,ni);
       let lo=0, hi=capH, best=0, bestHit=null; const r1=at(nd,frm,capH);
       if(r1.ok){ best=capH; bestHit=r1.hit; } else { for(let it=0;it<12;it++){ const mid=(lo+hi)/2, r=at(nd,frm,mid); if(r.ok){ lo=mid; best=mid; bestHit=r.hit; } else hi=mid; } }
-      if(best>0&&bestHit&&bestHit.size>=2) cands.push({A,nd,frm,hmax:best,dist:A.distanceTo(q),at}); }
+      if(best>0&&bestHit&&(bestHit.size>=2||A.distanceTo(q)<=DISC_MOVE*rref+1e-9)) cands.push({A,nd,frm,hmax:best,dist:A.distanceTo(q),at}); }
     if(!cands.length||Math.max(...cands.map(c=>c.hmax))<MIN_REL*rref){ fallback.push(labs[i]); return; }
     work.push({i,txt,rref,cands,hmax:Math.max(...cands.map(c=>c.hmax)),q}); });
   const hs=work.map(w=>w.hmax).sort((a,b)=>a-b), hDie=hs.length?hs[(hs.length-1)>>2]:0;   /* lower quartile: one numeral size per die, the few numerals with less room fall back to the in-face print at that same size (owner 2026-12-08: a d9 with one tiny 8) */
@@ -62,13 +65,26 @@ export function straddlePlan(faces,labs,scale=1,gs=1){
         if(Math.abs(P.dot(o.n))<.5*(o.hh+o.hw)&&Math.abs(P.dot(o.right))<o.hw+g/2&&Math.abs(P.dot(o.up))<o.hh+g/2) return true; } }
     return false; };
   const rs=fr.filter((x,j)=>numbered[j]).map(x=>x.r).sort((a,b)=>a-b), capDie=DECAL_CAP*2*(rs.length?rs[(rs.length-1)>>1]:1);
-  const place=f=>{ const placed=[], res=[], fb=[];
-    for(const w of work){ const h=Math.min(w.hmax,hDie*f,capDie); let pick=null; if(h<.92*Math.min(hDie*f,capDie)){ fb.push(labs[w.i]); continue; }
-      if(h>=MIN_REL*w.rref) for(const c of w.cands){ if(c.hmax<h-1e-9) continue; const r=c.at(c.nd,c.frm,h); if(!r.ok||r.hit.size<2||clash(placed,c,h,w.txt,w.rref)) continue; if(!pick||c.dist<pick.c.dist-1e-9) pick={c,r}; }
-      if(!pick){ fb.push(labs[w.i]); continue; }
-      const {c,r}=pick, tilt=Math.max(...[...r.hit].map(j=>faces[j].n.angleTo(c.nd)))*180/Math.PI, bx=numBox(w.txt,h*sc,amb.has(w.txt));
+  const place=f=>{ const sel=[], fb=[], fcap=Math.min(hDie*f,capDie), boxOf=(w,h)=>numBox(w.txt,h*sc,amb.has(w.txt));
+    const pl=(k,c)=>{ const w=work[k], bx=boxOf(w,sel[k]?sel[k].h:Math.min(w.hmax,fcap)); return {A:c.A,n:c.nd,right:c.frm.right,up:c.frm.up,hw:bx.hw,hh:bx.hh}; };
+    const others=skip=>sel.map((x,k)=>x&&k!==skip.k&&!(skip.also&&skip.also.has(k))?pl(k,x.c):null).filter(Boolean);
+    const feasible=(k,c,h)=>{ const w=work[k]; if(c.hmax<h-1e-9) return null; const r=c.at(c.nd,c.frm,h); return r.ok&&(r.hit.size>=2||c.dist<=DISC_MOVE*w.rref+1e-9)?r:null; };
+    const best1=(k,placed)=>{ const w=work[k], h=sel[k].h; let pick=null; for(const c of w.cands){ const r=feasible(k,c,h); if(!r||clash(placed,c,h,w.txt,w.rref)) continue; if(!pick||c.dist<pick.c.dist-1e-9) pick={c,r}; } return pick; };
+    work.forEach((w,k)=>{ const h=Math.min(w.hmax,fcap); if(h<.92*fcap||h<MIN_REL*w.rref){ sel[k]=null; fb.push(labs[w.i]); return; }
+      sel[k]={h,c:null,r:null}; const pick=best1(k,others({k})); if(!pick){ sel[k]=null; fb.push(labs[w.i]); return; } sel[k]={h,c:pick.c,r:pick.r}; });
+    /* average impact: a numeral that was pushed off q by a neighbour may take its better spot if that neighbour can move instead and the two together end up closer to their antipodes */
+    for(let sweep=0;sweep<2;sweep++){ let changed=false;
+      work.forEach((w,a)=>{ if(!sel[a]) return; const cur=sel[a].c;
+        for(const c of w.cands){ if(c.dist>=cur.dist-1e-9) break; const r=feasible(a,c,sel[a].h); if(!r) continue;
+          const bad=[]; sel.forEach((x,b)=>{ if(x&&b!==a&&clash([pl(b,x.c)],c,sel[a].h,w.txt,w.rref)) bad.push(b); });
+          if(!bad.length){ sel[a]={h:sel[a].h,c,r}; changed=true; break; }
+          if(bad.length===1){ const b=bad[0], old=sel[b], saved=sel[a]; sel[a]={h:saved.h,c,r}; const pl2=others({k:b}); const nb=(()=>{ const wb=work[b], h=old.h; let pick=null; for(const cb of wb.cands){ const rb=feasible(b,cb,h); if(!rb||clash(pl2,cb,h,wb.txt,wb.rref)) continue; if(!pick||cb.dist<pick.c.dist-1e-9) pick={c:cb,r:rb}; } return pick; })();
+            if(nb&&(c.dist+nb.c.dist)/Math.max(w.rref,1e-9)<(cur.dist+old.c.dist)/Math.max(w.rref,1e-9)-1e-6){ sel[b]={h:old.h,c:nb.c,r:nb.r}; changed=true; break; } sel[a]=saved; } } });
+      if(!changed) break; }
+    const placed=[], res=[];
+    work.forEach((w,k)=>{ const x=sel[k]; if(!x) return; const {c,r,h}=x, tilt=Math.max(...[...r.hit].map(j=>faces[j].n.angleTo(c.nd)))*180/Math.PI, bx=boxOf(w,h);
       placed.push({A:c.A,n:c.nd,right:c.frm.right,up:c.frm.up,hw:bx.hw,hh:bx.hh});
-      res.push({txt:w.txt,ul:amb.has(w.txt),i:w.i,A:c.A.toArray(),n:c.nd.toArray(),up:c.frm.up.toArray(),right:c.frm.right.toArray(),h,faces:[...r.hit].sort((a,b)=>a-b),tilt,rel:h/w.rref}); }
+      res.push({txt:w.txt,ul:amb.has(w.txt),i:w.i,A:c.A.toArray(),n:c.nd.toArray(),up:c.frm.up.toArray(),right:c.frm.right.toArray(),h,faces:[...r.hit].sort((a,b)=>a-b),tilt,rel:h/w.rref}); });
     return {res,fb,f,cost:fb.length+.4*work.length*(1-f)}; };
   let best=null; for(const f of [1,.92,.84,.76,.68,.6,.52]){ const t=place(f); if(!best||t.cost<best.cost-1e-9) best=t; if(!t.fb.length) break; }
   out.push(...best.res); fallback.push(...best.fb);

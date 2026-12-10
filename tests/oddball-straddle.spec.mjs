@@ -38,7 +38,7 @@ test('@quick straddling numerals: the pieces on the spanned faces, mapped back i
   for (const id of SHAPES) {
     const r = await reconstruct(app, id); expect(r.out.length, `${id}: decals`).toBeGreaterThanOrEqual(r.n);
     for (const o of r.out) { most = Math.max(most, o.faces);
-      expect(o.faces, `${id} ${o.txt}: spans at least two faces`).toBeGreaterThanOrEqual(2); expect(o.inkPx, `${id} ${o.txt}: glyph has ink`).toBeGreaterThan(200);
+      expect(o.faces, `${id} ${o.txt}: lies on at least one face`).toBeGreaterThanOrEqual(1); expect(o.inkPx, `${id} ${o.txt}: glyph has ink`).toBeGreaterThan(200);
       expect(o.outside, `${id} ${o.txt}: ink outside every face polygon (clip-safe against the union)`).toBeLessThanOrEqual(o.inkPx * 0.002);
       expect(o.gaps, `${id} ${o.txt}: gaps (at most a hairline on the seam)`).toBeLessThanOrEqual(o.inkPx * 0.03); expect(o.multi, `${id} ${o.txt}: overlap (only the one pixel line on a shared edge)`).toBeLessThanOrEqual(o.inkPx * 0.03);
       expect(o.falseInk, `${id} ${o.txt}: stray ink`).toBeLessThanOrEqual(o.cellInk * 0.03); }
@@ -54,12 +54,12 @@ test('@quick straddling plan: fits inside the union of the faces, tilt and size 
     for (const id of ['d3', 'd5', 'd7', 'd9~long', 'd7~prism', 'd7~gum', 'd9~gum', 'd11~gem', 'd19~gem', 'd37~gem', 'd12~triakis']) {
       const o = P.ODDBALLS.find(x => x.id === id); const v = o.verts(), R = Math.max(...v.map(x => x.length())); v.forEach(x => x.multiplyScalar(1 / R));
       const faces = P.hull(v), labs = o.labelFaces ? o.labelFaces(faces) : P.assignLabels(faces, o.labels), plan = S.straddlePlan(faces, labs);
-      let bad = 0, minSpan = 99, maxTilt = 0, minRel = 99;
-      for (const D of plan.decals) { minSpan = Math.min(minSpan, D.faces.length); maxTilt = Math.max(maxTilt, D.tilt); minRel = Math.min(minRel, D.rel);
+      let bad = 0, minSpan = 99, maxTilt = 0, minRel = 99, near = 0;
+      for (const D of plan.decals) { minSpan = Math.min(minSpan, D.faces.length); { const ap = O.antipode(faces, D.i), rr = Math.max(...ap.hits.map(h => O.faceFrame(faces[h]).r)); if (Math.hypot(D.A[0] - ap.q.x, D.A[1] - ap.q.y, D.A[2] - ap.q.z) <= S.DISC_MOVE * rr + 1e-6) near++; } maxTilt = Math.max(maxTilt, D.tilt); minRel = Math.min(minRel, D.rel);
         const A = D.A, rt = D.right, up = D.up, b = O.numBox(D.txt, D.h), poly = D.faces.map(j => faces[j].pts.map(p => [(p.x - A[0]) * rt[0] + (p.y - A[1]) * rt[1] + (p.z - A[2]) * rt[2], (p.x - A[0]) * up[0] + (p.y - A[1]) * up[1] + (p.z - A[2]) * up[2]]));
         const inside = (P0, x, y) => { let sg = 0; for (let k = 0; k < P0.length; k++) { const p = P0[k], q = P0[(k + 1) % P0.length], c = (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]); if (Math.abs(c) > 1e-9) { if (!sg) sg = Math.sign(c); else if (Math.sign(c) !== sg) return false; } } return true; };
         for (let a = 0; a <= 12; a++) for (let c = 0; c <= 12; c++) { const x = -b.hw + 2 * b.hw * a / 12, y = -b.hh + 2 * b.hh * c / 12; if (!poly.some(P0 => inside(P0, x, y))) bad++; } }
-      out[id] = { n: plan.decals.length, fallback: plan.fallback, bad, minSpan, maxTilt, minRel, faces: labs.filter(l => l != null).length };
+      out[id] = { near, n: plan.decals.length, fallback: plan.fallback, bad, minSpan, maxTilt, minRel, faces: labs.filter(l => l != null).length };
     }
     // the setting: off = in-face numerals, no decals
     pd.state.shape = 'd7'; pd.state.notation = 'd7'; pd.state.numStraddle = false; await pd.buildDice(); out.off = { decals: pd.dice[0].atlas.decals, items: pd.dice[0].atlas.info.reduce((s, i) => s + (i.decals ? i.decals.length : 0), 0) };
@@ -67,7 +67,9 @@ test('@quick straddling plan: fits inside the union of the faces, tilt and size 
     const j = pd.designToJSON(); out.json = j.numbers.straddle; delete j.numbers.straddle; await pd.loadDesign(JSON.parse(JSON.stringify(j))); out.old = pd.state.numStraddle; j.numbers.straddle = false; await pd.loadDesign(JSON.parse(JSON.stringify(j))); out.offLoad = pd.state.numStraddle;
     return out; });
   console.log(Object.entries(res).filter(([k]) => k.startsWith('d')).map(([k, v]) => `${k}: n=${v.n}/${v.faces} fallback=[${v.fallback}] minSpan=${v.minSpan} maxTilt=${v.maxTilt.toFixed(0)} minRel=${v.minRel.toFixed(2)}`).join('\n'));
-  for (const id of ['d5', 'd7', 'd9~long', 'd11~gem', 'd19~gem', 'd37~gem']) { const r = res[id]; expect(r.fallback.length, `${id}: fallbacks`).toBeLessThanOrEqual(3); expect(r.bad, `${id}: glyph box inside the union`).toBe(0); expect(r.minSpan, id).toBeGreaterThanOrEqual(2); expect(r.maxTilt, id).toBeLessThanOrEqual(58.01); expect(r.minRel, id).toBeGreaterThanOrEqual(0.4); }
+  for (const id of ['d5', 'd7', 'd9~long', 'd11~gem', 'd19~gem', 'd37~gem']) { const r = res[id]; expect(r.fallback.length, `${id}: fallbacks`).toBeLessThanOrEqual(3); expect(r.bad, `${id}: glyph box inside the union`).toBe(0); expect(r.minSpan, id).toBeGreaterThanOrEqual(1); expect(r.maxTilt, id).toBeLessThanOrEqual(58.01); expect(r.minRel, id).toBeGreaterThanOrEqual(0.4); }
+  /* owner 2026-12-10: a numeral sits on the spot above the centre of mass when the die rests on its face, moved at most 25% of the face inradius (d11~gem: all but the 8, whose spot lies beyond the atlas cell of its long face) */
+  expect(res['d11~gem'].near, 'd11~gem: numerals within 25% of the spot above the CoM').toBeGreaterThanOrEqual(res['d11~gem'].n - 1);
   expect(res.d3.n, 'd3: bends of 120 degrees: every numeral falls back to the in-face print').toBe(0); expect(res.d3.fallback.length).toBe(3);
   expect(res['d12~triakis'].n >= 0).toBe(true);
   expect(res.off.decals).toBe(null); expect(res.on.n).toBe(7);
