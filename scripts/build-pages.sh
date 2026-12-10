@@ -21,16 +21,20 @@ else: s = shim + s
 open(path, 'w', encoding='utf-8').write(s)
 PY
 }
-mkdir -p "$SITE/main"; git archive "$MAIN" | tar -x -C "$SITE/main"; rm -f "$SITE/main/.gitignore"; shim "$SITE/main/index.html" main   # pre-release: the whole current tree
+# Build id for the stale-cache guard (src/main.js PD_BUILD vs index.html __PD_BUILD): stamped into index.html and src/main.js of every copy that has the placeholders.
+stamp() { local id="$2"; [ -f "$1/index.html" ] && sed -i "s/__PD_BUILD='dev'/__PD_BUILD='$id'/" "$1/index.html"; [ -f "$1/src/main.js" ] && sed -i "s/^const PD_BUILD='dev';/const PD_BUILD='$id';/" "$1/src/main.js"; return 0; }
+mkdir -p "$SITE/main"; git archive "$MAIN" | tar -x -C "$SITE/main"; rm -f "$SITE/main/.gitignore"; stamp "$SITE/main" "main-$(git rev-parse --short "$MAIN")"; shim "$SITE/main/index.html" main   # pre-release: the whole current tree
 ROWS=""
 for tag in $(git tag -l 'v[0-9]*' | sort -rV); do
   ref="refs/tags/$tag"
   files=$(for p in index.html src vendor sounds games; do git ls-tree --name-only "$ref" -- "$p" ; done)
   echo "$files" | grep -qx index.html || { echo "skip $tag: no index.html"; continue; }
   mkdir -p "$SITE/$tag"; echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE/$tag"
+  stamp "$SITE/$tag" "$tag-$(git rev-parse --short "$ref^{commit}")"
   shim "$SITE/$tag/index.html" "$tag"
   if [ "$tag" = "$LATEST" ]; then   # the root is the newest release, served unprefixed
     echo "$files" | xargs git archive "$ref" -- | tar -x -C "$SITE"
+    stamp "$SITE" "$tag-$(git rev-parse --short "$ref^{commit}")"
   fi
   d=$(git log -1 --format=%cs "$ref"); n=$(git log -1 --format=%s "$ref" | sed 's/&/\&amp;/g; s/</\&lt;/g')
   ROWS="$ROWS<tr><td><a href=\"../$tag/\">$tag</a></td><td>$d</td><td>$n</td></tr>"

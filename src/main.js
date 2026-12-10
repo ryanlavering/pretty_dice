@@ -14,6 +14,20 @@ import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, su
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
 import { buildGeometry, edgesFrames } from './geometry.js';
 import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
+/* Stale-cache guard: the page (index.html) and these modules are separate files, and GitHub Pages lets browsers keep each for ~10 min, so right after a
+   release a phone can pair an old index.html with new modules (missing elements: 'null is not an object'). Both carry the build id that scripts/build-pages.sh
+   stamps in; on a mismatch, refresh the cached files once and reload. Saved settings are not touched. Unstamped (dev, tests, single-file builds) both read 'dev'. */
+const PD_BUILD='dev';
+if(window.__PD_BUILD!==PD_BUILD){
+  let tried=false; try{ tried=sessionStorage.getItem('pd.stale')===PD_BUILD; }catch{}
+  if(!tried){
+    try{ sessionStorage.setItem('pd.stale',PD_BUILD); }catch{}
+    window.__pdRecovering=true;
+    const urls=[location.href.split('#')[0]].concat(performance.getEntriesByType('resource').map(e=>e.name).filter(u=>u.startsWith(location.origin)));
+    await Promise.race([Promise.all(urls.map(u=>fetch(u,{cache:'reload'}).catch(()=>0))), new Promise(r=>setTimeout(r,5000))]);
+    location.reload(); await new Promise(()=>{});
+  }
+}
 /* Edge-layout dice: the atlas cell grows with the Size setting (the face is drawn s times smaller in atlas px as the geometry scale s grows), so a big numeral is not a magnified small texture: crisper glyphs and bump. Few cells only: a many-faced atlas stays small. */
 const edgeCellK=(s,cells,big)=>{ const k=cells<=12?Math.min(3,Math.max(1,s)):cells<=30?Math.min(2,Math.max(1,s)):1; return Math.max(1,Math.min(k,Math.floor(4096/Math.ceil(Math.sqrt(cells)))/(big?384:256))); };   /* the atlas stays within 4096 px */
 /* Numeral size factors (owner 2026-12-09): each die shape or family has three points [smallest Size, Large, Ludacris]. Large sits at 70% of the Size slider; the factor runs in a straight line (slider position) smallest to Large, then a second straight line Large to Ludacris (the right end). Nothing is derived from another entry. Tunable live from the ?debug panel (saved with the debug settings, under .numk); keys: 'd7' plain, 'd7~gum' variant (gum, long, barrel, gem), 'prism', 'map:d6' a die drawn on another die (d3 on a d6), 'pips', 'map:pips'. */
