@@ -73,16 +73,20 @@ const NUMK_DEF={
 'd9~barrel':[1.3,1.37,1.58],
 'd10~barrel':[0.92,0.87,0.95],
 'd12~barrel':[0.85,0.78,0.83],
-'d2~gem':[0.44,0.72,0.39],
-'d3~gem':[1.04,1.06,0.59],
-'d4~gem':[0.8,0.92,0.42],
-'d5~gem':[1.07,0.98,0.54],
-'d6~gem':[0.55,0.74,0.4],
-'d7~gem':[1.1,1.43,1.01],
-'d8~gem':[1.13,1.09,0.85],
-'d9~gem':[1.16,0.74,0.68],
-'d10~gem':[1.16,0.74,0.68],
-'d12~gem':[1.16,0.74,0.68],
+'d2~gem':[1.1,1.6,1.01],
+'d3~gem':[1.1,1.6,1.01],
+'d4~gem':[1.1,1.6,1.01],
+'d5~gem':[1.1,1.6,1.01],
+'d6~gem':[1.1,1.6,1.01],
+'d7~gem':[1.1,1.6,1.01],
+'d8~gem':[1.17,1.17,0.85],
+'d9~gem':[1.24,0.74,0.68],
+'d10~gem':[1.23,0.72,0.72],
+'d11~gem':[1.21,0.7,0.76],
+'d12~gem':[1.2,0.69,0.8],
+'d13~gem':[1.19,0.67,0.83],
+'d14~gem':[1.17,0.65,0.87],
+'d15~gem':[1.16,0.63,0.91],
 'prism':[1.16,0.72,0.63],
 'map:d2':[0.51,0.52,0.66],
 'map:d3':[1.21,0.77,1.0],
@@ -118,7 +122,7 @@ const NUMK_DEF={
 };
 const NUMK=JSON.parse(JSON.stringify(NUMK_DEF)); let NUMK_VER=0, numkOnNew=null;
 /* Any other die shape (d20, d24~hexakis, d12~triakis, d4~dreidel, d2~square...) gets its own entry the first time it is seen, starting from its base die's default (or 1,1,1 with none); the ?debug panel lists it from then on. */
-const numkEnsure=key=>{ if(!/^[a-z0-9]+(~[a-z0-9]+)?$/i.test(key)&&!/^map:[a-z0-9]+$/i.test(key)) return null; if(!NUMK[key]){ const kp=key.split('~'), base=(kp[1]==='gem'&&+kp[0].slice(1)>=10?NUMK_DEF['d9~gem']:NUMK_DEF[kp[0]])||[1,1,1];   /* gems from d10 up: the owner-tuned d9~gem values (2026-12-10: gem factors from d7 and d9; d8 sits midway between d7 and d9) */ NUMK_DEF[key]=[...base]; NUMK[key]=[...base]; if(numkOnNew) numkOnNew(key); } return NUMK[key]; };
+const numkEnsure=key=>{ if(!/^[a-z0-9]+(~[a-z0-9]+)?$/i.test(key)&&!/^map:[a-z0-9]+$/i.test(key)) return null; if(!NUMK[key]){ const kp=key.split('~'), base=(kp[1]==='gem'&&+kp[0].slice(1)>15?NUMK_DEF['d15~gem']:NUMK_DEF[kp[0]])||[1,1,1];   /* gems above d15: the owner-tuned d15~gem values. Gem anchors tuned by the owner: d7, d9, d15 (2026-12-10); d8 and d10..d14 are interpolated between them, d2..d6 hold the d7 values */ NUMK_DEF[key]=[...base]; NUMK[key]=[...base]; if(numkOnNew) numkOnNew(key); } return NUMK[key]; };
 for(const k of ['d20','d24','d60','d2~square','d4~dreidel','d4~dreidelround','d4~disphenoid','d4~rhombic','d6~trapezohedron','d6~rhombohedron','d8~scalenohedron','d12~rhombic','d12~scalenohedron','d12~tetartoid','d12~deltoidal','d12~triakis','d24~hexakis','d24~dyakis','d24~triakis','d24~tetrakis','d24~pent','d60~triakis','d60~pentakis','d60~pent']) numkEnsure(k);
 if(DBG_ON) try{ const o=JSON.parse(localStorage.getItem(DBG_KEY)||'{}').numk; if(o&&typeof o==='object') for(const k of Object.keys(o)) if(Array.isArray(o[k])&&o[k].length===3&&o[k].every(Number.isFinite)&&numkEnsure(k)) NUMK[k]=o[k]; }catch{}
 const numkKey=(id,pips)=>{ const [b,v]=String(id).split('~'), mapped=v&&(/^d\d+$/.test(v)||v==='mapped'); if(pips) return mapped?'map:pips':'pips'; if(!v) return b; if(mapped) return 'map:'+v; if(v==='prism') return 'prism'; return b+'~'+v; };
