@@ -1,0 +1,7 @@
+{ "about": "Two phones: the DM allows, holds or denies what Ben is about to do, and sends or changes what came of it (PD-425). Ben plays Vex. A closed door at 6,3 with a Zombie behind it. The countdown is 10 s here (3 s at a real table).",
+  "seed": 1931, "phones": 2, "player": "vex", "captive": null, "party": { "vex": { "at": [4, 3] }, "rook": { "at": [2, 2], "hp": [20, 20] }, "thessaly": { "at": [3, 4], "hp": [12, 20] } },
+  "foes": [{ "name": "Zombie", "at": [[9, 3]] }],
+  "storage": { "pd.table.allow": "{\"on\":true,\"secs\":10,\"res\":\"players\"}" },
+  "aims": ["Before the action, exploring: Ben moves Vex once and nobody answers (it goes when the countdown ends); Ben does something else (a move or the door) and the DM denies it with a reason: Ben reads the reason, nothing has moved or opened",
+    "After the dice, in the fight: Ben attacks the Zombie; Ben's phone says the DM is deciding and shows no result; the DM reads the result with the AC and HP, and sends it. In a later round the DM changes one (the damage, or a hit to a miss): Ben's phone shows only the changed one, and the Zombie's HP on the DM's phone fits it",
+    "Does it get in the way: can both people tell at every moment who is being waited for; do bots and the Zombie wait while a result is open and go on after it; is the Advanced table rules part of Map tools understandable to somebody who has not seen it"] }
