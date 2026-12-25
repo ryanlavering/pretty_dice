@@ -2338,7 +2338,7 @@ const loop=(t,dtOver)=>{          // dtOver: fixed step from the test API (__pd.
   topBlend+=((topHold&&rolling?1:0)-topBlend)*(dtOver!=null?1:1-Math.exp(-dt*9));
   { /* one camera fit per throw (owner): nothing moves while the dice roll; once EVERY die has stopped moving (not waiting for the rest timeout or a rethrow) the view eases once to the zoom that holds every die, in or out. A manual orbit/zoom switches the auto fit off until the next throw. */
     if(rolling&&fitArmed&&!camManual&&!topHold&&camBlend>.9&&bodies.length&&rollT>.6&&!restoring&&bodies.every(b=>(b.slowT||0)>.2)){ const dk=document.getElementById('qbar'), H=innerHeight||1, bot=Math.max(-.94,1-2*((dk?dk.getBoundingClientRect().top:H)-6)/H), v=new THREE.Vector3(); let over=0;
-      for(const b of bodies){ v.set(b.position.x,b.position.y,b.position.z).project(camera); const m=.1; over=Math.max(over,(Math.abs(v.x)+m)/.94,(v.y+m)/.94,v.y<0&&bot<0?(-v.y+m)/(-bot):0); }   // each die's centre plus a die-sized margin must sit inside the screen edges and above the dock
+      for(const [i,b] of bodies.entries()){ v.set(b.position.x,b.position.y,b.position.z); const my=THROW?(dice[i].r||1)/(Math.tan(THREE.MathUtils.degToRad(16))*camera.position.distanceTo(v)):.1, mx=THROW?my/camera.aspect:.1; v.project(camera); over=Math.max(over,(Math.abs(v.x)+mx)/.94,(v.y+my)/.94,v.y<0&&bot<0?(-v.y+my)/(-bot):0); }   // PD-479: a small frame draws a die large: its own size is the margin there   // each die's centre plus a die-sized margin must sit inside the screen edges and above the dock
       fitTarget=THREE.MathUtils.clamp(rollFit*over,1,1.5); fitArmed=false; }
     if(!rolling) fitTarget=1;
     if(fitTarget!=null){ rollFit+=(fitTarget-rollFit)*(1-Math.exp(-dt*2.5)); if(Math.abs(rollFit-fitTarget)<.002){ rollFit=fitTarget; fitTarget=null; } } }
@@ -3009,6 +3009,7 @@ window.__pd={export3mf:async(o={})=>{ const r=await run3mf({index:0,...o},export
   memory(){ return {...renderer.info.memory, programs:(renderer.info.programs||[]).length, calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}; }, buildDice, makeAtlas, get sfx(){ return sfx; }, audioInit, SB, playImpactNow, makeLimiter, hardnessFor, MAT_HARD, ringFor, RING, GLASS_FM, makeSpatial, rollTick, setSoundBackend, get soundBackend(){ return sfx.bk; }};
 window.__dice=window.__pd;   // old name
 if(THROW){
+  window.__throwView=()=>{ const v=new THREE.Vector3(); let m=0; camera.updateMatrixWorld(); for(const d of dice){ d.mesh.updateMatrixWorld(); for(const p of d.verts){ v.set(p.x,p.y,p.z).applyMatrix4(d.mesh.matrixWorld).project(camera); m=Math.max(m,Math.abs(v.x),Math.abs(v.y)); } } return m; };   // how far out the furthest die corner is drawn: 1 = the edge of the mat (tests)
   Object.assign(state,{autoReroll:true,storyLine:false,rollZoom:.75});   // in memory only: leaning dice are thrown again by themselves; a closer view than the page's (the frame is small), the camera still pulls back for dice near the edge
   throwPage=startThrowPage({stage,
     lay(notation){ state.shape='custom'; state.notation=notation; buildDice(); designRoom=false; startRoll(false,true); camBlend=1; },

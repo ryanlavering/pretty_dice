@@ -134,3 +134,20 @@ test('@quick opened by itself it shows the mat, a sentence and a link to Pretty 
   await expect(page.locator('#throwsay')).toHaveCount(0);
   expect(await page.evaluate(() => document.body.classList.contains('throwpage'))).toBe(false);
 });
+
+test('the whole of every die is on the mat in a small frame, laid out and landed', async ({ app }) => {
+  test.setTimeout(150_000);
+  const page = app.page, frame = await openHost(page);
+  const view = () => frame.evaluate(() => window.__throwView());
+  let id = 0;
+  for (const [w, h] of [[390, 330], [320, 300], [440, 360]]) {
+    await page.evaluate(([w, h]) => Object.assign(document.getElementById('mat').style, { width: w + 'px', height: h + 'px' }), [w, h]);
+    for (const dice of [[20], [20, 20], [8, 6], [6, 6, 6, 6, 6, 6]]) {
+      await send(page, { pd: 'dice', id: ++id, dice });
+      await expect.poll(view, { timeout: 15_000, message: `${dice} laid in ${w}x${h}` }).toBeLessThanOrEqual(1);
+      await send(page, { pd: 'throw', id });
+      await got(page, 'landed', id);
+      await expect.poll(view, { timeout: 15_000, message: `${dice} landed in ${w}x${h}` }).toBeLessThanOrEqual(1);
+    }
+  }
+});
