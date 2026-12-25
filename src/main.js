@@ -14,6 +14,7 @@ import { resolveVariant, variantList, defaultVariant, setFairMin, getFairMin, su
 import { FONTS, makeAtlas, LAYOUT_UNIT } from './atlas.js';
 import { splitBlocks } from './notation-split.js';
 import { buildGeometry, edgesFrames, wordFrames } from './geometry.js';
+import { startThrowPage } from './throwpage.js';
 import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
 /* Stale-cache guard: the page (index.html) and these modules are separate files, and GitHub Pages lets browsers keep each for ~10 min, so right after a
    release a phone can pair an old index.html with new modules (missing elements: 'null is not an object'). Both carry the build id that scripts/build-pages.sh
@@ -21,12 +22,14 @@ import { mountExportPanel, runExport, run3mf, stlBase64 } from './export-ui.js';
 const PD_BUILD='dev';
 if(window.__PD_BUILD!==PD_BUILD){
   let tried=false; try{ tried=sessionStorage.getItem('pd.stale')===PD_BUILD; }catch{}
+  const throwUrl=window.__PD_THROW?new URL(location.href):null; if(throwUrl) tried=throwUrl.searchParams.has('stale');   // the throw page stores nothing: its "tried once" mark is in the address
   if(!tried){
     try{ sessionStorage.setItem('pd.stale',PD_BUILD); }catch{}
     window.__pdRecovering=true;
     const urls=[location.href.split('#')[0]].concat(performance.getEntriesByType('resource').map(e=>e.name).filter(u=>u.startsWith(location.origin)));
     await Promise.race([Promise.all(urls.map(u=>fetch(u,{cache:'reload'}).catch(()=>0))), new Promise(r=>setTimeout(r,5000))]);
-    location.reload(); await new Promise(()=>{});
+    if(throwUrl){ throwUrl.searchParams.set('stale','1'); location.replace(throwUrl); } else location.reload();
+    await new Promise(()=>{});
   }
 }
 /* Edge-layout dice: the atlas cell grows with the Size setting (the face is drawn s times smaller in atlas px as the geometry scale s grows), so a big numeral is not a magnified small texture: crisper glyphs and bump. Few cells only: a many-faced atlas stays small. */
@@ -152,6 +155,8 @@ const __bs=async(l,f)=>{ if(window.__bootStage){ window.__bootStage(l,f); await 
 await __bs('Setting up the 3D scene',.30);
 try{ await Promise.race([document.fonts.load('700 40px PDHebrew','\u05E0\u05D2\u05D4\u05E9'),document.fonts.load('400 40px PDHebrewFancy','\u05E0\u05D2\u05D4\u05E9'),new Promise(r=>setTimeout(r,2000))]); }catch{}   // dreidel letters: the embedded Hebrew subset (src/app.css) must be ready before any atlas is drawn
 const stage=document.getElementById('stage');
+const THROW=!!window.__PD_THROW; let throwPage=null;   // ?throw=1 (src/throwpage.js): only the mat and the dice, in a frame of another page
+if(THROW){ document.body.append(stage); document.body.classList.add('throwpage'); }
 const LITE=new URLSearchParams(location.search).has('lite');   // ?lite: test-only render profile (PD-178): no MSAA, no shadow pass, and the animation loop does not draw (physics, state and DOM run as usual; __pd.renderOnce still draws, which is what tests that read pixels call)
 const renderer=new THREE.WebGLRenderer({antialias:!LITE});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -873,7 +878,7 @@ async function setShake(on){
   if(on&&!shakeOn){ try{ if(typeof DeviceMotionEvent.requestPermission==='function'&&await DeviceMotionEvent.requestPermission()!=='granted') on=false; }catch{ on=false; } }
   if(on&&!shakeOn){ addEventListener('devicemotion',onShake); if(state.sound) audioInit(); } else if(!on&&shakeOn) removeEventListener('devicemotion',onShake);
   shakeOn=on; state.shake=on; $('shake').checked=on; save(); }
-if('DeviceMotionEvent' in window&&matchMedia('(pointer:coarse)').matches){ $('shakerow').hidden=false; $('shake').onchange=e=>setShake(e.target.checked); if(state.shake&&typeof DeviceMotionEvent.requestPermission!=='function') setShake(true); else state.shake=false; }
+if(!THROW&&'DeviceMotionEvent' in window&&matchMedia('(pointer:coarse)').matches){ $('shakerow').hidden=false; $('shake').onchange=e=>setShake(e.target.checked); if(state.shake&&typeof DeviceMotionEvent.requestPermission!=='function') setShake(true); else state.shake=false; }
 $('rumble').onchange=e=>{ state.rumble=e.target.checked; save(); };
 $('autoreroll').onchange=e=>{ state.autoReroll=e.target.checked; leanT=0; save(); };
 $('natfx').onchange=e=>{ state.natFx=e.target.checked; save(); };
@@ -1892,7 +1897,7 @@ cv.addEventListener('pointermove',e=>{ if(dieLP&&Math.hypot(e.clientX-dieLP.x,e.
 for(const ev of ['pointerup','pointercancel']) cv.addEventListener(ev,dieLPclear);
 cv.addEventListener('contextmenu',e=>{ if(!rolling) return; const hi=pickDie(e.clientX,e.clientY); if(hi>=0) dieMenu(hi); });
 function startRoll(launch=false,place=false,vel=null){        // launch: re-roll from the dice's current spots (shake / flick) instead of dropping them from above
-  if(!dice.length) return; if(game&&!place&&!gameBeforeRoll()) return; if(state.sound) audioInit();
+  if(!dice.length) return; if(game&&!place&&!gameBeforeRoll()) return; if(state.sound&&!(THROW&&place)) audioInit();
   if(rrPend&&rrPend.manual&&settled&&rolling){ rrAccept=true; rrQuiet=true; try{ finishRoll(); }finally{ rrAccept=false; rrQuiet=false; } }   /* PD-212: a new roll while a manual reroll is waiting: the first values stand and are logged (quietly), the reroll is dropped */
   const prev=launch&&rolling&&bodies.length===dice.length?bodies.map(b=>({p:b.position.clone(),q:b.quaternion.clone()})):null;
   gameCallout=null; placed=false; rollKey=state.shape+'|'+state.notation; clearFx(); clearLeans(); const wasRolling=rolling; rolling=true; settled=false; rerollPhase=false; fitArmed=true; fitTarget=null; camManual=false; document.body.classList.add('throwing'); rollT=0; restT=0; retries=0; freeTries=0; clearReroll(); $('result').classList.remove('on'); designRoom=false; syncMode(); syncDock();
@@ -2118,7 +2123,7 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
   document.body.classList.remove('throwing'); updateLeanUI(); syncHoldRings(); if(storyText){ const d4=document.createElement('div'); d4.className='brk look'; d4.textContent=storyText; R.append(d4); }
   { const look=logRoll(main,sub,subItems,subMod,storyText,glyphLog); if(look){ const d3=document.createElement('div'); d3.className='brk look'; d3.textContent='→ '+look; R.append(d3); } } if(game) gameOnSettled(parts);
   showDropped();
-  R.classList.add('on'); console.log('ROLL_RESULT',main,sub); if(!rrQuiet) triggerFx(parts.map((p,i)=>leanDice[i]||droppedDice.has(i)?{...p,label:null}:p));   // no nat 20 / nat 1 fanfare for a die that is still leaning: its face is not final
+  R.classList.add('on'); if(throwPage) throwPage.landed(); console.log('ROLL_RESULT',main,sub); if(!rrQuiet) triggerFx(parts.map((p,i)=>leanDice[i]||droppedDice.has(i)?{...p,label:null}:p));   // no nat 20 / nat 1 fanfare for a die that is still leaning: its face is not final
 }
 $('back').onclick=()=>goDesign();
 /* PD-142.38 slice 4: two rooms. Design | Play is a pure switch, it never throws. designRoom is the room the owner chose; it matters in a game, where the dice stay on the mat while the Design room shows the look (a running game survives the visit, and Play carries a dot) */
@@ -2348,7 +2353,7 @@ const loop=(t,dtOver)=>{          // dtOver: fixed step from the test API (__pd.
       for(const d of dice){ const p=d.mesh.position, rad=(d.r||1)*1.15; wx=Math.max(wx,Math.abs((p.x-tgt.x)*sx+(p.z-tgt.z)*sz)+rad); wu=Math.max(wu,Math.abs((p.x-tgt.x)*ux+(p.z-tgt.z)*uz)+rad); }
       rr=L(r,Math.max(r,1.08*Math.max(wx/(tv*camera.aspect),wu/tv)/Math.sin(ph)),topBlend); }
     camera.position.set(tgt.x+rr*Math.cos(ph)*Math.sin(th),tgt.y+rr*Math.sin(ph),tgt.z+rr*Math.cos(ph)*Math.cos(th)); camera.lookAt(tgt);
-    { const drop=ROLL_DROP*camBlend*(1-topBlend); if(drop>.0005){ const up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion); camera.lookAt(tgt.clone().addScaledVector(up,drop*2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*rr)); } } }   /* PD-142.38.61: aim the camera a little above the mat centre so the dice sit lower in the frame (resting dice ~40% up from the bottom instead of ~55%); the Design showcase and the top-down check are untouched */
+    { const drop=(THROW?0:ROLL_DROP)*camBlend*(1-topBlend); if(drop>.0005){ const up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion); camera.lookAt(tgt.clone().addScaledVector(up,drop*2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*rr)); } } }   /* PD-142.38.61: aim the camera a little above the mat centre so the dice sit lower in the frame (resting dice ~40% up from the bottom instead of ~55%); the Design showcase and the top-down check are untouched */
   tickStoryFly(dt);
   table.visible=camBlend>.01; table.material.opacity=camBlend;
   if(!(LITE&&dtOver===undefined&&window.__ready)) renderer.render(scene,camera);   // ?lite: only renderOnce (and the boot frames) draw
@@ -2463,7 +2468,7 @@ if(!localStorage.getItem(STORE)&&!new URLSearchParams(location.search).get('sub'
 await __bs('Building the dice',.68);
 buildDice();
 await __bs('Opening your bag',.80);
-initBag(); renderBag(); scheduleThumb();
+initBag(); if(!THROW){ renderBag(); scheduleThumb(); }
 history=[snapshot()]; hIdx=0; syncHistoryUI();
 if(new URLSearchParams(location.search).get('test')==='atlas'){ for(const f of Object.keys(FONTS)){ await ensureFont(f); const labs=[0,1,6,8,9,10,20,90], at=makeAtlas(labs.length,labs,f,3,false), c=at.mask.image, g=c.getContext('2d'), out=[];
     labs.forEach((l,i)=>{ const cx=(i%at.cols)*at.cell, cy=Math.floor(i/at.cols)*at.cell, d=g.getImageData(cx,cy,at.cell,at.cell).data; let x0=1e9,x1=-1,y0=1e9,y1=-1;
@@ -2471,7 +2476,7 @@ if(new URLSearchParams(location.search).get('test')==='atlas'){ for(const f of O
       out.push(`${l}:(${((x0+x1)/2-128).toFixed(1)},${((y0+y1)/2-128).toFixed(1)})`); });
     console.log('ATLAS',f,out.join(' ')); } }
 if(new URLSearchParams(location.search).get('test')==='models'){ rig.clear(); dice.forEach(d=>d.mesh.visible=false); const ks=Object.keys(MODELS); ks.forEach((k,i)=>{ const t=getTemplate(k).clone(true); const g=new THREE.Group(); g.add(t); g.scale.setScalar(1.15); g.position.set((i%4-1.5)*2.8,(1-Math.floor(i/4))*2.8,0); g.rotation.y=.5; rig.add(g); }); baseZ=14; state.zoom=1; }
-Object.keys(FONTS).forEach(k=>ensureFont(k));   // warm every font so a randomize never waits on a font download
+if(!THROW) Object.keys(FONTS).forEach(k=>ensureFont(k));   // warm every font so a randomize never waits on a font download
 await __bs('Compiling shaders (slow on some GPUs)',.88);
 try{ await (window.__lag?window.__lag.span('compileAsync',()=>renderer.compileAsync(scene,camera)):renderer.compileAsync(scene,camera)); }catch(e){ console.warn('shader precompile',e); }   // parallel shader compile (KHR_parallel_shader_compile): does not block the page
 { const f=()=>{ try{ loop(performance.now()); }catch(e){ console.error('first frame',e); } }; window.__lag?window.__lag.span('first frame (shader compile)',f):f(); }   // the big one-off freeze: pay it here, behind the progress screen
@@ -3003,3 +3008,11 @@ window.__pd={export3mf:async(o={})=>{ const r=await run3mf({index:0,...o},export
   reseed(n){ rng=mulberry32(n); rollOrderNo=0; },                                                    // restart the app RNG without a reload (shared-page tests)
   memory(){ return {...renderer.info.memory, programs:(renderer.info.programs||[]).length, calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}; }, buildDice, makeAtlas, get sfx(){ return sfx; }, audioInit, SB, playImpactNow, makeLimiter, hardnessFor, MAT_HARD, ringFor, RING, GLASS_FM, makeSpatial, rollTick, setSoundBackend, get soundBackend(){ return sfx.bk; }};
 window.__dice=window.__pd;   // old name
+if(THROW){
+  Object.assign(state,{autoReroll:true,storyLine:false,rollZoom:.75});   // in memory only: leaning dice are thrown again by themselves; a closer view than the page's (the frame is small), the camera still pulls back for dice near the edge
+  throwPage=startThrowPage({stage,
+    lay(notation){ state.shape='custom'; state.notation=notation; buildDice(); designRoom=false; startRoll(false,true); camBlend=1; },
+    toss(vel){ startRoll(true,false,vel); },
+    dice:()=>dice, read:readResult, atRest:()=>rolling&&settled&&!placed&&!leanDice.some(Boolean),
+    flickVel, flickMin:type=>type==='mouse'?FLICK_MIN_PX_MOUSE:FLICK_MIN_PX, flickMs:FLICK_MAX_MS});
+}

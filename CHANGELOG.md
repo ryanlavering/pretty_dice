@@ -2,6 +2,11 @@
 
 User-facing changes. Versions are git tags.
 
+## Unreleased
+
+### Added
+- **A throw page** (`index.html?throw=1`): only the mat and the dice, in the look of your own bag, for another page of the same web address to frame and ask for a throw (Mostly Doomed uses it). It saves nothing.
+
 ## 4.5.1
 
 ### Changed

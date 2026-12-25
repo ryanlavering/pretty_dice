@@ -345,3 +345,11 @@ body #qbar.storyq .dact button.rbtn{flex:1 1 44px;max-width:72px;min-width:44px;
 .hlp-say{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:60;max-width:min(520px,92vw);padding:10px 14px;border-radius:12px;background:#14171f;border:1px solid #ffcf5a;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 .hlp-pulse{outline:3px solid #ffcf5a;outline-offset:3px;animation:hlppulse 1.1s ease-in-out 2}
 @keyframes hlppulse{50%{outline-color:rgba(255,207,90,.2)}}
+/* ?throw=1 (src/throwpage.js): only the mat and the dice */
+html.throwpage,html.throwpage body{background:#0e1015;overflow:hidden}
+body.throwpage>:not(#stage):not(#boot):not(#throwsay),body.throwpage #stage>:not(canvas){display:none!important}
+body.throwpage #stage{position:fixed;inset:0}
+body.throwpage #stage canvas{cursor:grab}
+html.throwpage #bootbox>:not(#bootmsg){display:none}
+#throwsay{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 16px;background:#0e1015e6;text-align:center;font-size:15px}
+#throwsay a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent)}

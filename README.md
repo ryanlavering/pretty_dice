@@ -85,6 +85,10 @@ The layout fits any window: the settings pane sits beside the view on a wide scr
 - **The bag** (designs, sets, roll log) persists in localStorage and saves, loads and copies as one file from the Bag sheet.
 - **Save design / Load design** writes and reads a versioned JSON file (with a design name). Format: [docs/design/design-format.md](docs/design/design-format.md).
 
+## Throw page (for other pages of the same address)
+
+`index.html?throw=1` is only the mat and the dice, in the look of the person's own bag, made to sit in a frame. It saves nothing. A flick throws; the framing page talks to it with `postMessage` (both ways checked for the same origin and window): `{pd:'ready',v:1}` from the mat; `{pd:'dice',id,dice:[20,8]}` (1 to 12 of d4 d6 d8 d10 d12 d20 d100) and `{pd:'throw',id}` to it; `{pd:'thrown',id}`, `{pd:'landed',id,values}` (faces in the order asked, never sums) or `{pd:'no',id,why}` back. Details: `src/throwpage.js`.
+
 ## Other Features
 
 - Keyboard: Space randomizes, `r` rolls, `h` hides the panel, `t` looks from above, Ctrl+Z / Ctrl+Y undo and redo.

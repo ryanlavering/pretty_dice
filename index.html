@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pretty Dice</title>
 <link rel="stylesheet" href="src/app.css">
+<script>
+/* ?throw=1 (PD-479, src/throwpage.js): the throw page saves nothing. Every storage write from this window is dropped (reads work, so the person's look and bag show).
+   Must run before any other script. A start that fails tells the page around it. */
+if(new URLSearchParams(location.search).get('throw')==='1'){ window.__PD_THROW=1; document.documentElement.classList.add('throwpage');
+  (function(){ var S=Storage.prototype; S.setItem=S.removeItem=S.clear=function(){};
+    function fail(){ if(!window.__ready&&!window.__pdRecovering&&window.parent!==window) window.parent.postMessage({pd:'no',id:null,why:'start'},location.origin); }
+    addEventListener('error',fail); addEventListener('unhandledrejection',fail); })(); }
+</script>
 <!--BOOTSTRAP-->
 <script>
 /* Library loader: CDN first, then the local vendor/ folder if the CDN cannot be reached (offline use). ?libs=local or ?libs=cdn forces one. */
@@ -86,6 +94,7 @@
    - a Worker watchdog survives a hang that never ends (Chrome's "Page unresponsive"): it keeps the last known activity in IndexedDB, reported on the next load
    Read it: __lag.report() (JSON), __lag.copy(), or the toast that appears after a pause of 1 s or more. Last events persist in localStorage 'prettydice.lag'. */
 (function(){
+  if(window.__PD_THROW) return;   // no diagnostics on the throw page: they write to localStorage and IndexedDB
   var KEEP=60, MIN=200, TOAST=1000, KEY='prettydice.lag', HB=100;
   var events=[], spans=[], stack=[], inputs=[], T0=performance.now(), prev=[]; try{ prev=JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){}
   var L=window.__lag={ events:events, ctx:null, min:MIN, toast:TOAST, enabled:true };
