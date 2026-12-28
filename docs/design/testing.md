@@ -48,8 +48,8 @@ The `?test=` hooks in `index.html` are moved into specs and then deleted, so tes
 | Physics | `tests/physics.spec.mjs` | seeded rolls of every shape plus set7 and a 24-dice set: all settle within a time limit, stay on the table and in the tray, and the reported result equals the up face; lean rate under a threshold; regression scenarios (PD-59 snagging, PD-62 leans, PD-88 stacks later) | push |
 | Bag | `tests/bag.spec.mjs`, `tests/bagbrowser.spec.mjs`, `tests/bagsets.spec.mjs` | bag storage, import/export and clash renaming; the shelf, Modified/Save/Revert, Randomize draft; sets, quick roll, the roll log, the set editor (dirty guard, long press, unique names). Cheap ones are tagged `@quick`, boot-heavy ones `@slow` | push (`@quick` via `npm run test:quick`) |
 | Visual | `tests/visual.spec.mjs` | about 15–20 fixture designs (`tests/fixtures/designs/*.json`) rendered at a fixed camera and frame, canvas-only screenshots compared with `toHaveScreenshot`; plus baseline-free checks (canvas not blank or black, brightness in range, die centred) | push (Docker only) |
-| Offline/build | `tests/offline.spec.mjs` | `build-static.py` output opened via file:// with all network blocked; CDN blocked → falls back to `vendor/` | push; live-CDN check nightly |
-| Perf/leaks | `tests/slow/perf.spec.mjs` | 100 randomizes don't grow live geometries or textures; frame-time limit with 24 dice (PD-58) | nightly |
+| Offline/build | `tests/offline.spec.mjs` | `build-static.py` output opened via file:// with all network blocked; CDN blocked → falls back to `vendor/` | push (a live-CDN check was planned, not written) |
+| Perf/leaks | planned, not written | 100 randomizes don't grow live geometries or textures; frame-time limit with 24 dice (PD-58) | none |
 | Fairness | — | chi-square uniformity over about 600 rolls per die. **Deferred.** | — |
 
 ## Visual baselines: Docker only
@@ -62,7 +62,6 @@ Software WebGL output depends on the machine, so baselines are created and compa
 - `npm test`: fast tiers on the host (`--project='fast-*'`).
 - `npm run test:docker`: fast tiers in the pinned image, including visual. This is what CI runs.
 - `npm run test:update`: refresh visual baselines (in Docker).
-- `npm run test:slow`: perf.
 - `npx playwright show-report`: HTML report with diffs and traces.
 
 The Playwright config starts `node scripts/serve.mjs 8124` (8123 is left for the dev server).
@@ -70,7 +69,7 @@ The Playwright config starts `node scripts/serve.mjs 8124` (8123 is left for the
 ## CI (GitHub Actions)
 
 - `.github/workflows/test.yml`: on pushes to any branch and PRs to `main`, run the fast tiers in the Playwright container. Upload `playwright-report/` and `test-results/` on failure.
-- Nightly cron: slow tier plus the live-CDN check.
+- No nightly run and no separate slow tier (removed 2026-12-28: it matched no tests). Tests tagged `@slow` run with the rest on every push.
 
 ## Speed (PD-178)
 

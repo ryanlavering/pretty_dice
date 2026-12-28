@@ -30,8 +30,7 @@ export default defineConfig({
   // The fixtures enforce this split (tests/helpers/app.mjs). `--project='fast-*'` runs both.
   projects: [
     { name: 'fast-state', testMatch: STATE_SPECS },
-    { name: 'fast-ui', testIgnore: [/slow\//, STATE_SPECS] },
-    { name: 'slow', testMatch: /slow\/.*\.spec\.mjs/ },
+    { name: 'fast-ui', testIgnore: STATE_SPECS },
   ],
   webServer: { command: `node scripts/serve.mjs ${PORT}`, url: `http://127.0.0.1:${PORT}/index.html`, reuseExistingServer: !process.env.CI },
 });
