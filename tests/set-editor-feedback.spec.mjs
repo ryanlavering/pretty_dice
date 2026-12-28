@@ -43,3 +43,12 @@ test('New set opens an empty blank draft; Save needs a die (.4)', async ({ app, 
   expect(await sets(app)).toBe(n0 + 1);
   expect(await app.run(pd => pd.bag.sets.at(-1).terms.length)).toBe(1);
 });
+test('the first press of Save counts right after typing the formula (PD-482)', async ({ app, page }) => {
+  await app.open(); await app.nav.openBag(); await page.locator('#sheettabs [data-tab="sets"]').click();
+  const n0 = await sets(app);
+  await page.locator('#setsave').click(); await page.locator('#setlist .seted .senote').fill('3d8+2');
+  const b = await page.locator('#setlist .seted .sesave').boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up();
+  expect(await sets(app)).toBe(n0 + 1);
+  expect(await app.run(pd => { const s = pd.bag.sets.at(-1); return pd.fmtNotation(s.terms, s.mod); })).toBe('3d8+2');
+});

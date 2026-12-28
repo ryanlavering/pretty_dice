@@ -7,6 +7,21 @@ User-facing changes. Versions are git tags.
 ### Added
 - **A throw page** (`index.html?throw=1`): only the mat and the dice, in the look of your own bag, for another page of the same web address to frame and ask for a throw (Mostly Doomed uses it). It saves nothing.
 
+## 4.6 (unreleased)
+
+### Added
+- **Penalty dice**: a die with a minus is taken off the total (`d20+5-d4`). **Minimum per die**: `2d6m2` lets no die count for less than 2.
+- **Undo** (12 seconds) after clearing the roll log or the initiative list, and after removing an initiative row.
+- **Report a bug** can copy or save debug info, with typed names replaced. Optional; nothing is sent from the app.
+- **Throw page** (`?throw=1`): only the mat and the dice, for Mostly Doomed's "I throw mine". Menu link to Mostly Doomed.
+
+### Changed
+- On an upright phone in full view the mat stands upright: more than twice the room for a few dice, and many dice are drawn larger. Desktop and the view beside the pane are unchanged.
+
+### Fixed
+- A throw was logged twice when a leaning die settled flat after the result was read.
+- In the set editor, the first press of Save right after typing a formula was lost.
+
 ## 4.5.1
 
 ### Changed

@@ -1,13 +1,14 @@
 ---
 id: PD-243
 title: Roll mat too small for one die; push margins, esp. full-screen mobile portrait
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-07T03:59:00Z'
 labels:
   - feedback
   - walls
   - v5.x
+milestone: m-4
 dependencies: []
 ordinal: 449000
 ---
@@ -17,3 +18,5 @@ ordinal: 449000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Owner feedback 2026-12-06: the roll mat is too restrictive for one die (all the bumps going up are visible); it evens out by 10d20 but margins could still be pushed, especially full-screen mobile portrait where much of the screen bottom is unused. Check camera fit (rd in the roll view), tray size per dice count, and the dock.
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, branch v4.6: stage narrower than .8 of its height: tray 3.6 x 5.4 (half sizes) or more, standing upright; every other stage unchanged, so ENGINE_VERSION stays e7. tests/tall-mat. A larger tray for one die on desktop is not done.

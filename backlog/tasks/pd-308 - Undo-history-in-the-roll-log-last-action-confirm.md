@@ -1,7 +1,7 @@
 ---
 id: PD-308
 title: Undo history in the roll log (last action, confirm)
-status: To Do
+status: Needs Review
 assignee: []
 created_date: '2026-12-16T19:32:00Z'
 updated_date: '2026-12-16T22:25:00Z'
@@ -34,3 +34,5 @@ Owner answered JC-36 with change (2026-12-16): the label 'undo expired' is remov
 2026-12-23, closed by automated review (owner: keep reviews for decisions and look and feel): log-undo; owner answered JC-36.
 
 2026-12-27: To port to main for 4.6, smaller than on the 5.x branch: main has no undo toast (src/undotoast.js is not there), and most undoable changes were on the sheet. On main it means undo for clearing the roll log, and for clearing or removing tracker rows. Source: commit 5651924 (tag archive/v5.0-sheet).
+
+2026-12-27, branch v4.6: same bar for clearing the tracker and removing a row. No log line per change: nothing else on main is undone this way.

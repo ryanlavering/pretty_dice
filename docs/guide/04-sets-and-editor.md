@@ -33,6 +33,8 @@ Dice are written `<count>d<sides>`; the count may be left off. Letters can be up
 | `d20r1+5` | `1d20r1+5` | **r**eroll: a die that lands showing 1 is thrown again, once, and the new value stands (the halfling "reroll a 1") |
 | `4d6r<=2` | `4d6r<=2` | reroll each die that shows 2 or less; also `r<3`, `r>5`, `r>=5` (`r1` means exactly 1) |
 | `d20 adv r1` | `2d20r1kh1` | rerolls come first, then keep or drop; `r` may be written before or after `kh`/`kl`/`adv` |
+| `d20+5-d4` | `1d20-1d4+5` | a die with a minus is taken off the total (a penalty die) |
+| `2d6m2` | `2d6m2` | **m**inimum: no die counts for less than 2; the breakdown shows `1→2`. Comes after rerolls, before keep or drop |
 | `4x d20r1+2` | `4x 1d20r1+2` | works in a group: every die in every roll |
 
 When dice are dropped (by keep, drop, `adv` or `dis`) the table marks them with a grey ring, they do not count, and the breakdown shows them in parentheses: `5+6+5+(3) = 16`.

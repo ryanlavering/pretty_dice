@@ -28,3 +28,8 @@ body:
     attributes:
       label: Filled in for you (edit or delete anything you like)
       description: Only the app version, the room, the screen size and the browser. No dice, names or email.
+  - type: textarea
+    id: debug
+    attributes:
+      label: Debug info (optional)
+      description: In Pretty Dice, Menu > Report a bug > Copy debug info, then paste it here. This report is public.

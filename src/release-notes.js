@@ -2,6 +2,13 @@
 // An item: {title, text, go?}. go (optional) is the "Show me" link: {room:'play'|'design', pane:'table'|'games'|'log', anchor:'#css', fill:'text for the roll box', say:'what you are looking at'}.
 // If the target is not available (a game is running, the control is hidden) Help says so and stays open. Short descriptions; screenshots come later.
 export const RELEASES=[
+  {ver:'4.6', items:[
+    {title:'Penalty dice and a minimum', text:'d20+5-d4 takes the d4 off the total. 2d6m2 lets no die count for less than 2; the log shows 1\u21922.', go:{room:'play', pane:'table', anchor:'#rollbox', fill:'d20+5-d4', say:'The roll box holds d20+5-d4. Tap Roll.'}},
+    {title:'A taller mat on the phone', text:'In full view on an upright phone the mat now stands upright: more room for one die, and many dice are drawn larger.'},
+    {title:'Undo for the log', text:'Clearing the roll log or the initiative list, and removing a row, can be undone for 12 seconds.', go:{room:'play', pane:'log', anchor:'#logpanel', say:'Clear is at the top of the log. Undo shows for 12 seconds after it.'}},
+    {title:'Better bug reports', text:'Report a bug can copy debug info, with the names you typed replaced. It is optional, and nothing is sent from the app.', go:{room:'play', anchor:'#drawerbtn', say:'Open this menu and choose Report a bug.'}},
+    {title:'Mostly Doomed', text:'Characters, maps and a table to play at are a game of their own now: the link is in the menu. It can throw your dice from here.', go:{room:'play', anchor:'#drawerbtn', say:'Open this menu and choose Mostly Doomed.'}},
+  ]},
   {ver:'4.5', items:[
     {title:'Face options: ;fixed and ;variable', text:'Add ;fixed to a word list to set every word at the size of the smallest one: {"Red","Green";fixed}. The default is ;variable (you can write it): each word is sized to fill its own face.', go:{room:'play', pane:'table', anchor:'#rollbox', fill:'d3~d6{"Red","Green","Blue sky";fixed}', say:'The roll box holds a word die with ;fixed.'}},
     {title:'Reroll until it sticks: rr', text:'4d6rr1 keeps rerolling any die that shows a 1, up to 100 throws; the log shows each discarded value. r still rerolls once, and ro is accepted as a spelling of r.', go:{room:'play', pane:'table', anchor:'#rollbox', fill:'4d6rr1', say:'The roll box holds 4d6rr1. Press Roll.'}},

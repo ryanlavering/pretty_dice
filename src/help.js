@@ -6,10 +6,11 @@ import { RELEASES } from './release-notes.js';
 const ex=(code,says)=>({code,says});
 const GRAMMAR=[
   ['Dice','NdS rolls N dice with S sides: 2d6, d20, 4d10. d% is a percentile (two d10). Any S from 2 to 120 works; the buttons and More dice pick the shape.'],
-  ['Modifiers','Add or subtract numbers and other dice: 2d6+3, d20-1, 4d6+2d10+3.'],
+  ['Modifiers','Add or subtract numbers and other dice: 2d6+3, d20-1, 4d6+2d10+3, d20+5-d4.'],
   ['Keep or drop','kh keeps the highest, kl the lowest, dh drops the highest, dl drops the lowest. A number says how many (default 1).'],
   ['Advantage','d20adv rolls two d20 and keeps the higher; d20dis keeps the lower. "d20+5 adv" works too.'],
   ['Reroll','r1 rerolls a 1 once per die (ro1 means the same); r<=2 rerolls 2 or less. Also r<N, r>N, r>=N. It goes before keep/drop. rr keeps rerolling while the die still matches (4d6rr1: no 1s), up to 100 throws; the log shows each discarded value, like 1\u21923\u219214.'],
+  ['Minimum','2d6m2: no die counts for less than 2. A 1 counts as 2, and the log shows 1\u21922.'],
   ['Groups','3x d20+2 is three separate rolls of d20+2.'],
   ['Variants','d7~long picks a variant of an oddball die (More dice lists them for each N). d48~round=90 sets roundness (only the big round-able dice: d48, d60, d120 and a few d24 and d60 variants).'],
   ['Designs','d20@name uses the die design called "name" from your bag.'],

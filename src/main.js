@@ -7,6 +7,8 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import * as GAMES from 'pd-games';   // pure rules engine (docs/design/games-engine.md); the app rolls the dice, the engine scores them
 import { PHI, mulberry32, pick, range } from './util.js';
 import { SymGSSolver, permuteCollider, rollOrderRng } from './contact-order.js';
+import { offerUndo } from './undobar.js';
+import { buildBlob, encodeBlob, decodeBlob } from './debuginfo.js';
 import { ENGINE_VERSION, WALLS_DEFAULT, APRON_DEFAULT, WALLH_DEFAULT } from './engine-version.js';
 import { SHAPES, assignLabels, hull, canonShape, registerRound } from './polyhedra.js';
 import { effectiveMark, ambiguousLabels } from './faceink.js';
@@ -249,9 +251,11 @@ function parseNotation(str,strict=false){
   const toks=String(str).toLowerCase().replace(/\s+/g,'').replace(/-/g,'+-').split('+').filter(Boolean);
   if(!toks.length) return {error:'Enter some dice, e.g. 4d6+2d10+3'};
   for(let t of toks){
-    let m, reroll=null, vname=null;
+    let m, reroll=null, vname=null, neg=false, minv=0;
+    if(/^-\d*d/.test(t)){ neg=true; t=t.slice(1); }   /* PD-298: a signed die, -1d4 (Bane, a penalty die) subtracts its total */
     if(/^\d*rd12(?!\d)/.test(t)){ t=t.replace(/^(\d*)rd12/,'$1d12'); vname='rhombic'; }   /* rd12 = d12~rhombic (old name, keeps working) */
     { const vm=t.match(/^(\d*d(?:\d+|%))[~#]([a-z0-9]+?(?:=[a-z0-9.]*)?)(?=@|\{|$)/); if(vm){ if(vname) return {error:'Give one ~variant per die (rd12 already means d12~rhombic)'}; vname=vm[2]; t=vm[1]+t.slice(vm[0].length); } }   /* ~variant straight after dN: d7~long, d7~long@bone */
+    { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), mm=head.match(/m(\d+)(?!\d)/); if(mm&&/^\d*d(\d+|%)/.test(head)){ minv=+mm[1]; if(minv<2) return {error:'m needs 2 or more, e.g. 2d6m2'}; t=head.replace(mm[0],'')+tail; } }   /* PD-298: m2 = no die counts below 2 (a floor, like Elemental Adept) */
     { const hi=t.search(/[{@~]/), head=hi<0?t:t.slice(0,hi), tail=hi<0?'':t.slice(hi), rm=head.match(/r([ro])?(<=|>=|<|>)?(\d*)(?!\d)/);   /* ro = r (Roll20's spelling of reroll once); it prints back as r */   /* PD-142.42.1: r1 r<N r<=N r>N r>=N, once per die, before keep/drop; may sit before or after kh/kl/adv */
       if(rm&&/^\d*d(\d+|%)/.test(head)){ if(rm[3]==='') return {error:'r needs a number, e.g. d20r1 or 4d6r<=2 (rr keeps rerolling while it matches: 4d6rr1)'}; reroll={op:rm[2]||'=',v:+rm[3],...(rm[1]==='r'?{repeat:true}:{})}; t=head.replace(rm[0],'')+tail; } }
     if((m=t.match(/^(\d*)d(\d+|%)(?:(kh|kl|dh|dl)(\d*)|(adv|dis))?(?:\{([^{}]*)\})?(?:@([a-z0-9_]+))?(?:[~#]([a-z0-9]+(?:=[a-z0-9.]*)?))?$/))){ if(m[8]){ if(vname) return {error:'Give one ~variant per die'}; vname=m[8]; } let count=m[1]===''?1:+m[1]; const sides=m[2]==='%'?100:+m[2]; let design=null, keep=null;
@@ -268,7 +272,8 @@ function parseNotation(str,strict=false){
       let variant=null; if(vname!==null){ const rv=resolveVariant(SHAPES,sides,vname); if(rv.error) return {error:rv.error}; variant=rv.variant===null?defaultVariant(SHAPES,sides):rv.variant; /* ~gem (the die plain dN means) drops to null in resolveVariant: build it as the gem, not the plain barrel (owner: a set of 10d9~gem loaded 10d9~barrel) */ if(rv.note) note=rv.note; if(rv.round) registerRound('d'+sides+'~'+variant); } else if(sides!==100) variant=defaultVariant(SHAPES,sides);   /* plain dN = the gem die only where no natural die exists and its record passes the fairness setting */   /* ~variant: aliases resolve to the canonical name, a default alias (d7~sphere) drops it (src/oddball.js) */
       if(reroll){ if(sides===100) return {error:"Reroll (r) doesn't work on d% (two dice); use d10"}; if(faces) return {error:"Reroll (r) doesn't work with custom faces"};
         const hit=range(1,sides).filter(v=>rerollHit(reroll,v)).length, txt=rerollTxt({reroll}); if(hit===sides) return {error:`${txt} would reroll every face of a d${sides}`}; if(!hit) return {error:`${txt} never matches a face of a d${sides}`}; }
-      if(count<1) return {error:'Dice count must be at least 1'}; n+=count*(sides===100?2:1); terms.push({count,sides,...(design?{design}:{}),...(reroll?{reroll}:{}),...(keep?{keep}:{}),...(faces?{faces}:{}),...(variant?{variant}:{})}); }
+      if(minv){ if(faces) return {error:"A minimum (m) doesn't work with custom faces"}; if(minv>sides) return {error:`m${minv} is more than a d${m[2]} can roll`}; }
+      if(count<1) return {error:'Dice count must be at least 1'}; n+=count*(sides===100?2:1); terms.push({count,sides,...(neg?{neg:true}:{}),...(minv?{min:minv}:{}),...(design?{design}:{}),...(reroll?{reroll}:{}),...(keep?{keep}:{}),...(faces?{faces}:{}),...(variant?{variant}:{})}); }
     else if(/^-?\d+$/.test(t)) mod+=+t;
     else return {error:`Can't read "${t.replace(/\{(\d+)\}/g,(_,i)=>blocks[+i]===undefined?_:'{'+(blocks[+i].includes('"')?blocks[+i]:blocks[+i].toLowerCase().replace(/\s+/g,''))+'}')}"`};   // show the block as typed (lower-cased and unspaced as before, unless it holds quoted labels)
   }
@@ -281,18 +286,22 @@ const keepTxt=t=>t.keep?`k${t.keep.mode}${t.keep.n}`:'';
 const rerollTxt=t=>t.reroll?`r${t.reroll.repeat?'r':''}${t.reroll.op==='='?'':t.reroll.op}${t.reroll.v}`:'';   // normal form puts r before any keep: 2d20r1kh1
 const rerollHit=(r,v)=>r.op==='<'?v<r.v:r.op==='<='?v<=r.v:r.op==='>'?v>r.v:r.op==='>='?v>=r.v:v===r.v;
 /* PD-142.42.1 per-die reroll: each die matching the condition is re-evaluated ONCE (the new value stands) before keep/drop; draw() supplies the new value. Returns the final values and the originals (undefined where a die kept its value). */
-function applyReroll(vals,t,draw){ const orig=[]; if(!t.reroll) return {vals,orig}; const out=vals.map((v,i)=>{ if(!rerollHit(t.reroll,v)) return v; let chain=String(v), cur=draw(i,v); if(t.reroll.repeat) for(let n=1;n<RR_CAP&&rerollHit(t.reroll,cur);n++){ chain+='→'+cur; cur=draw(i,cur); } orig[i]=chain===String(v)?v:chain; return cur; }); return {vals:out,orig}; }   // rr: keep throwing while the die matches (at most RR_CAP throws); orig is the chain of discarded values, 1→3
+function applyReroll(vals,t,draw){ const orig=[]; if(!t.reroll&&!t.min) return {vals,orig}; const out=vals.map((v,i)=>{ if(!t.reroll||!rerollHit(t.reroll,v)) return v; let chain=String(v), cur=draw(i,v); if(t.reroll.repeat) for(let n=1;n<RR_CAP&&rerollHit(t.reroll,cur);n++){ chain+='→'+cur; cur=draw(i,cur); } orig[i]=chain===String(v)?v:chain; return cur; }); return minDie(out,orig,t); }   // rr: keep throwing while the die matches (at most RR_CAP throws); orig is the chain of discarded values, 1→3
+/* PD-298: a floor per die (m2): applied after any reroll; the first value shows as 1→2 */
+function minDie(vals,orig,t){ if(!t.min) return {vals,orig}; const o=orig.slice(); return {vals:vals.map((v,i)=>{ if(v<t.min){ if(o[i]===undefined) o[i]=v; return t.min; } return v; }),orig:o}; }
+const sgn=t=>t.neg?-1:1;
 const RR_CAP=100;
 const dieTxt=(v,o)=>o!==undefined?`${o}→${v}`:v;
 /* the values of one term in a simulated roll (quick roll / group): rerolls come from the same stream, after the first throw of the term */
 function drawTerm(t,rnd){ const raw=[]; for(let i=0;i<t.count;i++) raw.push(1+Math.floor(rnd()*t.sides)); return applyReroll(raw,t,()=>1+Math.floor(rnd()*t.sides)); }
-const fmtNotation=(terms,mod,group)=>(group>1?group+'x ':'')+terms.map(t=>(t.sides===20&&!t.variant&&!t.keep&&!t.reroll&&isMagic8(t.faces)?(t.count>1?t.count:'')+'magic8':`${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${keepTxt(t)}${t.variant?'~'+t.variant:''}${t.faces?fmtFaces(t.faces):''}`)+(t.design?'@'+designRef(t.design):'')).join('+')+(mod?(mod>0?'+':'')+mod:'');
+const minTxt=t=>t.min?`m${t.min}`:'';
+const fmtNotation=(terms,mod,group)=>(group>1?group+'x ':'')+terms.map(t=>(t.neg?'-':'')+(t.sides===20&&!t.variant&&!t.keep&&!t.reroll&&isMagic8(t.faces)?(t.count>1?t.count:'')+'magic8':`${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${minTxt(t)}${keepTxt(t)}${t.variant?'~'+t.variant:''}${t.faces?fmtFaces(t.faces):''}`)+(t.design?'@'+designRef(t.design):'')).join('+').replace(/\+-/g,'-')+(mod?(mod>0?'+':'')+mod:'');
 /* keep-highest / keep-lowest (PD-142.2): the dice that count and the ones set aside; ties keep the earlier die */
 function keepSum(vals,keep){ const idx=vals.map((_,i)=>i); if(keep&&keep.n<vals.length) idx.sort((a,b)=>keep.mode==='h'?vals[b]-vals[a]||a-b:vals[a]-vals[b]||a-b);
   const kept=new Set(keep&&keep.n<vals.length?idx.slice(0,keep.n):idx); return {sum:vals.reduce((a,v,i)=>a+(kept.has(i)?v:0),0),kept}; }
 const termTag=t=>t.variant?`~${t.variant}${mappedTag(SHAPES,'d'+t.sides+'~'+t.variant)}`:'';   // the die as typed, mapped dice labelled
 const hasFaceVals=rows=>rows.some(row=>row.some(g=>g&&g.value!==undefined));
-const keepLine=(t,vals,ks,names,noSum,orig=[])=>`${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${keepTxt(t)}${termTag(t)}: ${vals.map((v,i)=>{ const s=names&&names[i]?names[i]+'='+v:dieTxt(v,orig[i]); return ks.kept.has(i)?s:`(${s})`; }).join(names?' + ':'+')}${vals.length>1&&!noSum?' = '+ks.sum:''}`;   // noSum: glyph-only dice have no meaningful total. names: glyph names beside the values (PD-167)
+const keepLine=(t,vals,ks,names,noSum,orig=[])=>`${t.neg?'−':''}${t.count}d${t.sides===100?'%':t.sides}${rerollTxt(t)}${minTxt(t)}${keepTxt(t)}${termTag(t)}: ${vals.map((v,i)=>{ const s=names&&names[i]?names[i]+'='+v:dieTxt(v,orig[i]); return ks.kept.has(i)?s:`(${s})`; }).join(names?' + ':'+')}${vals.length>1&&!noSum?' = '+(t.neg?'−':'')+ks.sum:''}`;   // noSum: glyph-only dice have no meaningful total. names: glyph names beside the values (PD-167)
 const isMulti=()=>state.shape==='set7'||state.shape==='custom';
 function gridLayout(n){ const cols=n===1?1:Math.ceil(Math.sqrt(n*1.5)), rows=Math.ceil(n/cols), sp=2.5;
   return {pos:i=>[(i%cols-(Math.min(cols,n)-1)/2)*sp, ((rows-1)/2-Math.floor(i/cols))*sp], halfW:((Math.min(cols,n)-1)*sp)/2+1.4, zoom:Math.max(5.4,1.45*((Math.min(cols,n)-1)*sp+2),2.6*((rows-1)*sp+2))}; }
@@ -638,7 +647,7 @@ function chooseMoreDie(id,addOne){ const {sides,variant}=dieOfId(id);
     if(playRoom()){ dockLoad(sides,true,variant); forceCustom=$('rollbox').value; shapeSelSync(); return; }
     checkpoint();
     const base=state.shape==='custom'?state.notation:(/^d\d+(~[a-z0-9=]+)?$/.test(state.shape)?'1'+state.shape:state.notation), pp=parseNotation(base,true), terms=pp.error?[]:pp.terms.map(t=>({...t}));
-    const t=terms.find(t=>t.sides===sides&&(t.variant||null)===variant&&!t.keep&&!t.reroll&&!t.design&&!t.faces); if(t) t.count++; else terms.push({count:1,sides,...(variant?{variant}:{})});
+    const t=terms.find(t=>t.sides===sides&&(t.variant||null)===variant&&!t.neg&&!t.min&&!t.keep&&!t.reroll&&!t.design&&!t.faces); if(t) t.count++; else terms.push({count:1,sides,...(variant?{variant}:{})});
     state.notation=fmtNotation(terms,pp.error?0:pp.mod,pp.error?1:pp.group); state.shape='custom'; rebuildKeepMode(); return; }
   if(playRoom()){
     if(!sides){ state.shape=id; forceCustom=id==='custom'?$('rollbox').value:null; if(id!=='custom') $('rollbox').value=''; const was=rolling; holdRoom=was&&!designRoom; try{ buildDice(); } finally { holdRoom=false; } if(was) startRoll(false,true); syncUI(); formulaSync(); return; }   // rebuild and put the dice down unrolled: it never throws
@@ -755,15 +764,15 @@ const STEP_TYPES=[4,6,8,10,100,12,14,16,20];
 const playRoom=()=>!document.body.classList.contains('design')&&!!$('rollbox');   // PD-142.38.23: in Play the Custom set control and the dock formula box are two views of one formula
 let forceCustom=null;   // PD-142.38.34: after a double-click / long press the Custom set stays selected for as long as the formula is the one it produced
 const selShape=()=>{ if(playRoom()){ const v=$('rollbox').value.trim(); if(forceCustom!==null&&v===forceCustom.trim()) return 'custom';
-    if(v){ const p=parseNotation(v,true); if(!p.error&&p.terms.length===1&&!p.mod&&!(p.group>1)){ const t=p.terms[0]; const sid='d'+t.sides+(t.variant?'~'+t.variant:''); if(t.count===1&&!t.keep&&!t.reroll&&!t.design&&!t.faces&&(document.querySelector(`#shapes [data-id="${sid}"]`)||(SHAPES[sid]&&isOddId(sid)))) return sid; /* oddball dice count even when their button is not in the DOM (More dice shows only the picked N's variants) */ } return 'custom'; } }
+    if(v){ const p=parseNotation(v,true); if(!p.error&&p.terms.length===1&&!p.mod&&!(p.group>1)){ const t=p.terms[0]; const sid='d'+t.sides+(t.variant?'~'+t.variant:''); if(t.count===1&&!t.neg&&!t.min&&!t.keep&&!t.reroll&&!t.design&&!t.faces&&(document.querySelector(`#shapes [data-id="${sid}"]`)||(SHAPES[sid]&&isOddId(sid)))) return sid; /* oddball dice count even when their button is not in the DOM (More dice shows only the picked N's variants) */ } return 'custom'; } }
   return state.shape; };
 function shapeSelSync(){ const sel=selShape(); document.querySelectorAll('#shapes button[data-id]').forEach(b=>b.classList.toggle('on',b.dataset.id===sel)); $('customctl').hidden=sel!=='custom'; if(window.__moreDice) window.__moreDice.refresh(); }
 const curNotation=()=>{ if(playRoom()){ const v=$('rollbox').value.trim(); if(v&&!parseNotation(v,true).error) return v; } return state.notation; };
 let stepDesign=null;   // the design the + / − buttons add dice of (null = the live design)
 const sameDesign=(a,b)=>(a||null)===(b||null);
-function counts(){ const p=parseNotation(curNotation()), c={}; STEP_TYPES.forEach(t=>c[t]=0); if(!p.error) p.terms.filter(t=>!t.faces&&sameDesign(t.design,stepDesign)).forEach(t=>c[t.sides]+=t.count); return {c,mod:p.error?0:p.mod}; }
-function setCounts(c,mod){ const play=playRoom(); if(!play) checkpoint(); const p=parseNotation(curNotation()), others=p.error?[]:p.terms.filter(t=>t.faces||!sameDesign(t.design,stepDesign));
-  const oldKeep=t=>{ const o=p.error?null:p.terms.find(x=>x.sides===t&&!x.faces&&sameDesign(x.design,stepDesign)&&(x.keep||x.reroll)); return o?{...(o.reroll?{reroll:o.reroll}:{}),...(o.keep&&o.keep.n<c[t]?{keep:o.keep}:{})}:{}; };   // the + / − buttons keep an existing keep-highest/lowest while it still makes sense
+function counts(){ const p=parseNotation(curNotation()), c={}; STEP_TYPES.forEach(t=>c[t]=0); if(!p.error) p.terms.filter(t=>!t.faces&&!t.neg&&sameDesign(t.design,stepDesign)).forEach(t=>c[t.sides]+=t.count); return {c,mod:p.error?0:p.mod}; }
+function setCounts(c,mod){ const play=playRoom(); if(!play) checkpoint(); const p=parseNotation(curNotation()), others=p.error?[]:p.terms.filter(t=>t.faces||t.neg||!sameDesign(t.design,stepDesign));
+  const oldKeep=t=>{ const o=p.error?null:p.terms.find(x=>x.sides===t&&!x.faces&&!x.neg&&sameDesign(x.design,stepDesign)&&(x.keep||x.reroll||x.min)); return o?{...(o.reroll?{reroll:o.reroll}:{}),...(o.min?{min:o.min}:{}),...(o.keep&&o.keep.n<c[t]?{keep:o.keep}:{})}:{}; };   // the + / − buttons keep an existing keep-highest/lowest while it still makes sense
   const mine=STEP_TYPES.filter(t=>c[t]>0).map(t=>stepDesign?{count:c[t],sides:t,design:stepDesign,...oldKeep(t)}:{count:c[t],sides:t,...oldKeep(t)}), terms=stepDesign?[...others,...mine]:[...mine,...others]; if(!terms.length) return;
   const n=fmtNotation(terms,mod,p.error?1:p.group); if(parseNotation(n).error){ $('noterr').textContent=parseNotation(n).error; return; }
   if(play){ $('rollbox').value=n; $('rollbox').classList.remove('bad'); formulaSync(); return; }   // Play: edit the formula only; Roll throws it
@@ -801,7 +810,7 @@ function syncSetDesigns(){
   sel.value=stepDesign||''; $('dicedesignrow').hidden=!bag||bag.designs.length<2;
   const p=parseNotation(state.notation), box=$('termchips'); box.replaceChildren();
   if(!p.error&&bag&&bag.designs.length>1) p.terms.forEach((t,i)=>{ const b=document.createElement('button'); b.type='button'; b.title='Remove these dice from the set';
-    const e=t.design&&bag.designs.find(d=>d.id===t.design); { const x=document.createElement('span'); x.className='x'; x.textContent='×'; b.append(chipEl(t.sides,e?(bag.pending[e.id]||e.design):liveChipJ(),{flat:true}),`${t.count}d${t.sides===100?'%':t.sides}${e?' · '+e.name:''}`,x); }
+    const e=t.design&&bag.designs.find(d=>d.id===t.design); { const x=document.createElement('span'); x.className='x'; x.textContent='×'; b.append(chipEl(t.sides,e?(bag.pending[e.id]||e.design):liveChipJ(),{flat:true}),`${t.neg?'−':''}${t.count}d${t.sides===100?'%':t.sides}${e?' · '+e.name:''}`,x); }
     b.onclick=()=>{ const q=parseNotation(state.notation); if(q.terms.length<2) return; checkpoint(); q.terms.splice(i,1); state.notation=fmtNotation(q.terms,q.mod,q.group); state.shape='custom'; rebuildKeepMode(); }; box.append(b); }); }
 let chipSig='', stepSig='';
 const stepChipJ=()=>{ const e=stepDesign&&entryOf(stepDesign); return e?(bag.pending[e.id]||e.design):liveChipJ(); };   // the dice-use design (or the live one)
@@ -984,7 +993,7 @@ let actBusy=false, actNext=null;
 const gameRun=()=>!!game&&!game.setup;
 function diceOwned(){ return gameRun()||!!(bag&&bag.hold); }   // PD-206: a game's dice are on the mat (running, or shown in the lobby): the player's own are in bag.hold.mine
 function gameDiceFixed(fits){ if(!gameRun()||fits) return false; gameMsg='The game fixes the dice: only a design or set with the same dice fits (end the game to pick another)'; renderGame(); return true; }
-function sameDiceAsGame(notation){ const dd=game.info.dice, p=parseNotation(notation||'',true); return !p.error&&!p.mod&&!(p.group>1)&&p.terms.length>0&&p.terms.every(t=>t.sides===dd.sides&&!t.keep&&!t.reroll)&&p.terms.reduce((a,t)=>a+t.count,0)===dd.count; }
+function sameDiceAsGame(notation){ const dd=game.info.dice, p=parseNotation(notation||'',true); return !p.error&&!p.mod&&!(p.group>1)&&p.terms.length>0&&p.terms.every(t=>t.sides===dd.sides&&!t.neg&&!t.min&&!t.keep&&!t.reroll)&&p.terms.reduce((a,t)=>a+t.count,0)===dd.count; }
 // PD-154: loading a design or set replaces the shape and count, so a running game refuses it (the long-press swap on one die stays: it is look-only)
 async function activate(target,{skipSync=false}={}){   // target: a design id, or 'draft'. Latest request wins while one is loading.
   if(!bag) return; await idleThumbs(); if(actBusy){ actNext=target; return; } actBusy=true;
@@ -1292,7 +1301,7 @@ const setOps={
     let total=st.mod||0;
     if(st.group>1){ const g=rollGroup(st.terms,st.mod||0,st.group,()=>rng()), shown=g.totals.join(' · '); st.last={total:shown,at:Date.now()};
       addLog({set:st.name,notation:setNotation(st),total:shown,items:g.items,modText:'',quick:true}); showQuick(st.name,shown,g.items,''); return shown; }
-    const dealt=dealTerms(st.terms), glyphOnly=!st.mod&&st.terms.every((t,ti)=>dealt[ti]&&!hasFaceVals(dealt[ti])), items=st.terms.map((t,ti)=>{ const {vals:r0,orig}=drawTerm(t,()=>rng()), r=dealt[ti]?r0.map((v,i)=>{ const g=dealt[ti][i][v-1]; return g&&g.value!==undefined?g.value:v; }):r0;   /* a face's own value (list item =7) replaces its index in the total */ const ks=keepSum(r,t.keep); total+=ks.sum; return {sides:t.sides,design:t.design,text:keepLine({count:t.count,sides:t.sides,keep:t.keep,reroll:t.reroll},r,ks,dealt[ti]?r0.map((v,i)=>faceName(dealt[ti][i][v-1])):null,glyphOnly,orig).replace(/^\d+d\d+/,m=>t.count+dieName(t.sides))}; });
+    const dealt=dealTerms(st.terms), glyphOnly=!st.mod&&st.terms.every((t,ti)=>dealt[ti]&&!hasFaceVals(dealt[ti])), items=st.terms.map((t,ti)=>{ const {vals:r0,orig}=drawTerm(t,()=>rng()), r=dealt[ti]?r0.map((v,i)=>{ const g=dealt[ti][i][v-1]; return g&&g.value!==undefined?g.value:v; }):r0;   /* a face's own value (list item =7) replaces its index in the total */ const ks=keepSum(r,t.keep); total+=sgn(t)*ks.sum; return {sides:t.sides,design:t.design,text:keepLine({count:t.count,sides:t.sides,keep:t.keep,reroll:t.reroll,neg:t.neg,min:t.min},r,ks,dealt[ti]?r0.map((v,i)=>faceName(dealt[ti][i][v-1])):null,glyphOnly,orig).replace(/^\d+d\d+/,m=>t.count+dieName(t.sides))}; });
     const modText=st.mod?`${st.mod>0?'+':''}${st.mod}`:'', detail=items.map(i=>i.text).join('  ·  ')+(modText?'  ·  '+modText:''); st.last={total,at:Date.now()};
     const look=st.table?lookupTable(st.table,total):null; addLog({set:st.name,notation:setNotation(st),total:glyphOnly?'':String(total),detail,items,modText,quick:true,...(look?{lookup:look}:{})}); showQuick(st.name,total,items,modText,look); return total; }
 };
@@ -1300,8 +1309,8 @@ const setOps={
 /* roll lines: a mini die chip in front of each term's text, like the set list */
 const designChipJ=id=>{ const e=id&&entryOf(id); return e?(bag.pending[e.id]||e.design):liveChipJ(); };
 /* a group roll (PD-142.14.1.2): the same terms rolled N separate times, each with the modifier added; one line per roll */
-function groupLine(terms,mod,vals,n,origs=[]){ const ks=terms.map((t,i)=>keepSum(vals[i],t.keep)), total=ks.reduce((a,k)=>a+k.sum,0)+mod;
-  const parts=terms.map((t,i)=>vals[i].map((v,j)=>{ const s=dieTxt(v,(origs[i]||[])[j]); return ks[i].kept.has(j)?s:`(${s})`; }).join('+')).join(' + ');
+function groupLine(terms,mod,vals,n,origs=[]){ const ks=terms.map((t,i)=>keepSum(vals[i],t.keep)), total=ks.reduce((a,k,i)=>a+sgn(terms[i])*k.sum,0)+mod;
+  const parts=terms.map((t,i)=>vals[i].map((v,j)=>{ const s=dieTxt(v,(origs[i]||[])[j]); return ks[i].kept.has(j)?s:`(${s})`; }).join('+')).map((x,i)=>terms[i].neg?'−'+x:x).join(' + ');
   return {total,item:{sides:terms[0].sides,design:terms[0].design,text:`#${n}: ${parts}${mod?` ${mod>0?'+':'−'} ${Math.abs(mod)}`:''}${vals.flat().length>1||mod?' = '+total:''}`}}; }
 function rollGroup(terms,mod,group,rnd){ const totals=[], items=[];
   for(let g=0;g<group;g++){ const dr=terms.map(t=>drawTerm(t,rnd)), vals=dr.map(d=>d.vals), l=groupLine(terms,mod,vals,g+1,dr.map(d=>d.orig)); totals.push(l.total); items.push(l.item); }
@@ -1354,7 +1363,7 @@ function histPress(inp){ let t=0, x=0, y=0, fired=false;
 function dockFail(inp,err){ inp.classList.toggle('bad',!!err); inp.title=err||DOCK_TIP; const q=$('qerr'); if(!q) return; q.textContent=err||''; q.hidden=!err; if(err){ q.style.bottom=Math.max(8,$('stage').clientHeight-$('qbar').offsetTop+6)+'px'; clearTimeout(dockFail.t); dockFail.t=setTimeout(()=>{ q.hidden=true; },6000); } }
 function syncDock(){ const inp=$('rollbox'); if(!inp) return; const hb=$('qbar')&&$('qbar').querySelector('.rbhist'); if(hb) hb.hidden=!rollHist.entries().length; const st=rollSetId&&bag&&setOps.find(rollSetId); inp.placeholder=(state.shape==='custom'?state.notation:SHAPES[state.shape].label)+(st?' · '+st.name:''); }   // the placeholder says what is loaded
 const dockTerms=(inp,base)=>{ const v=inp.value.trim()||base||'', p=v?parseNotation(v,true):{terms:[],mod:0,group:1}; if(p.error){ inp.classList.add('bad'); inp.title=p.error; return null; } inp.classList.remove('bad'); inp.title=DOCK_TIP; return p; };
-function dockLoad(n,add=false,variant=null){ const inp=$('rollbox'); if(!inp) return; if(!add){ inp.classList.remove('bad'); inp.title=DOCK_TIP; inp.value='1d'+n+(variant?'~'+variant:''); formulaSync(); dockPlace(); return; } const p=dockTerms(inp); if(!p) return; const t=p.terms.find(t=>t.sides===n&&(t.variant||null)===variant&&!t.keep&&!t.reroll&&!t.design&&!t.faces); if(t) t.count++; else p.terms.push({count:1,sides:n,...(variant?{variant}:{})}); inp.value=fmtNotation(p.terms,p.mod,p.group); formulaSync(); dockPlace(); }   // PD-142.38.11: a tap REPLACES the box with one die; a double-click or long press ADDS one to the formula; it never throws
+function dockLoad(n,add=false,variant=null){ const inp=$('rollbox'); if(!inp) return; if(!add){ inp.classList.remove('bad'); inp.title=DOCK_TIP; inp.value='1d'+n+(variant?'~'+variant:''); formulaSync(); dockPlace(); return; } const p=dockTerms(inp); if(!p) return; const t=p.terms.find(t=>t.sides===n&&(t.variant||null)===variant&&!t.neg&&!t.min&&!t.keep&&!t.reroll&&!t.design&&!t.faces); if(t) t.count++; else p.terms.push({count:1,sides:n,...(variant?{variant}:{})}); inp.value=fmtNotation(p.terms,p.mod,p.group); formulaSync(); dockPlace(); }   // PD-142.38.11: a tap REPLACES the box with one die; a double-click or long press ADDS one to the formula; it never throws
 function dockAdv(mode,add=false){ const inp=$('rollbox'); if(!inp) return; const one={count:2,sides:20,keep:{mode,n:1}};   // PD-142.38.46: like the Custom set Adv/Dis chips: a tap REPLACES the box with d20adv / d20dis; double-click or long press ADDS that term to the formula (never modifies an existing die)
   if(!add){ inp.classList.remove('bad'); inp.title=DOCK_TIP; inp.value=fmtNotation([one],0,1); formulaSync(); dockPlace(); return; }
   const p=dockTerms(inp,state.shape==='custom'?state.notation:''); if(!p) return; p.terms.push(one); inp.value=fmtNotation(p.terms,p.mod,p.group); formulaSync(); dockPlace(); }
@@ -1428,10 +1437,12 @@ document.addEventListener('pointerdown',e=>{ const b=$('rollbox'); if(b&&documen
 let quickT=0, quickClickAt=0;   // the lightning button's result: the roll panel's gold numerals, on top of everything, fading after a moment
 function showQuick(name,total,items,modText,look){ const q=$('quickres'); q.replaceChildren(); if(name) q.append(el('div','qn',name)); q.append(el('div','tot',String(total))); if(look) q.append(el('div','qn look','→ '+look)); const b=el('div','stk'); b.append(rollItemsEl(items,modText)); q.append(b); q.classList.remove('on'); void q.offsetWidth; q.classList.add('on'); clearTimeout(quickT); quickT=setTimeout(()=>q.classList.remove('on'),2600); }
 function addLog(e){ if(!bag) return; bag.log.push({ts:Date.now(),...(bag.roller?{roller:bag.roller}:{}),...e}); if(bag.log.length>LOG_MAX) bag.log=bag.log.slice(-LOG_MAX); save(); renderLog(); }
-function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; const st=rollSetId&&setOps.find(rollSetId)&&state.shape==='custom'&&setNotation(setOps.find(rollSetId))===state.notation?setOps.find(rollSetId):null;
+/* PD-481: what the current throw logged. Dice read again with the same outcome (a lean that settled flat) are the same roll: no second line. */
+let throwNo=0, loggedThrow=null;
+function logRoll(total,detail,items,modText,story,noTotal){ if(!bag) return; const rsig=[throwNo,state.shape,state.notation,total,detail||''].join('|'); if(loggedThrow&&loggedThrow.sig===rsig&&bag.log.includes(loggedThrow.entry)) return loggedThrow.look; const st=rollSetId&&setOps.find(rollSetId)&&state.shape==='custom'&&setNotation(setOps.find(rollSetId))===state.notation?setOps.find(rollSetId):null;
   if(st) st.last={total:Number.isNaN(+total)?total:+total,at:Date.now()};
   const look=st&&st.table?lookupTable(st.table,total):null;
-  addLog({set:st?st.name:null,...(st?{setId:st.id}:{}),notation:state.shape==='custom'?state.notation.replace(/(~d\d+)(?![\w])/gi,'$1 (mapped)'):state.shape==='set7'?'Standard 7':state.shape+mappedTag(SHAPES,state.shape),total:noTotal?'':String(total),detail:detail||'',...(items?{items,modText}:{}),...(story?{story}:{}),...(look?{lookup:look}:{})}); return look; }
+  addLog({set:st?st.name:null,...(st?{setId:st.id}:{}),notation:state.shape==='custom'?state.notation.replace(/(~d\d+)(?![\w])/gi,'$1 (mapped)'):state.shape==='set7'?'Standard 7':state.shape+mappedTag(SHAPES,state.shape),total:noTotal?'':String(total),detail:detail||'',...(items?{items,modText}:{}),...(story?{story}:{}),...(look?{lookup:look}:{})}); loggedThrow={sig:rsig,look,entry:bag.log.at(-1)}; return look; }
 /* the log as plain text, oldest first, for pasting into notes (PD-142.14.1.5) */
 function logText(){ const pad=n=>String(n).padStart(2,'0'); return bag.log.map(e=>{ const t=new Date(e.ts); const head=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
   if(e.note) return `${head}  ${e.note}`;
@@ -1451,6 +1462,11 @@ const initOps={
   next(){ const I=this.get(); if(!I.rows.length) return; I.turn++; if(I.turn>=I.rows.length){ I.turn=0; I.round++; } save(); },
   remove(i){ const I=this.get(); I.rows.splice(i,1); if(I.turn>i||I.turn>=I.rows.length) I.turn=Math.max(0,Math.min(I.turn-(I.turn>i?1:0),I.rows.length-1)); save(); },
   clear(){ bag.init={rows:[],turn:0,round:1}; save(); } };
+/* PD-290, PD-308: clearing the log or the tracker, and taking a row out, can be undone from a small bar. What came in since then stays. */
+const undoFor=fn=>{ const b=bag; return ()=>{ if(bag!==b) return; fn(); save(); renderLog(); }; };
+function clearLogUndo(){ const old=bag.log; bag.log=[]; save(); renderLog(); offerUndo('Roll log cleared.',undoFor(()=>{ bag.log=[...old,...bag.log].slice(-LOG_MAX); })); }
+function clearInitUndo(){ const old=bag.init; initOps.clear(); renderLog(); offerUndo('Initiative cleared.',undoFor(()=>{ const since=bag.init.rows, now=old.rows[old.turn]; old.rows.push(...since); bag.init=old; initOps.sorted(); old.turn=Math.max(0,old.rows.indexOf(now)); })); }
+function removeInitUndo(i){ const I=initOps.get(), row=I.rows[i], was=I.turn===i; initOps.remove(i); renderLog(); offerUndo(`${row.name} removed.`,undoFor(()=>{ const J=initOps.get(), now=J.rows[J.turn]; J.rows.push(row); initOps.sorted(); J.turn=Math.max(0,J.rows.indexOf(was||!now?row:now)); })); }
 let initFormOpen=false;
 /* PD-142.14.2.1.6: add a named entry by hand (scores from physical dice or another device) */
 function initAddForm(){ const f=el('div','liadd'), n=el('input'), sc=el('input'), ok=el('button','linkbtn','Add'); n.type='text'; n.maxLength=30; n.placeholder='Name'; n.setAttribute('aria-label','Initiative entry name');
@@ -1462,15 +1478,15 @@ function renderInit(p){ let I=bag.init;
   if((!I||!I.rows.length)&&!initFormOpen){ const a=el('button','linkbtn liopen','+ Initiative: add a name and score'); a.type='button'; a.onclick=()=>{ initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); }; p.append(a); return; }
   I=initOps.get();
   const box=el('div','linit'), h=el('div','lih'); h.append(el('span','',`Initiative · round ${I.round}`));
-  const nx=el('button','linkbtn','Next'); nx.type='button'; nx.onclick=()=>{ initOps.next(); renderLog(); }; const cl=el('button','linkbtn','Clear'); cl.type='button'; cl.onclick=()=>{ initOps.clear(); renderLog(); }; const r=el('span','lhr'); r.append(nx,cl); h.append(r); box.append(h);
+  const nx=el('button','linkbtn','Next'); nx.type='button'; nx.onclick=()=>{ initOps.next(); renderLog(); }; const cl=el('button','linkbtn','Clear'); cl.type='button'; cl.onclick=clearInitUndo; const r=el('span','lhr'); r.append(nx,cl); h.append(r); box.append(h);
   I.rows.forEach((row,i)=>{ const d=el('div','lir'+(i===I.turn?' now':'')), n=el('input'); n.type='text'; n.maxLength=30; n.value=row.name; n.setAttribute('aria-label','Initiative name'); n.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') n.blur(); }; n.onchange=()=>{ row.name=n.value.trim().slice(0,30)||row.name; const le=row.ts&&bag.log.find(x=>x.ts===row.ts); if(le) le.label=row.name; save(); renderLog(); };   // the new name becomes the roll's label in the log, and stays when the row is deleted (PD-142.14.1.8.1)
-    const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Remove from initiative'); x.onclick=()=>{ initOps.remove(i); renderLog(); }; d.append(el('b','',String(row.total)),n,x); box.append(d); });
+    const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Remove from initiative'); x.onclick=()=>removeInitUndo(i); d.append(el('b','',String(row.total)),n,x); box.append(d); });
   if(initFormOpen) box.append(initAddForm()); else { const a=el('button','linkbtn liopen','+ Add by hand'); a.type='button'; a.onclick=()=>{ initFormOpen=true; renderLog(); const nn=document.querySelector('#logpanel .liadd input'); if(nn) nn.focus(); }; box.append(a); }
   p.append(box); }
 function toast(msg){ const t=$('toast'); if(!t) return; t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>{ t.hidden=true; },2600); }
 function logFlash(btn,txt){ const old=btn.textContent; btn.textContent=txt; setTimeout(()=>{ btn.textContent=old; },1500); toast(txt==='Copied'?'Roll log copied to the clipboard':txt==='Use Save'?'Copy is blocked here: use Save':txt); }
 function renderLog(){ const p=$('logpanel'); if(p.hidden||!bag) return; p.replaceChildren();
-  const h=el('div','lh'); h.append(el('span','',`Roll log · ${bag.log.length}`)); const c=el('button','linkbtn','Clear'); c.type='button'; c.disabled=!bag.log.length; c.onclick=()=>{ bag.log=[]; save(); renderLog(); }; const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Close the roll log'); x.onclick=()=>{ setPane('table'); }; const cp=el('button','linkbtn','Copy'); cp.type='button'; cp.disabled=!bag.log.length; cp.title='Copy the roll log as plain text';
+  const h=el('div','lh'); h.append(el('span','',`Roll log · ${bag.log.length}`)); const c=el('button','linkbtn','Clear'); c.type='button'; c.disabled=!bag.log.length; c.onclick=clearLogUndo; const x=el('button','linkbtn','✕'); x.type='button'; x.setAttribute('aria-label','Close the roll log'); x.onclick=()=>{ setPane('table'); }; const cp=el('button','linkbtn','Copy'); cp.type='button'; cp.disabled=!bag.log.length; cp.title='Copy the roll log as plain text';
   cp.onclick=async()=>{ const txt=logText(); try{ await navigator.clipboard.writeText(txt); logFlash(cp,'Copied'); }catch{ const ta=el('textarea'); ta.value=txt; ta.style.cssText='position:fixed;opacity:0'; document.body.append(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch{} ta.remove(); logFlash(cp,ok?'Copied':'Use Save'); } window.__lastLogCopy=txt; };
   const sv=el('button','linkbtn','Save'); sv.type='button'; sv.disabled=!bag.log.length; sv.title='Save the roll log as a .txt file';
   sv.onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([logText()+'\n'],{type:'text/plain'})); a.download=(bag.name||'dice').replace(/[^\w.-]+/g,'_')+'-roll-log.txt'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
@@ -1501,7 +1517,7 @@ function openSetEditor(id){ const st=setOps.find(id); if(!st) return;
   editSet={id,name:st.name,terms:structuredClone(st.terms),mod:st.mod||0,table:st.table||'',use:oneDesign(st.terms),err:'',orig:JSON.stringify([st.name,st.terms,st.mod||0,st.table||''])}; renderSheet(); setTimeout(()=>{ const h=document.querySelector('#setlist .seted'); if(h) h.scrollIntoView({block:'start'}); },0); }   // the name and Save are at the top of the editor: bring them into view
 function draftApply(terms,mod){ const note=fmtNotation(terms,mod), p=parseNotation(note); if(p.error){ editSet.err=p.error; renderSheet(); return false; } { const was=oneDesign(editSet.terms), now=oneDesign(p.terms); if(now&&now!==was) editSet.use=now; }   /* a formula that now carries one design on every term selects it in Dice use; other edits leave the user's choice alone */ editSet.terms=p.terms; editSet.mod=p.mod; editSet.err=''; renderSheet(); return true; }
 const setDirty=E=>JSON.stringify([E.name,E.terms,E.mod,E.table||''])!==E.orig;
-const isStdTerm=(t,use)=>STEP_TYPES.includes(t.sides)&&!t.variant&&sameDesign(t.design,use);   // the stepper rows own only plain standard dice; every other term (oddball dN, dN~variant) is kept as it is
+const isStdTerm=(t,use)=>STEP_TYPES.includes(t.sides)&&!t.neg&&!t.min&&!t.variant&&sameDesign(t.design,use);   // the stepper rows own only plain standard dice; every other term (oddball dN, dN~variant) is kept as it is
 function setEditor(){ const E=editSet, host=el('div','seted'+(setDirty(E)?' dirty':'')); host.dataset.id=E.id;
   const keep=E.mdApi?{...E.mdApi.state(),sheetTop:$('setlist').scrollTop}:(E.md||null);   // the editor is rebuilt on every change: carry the More dice state over
   const nm=el('input','sename'); nm.type='text'; nm.value=E.name; nm.maxLength=80; nm.placeholder='Set name'; nm.setAttribute('aria-label','Set name'); nm.oninput=()=>{ E.name=nm.value; host.classList.toggle('dirty',setDirty(E)); }; nm.onkeydown=ev=>{ ev.stopPropagation(); };
@@ -1509,22 +1525,22 @@ function setEditor(){ const E=editSet, host=el('div','seted'+(setDirty(E)?' dirt
   const pre=el('div','presets'); for(const t of STEP_TYPES){ const b=el('button','',dieName(t)); b.type='button'; b.title=`A single ${dieName(t)}`; b.prepend(chipEl(t,useJ(),{flat:true})); b.onclick=()=>draftApply([E.use?{count:1,sides:t,design:E.use}:{count:1,sides:t}],E.mod); pre.append(b); }
   { const b=el('button','','Standard 7'); b.type='button'; b.style.gridColumn='span 2'; b.onclick=()=>draftApply(SET7.map(([id])=>({count:1,sides:id==='dpct'?100:+id.slice(1)})),0); pre.append(b); }
   const pickOdd=(id,add,isRound)=>{ const {sides,variant}=dieOfId(id); if(!sides) return;
-    let terms=E.terms.map(t=>({...t})); const same=t=>t.sides===sides&&(t.variant||null)===(variant||null)&&sameDesign(t.design,E.use)&&!t.keep&&!t.reroll&&!t.faces;
+    let terms=E.terms.map(t=>({...t})); const same=t=>t.sides===sides&&(t.variant||null)===(variant||null)&&sameDesign(t.design,E.use)&&!t.neg&&!t.min&&!t.keep&&!t.reroll&&!t.faces;
     const prev=isRound&&E.mdPick?dieOfId(E.mdPick):null, pi=prev?terms.findIndex(t=>t.sides===prev.sides&&(t.variant||null)===prev.variant&&sameDesign(t.design,E.use)):-1;
     if(pi>=0){ const {variant:_v,...r}=terms[pi]; terms[pi]={...r,...(variant?{variant}:{})}; } else { const t=terms.find(same); if(t) t.count++; else terms.push({count:1,sides,...(variant?{variant}:{}),...(E.use?{design:E.use}:{})}); }   // a roundness change re-shapes the die just picked; any other pick adds one
     E.mdPick=id; draftApply(terms,E.mod); };
   const md=makeMoreDice({pre:'se-',plain:true,getCurrent:()=>E.mdPick||'',onPick:pickOdd,picked:()=>E.mdPick&&isOddId(E.mdPick)&&SHAPES[E.mdPick]?E.mdPick:null,start:keep||{}}); E.mdApi=md.api; E.md=keep; md.wrap.classList.add('semd');
   const nt=el('input','senote'); nt.type='text'; nt.spellcheck=false; nt.value=fmtNotation(E.terms,E.mod); nt.setAttribute('aria-label','Dice formula');
   const applyNote=()=>{ const p=parseNotation(nt.value,true); if(p.error){ E.err=p.error; renderSheet(); return; } if(p.group>1){ E.err='A group (4x) is typed on the table or the quick roll bar'; renderSheet(); return; } draftApply(p.terms,p.mod); };
-  nt.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') applyNote(); }; nt.onchange=applyNote;
+  nt.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==='Enter') applyNote(); }; nt.onchange=applyNote; const noteAt0=nt.value;
   const use=el('div','row2 duse'); { const lab=el('label','','Dice use'), sel=el('select'); sel.append(new Option('Active design',''),...bag.designs.map(d=>new Option(d.name,d.id))); sel.value=E.use||''; sel.onchange=()=>{ E.use=sel.value||null; renderSheet(); }; const b=el('button','applyall','Apply to all'); b.type='button'; b.title='Write the Dice use design onto every term of the formula (Active design removes it from every term)'; b.setAttribute('aria-label','Apply the Dice use design to all terms'); b.onclick=()=>draftApply(E.terms.map(t=>{ const {design,...r}=t; return E.use?{...r,design:E.use}:r; }),E.mod); use.append(lab,sel,b); use.hidden=bag.designs.length<2; }   /* PD-214: Apply to all shares the Dice use row (wraps right-aligned under the dropdown) */
-  const tch=el('div','tch'); if(E.terms.length>1) E.terms.forEach((t,i)=>{ const b=el('button','',''); b.type='button'; b.title='Remove these dice from the set'; const e=t.design&&entryOf(t.design); b.append(chipEl(t.sides,designChipJ(t.design),{flat:true}),`${t.count}${dieName(t.sides)}${t.variant?'~'+t.variant:''}${e?' · '+e.name:''}`,el('span','x',' ×')); b.onclick=()=>draftApply(E.terms.filter((_,k)=>k!==i),E.mod); tch.append(b); });
+  const tch=el('div','tch'); if(E.terms.length>1) E.terms.forEach((t,i)=>{ const b=el('button','',''); b.type='button'; b.title='Remove these dice from the set'; const e=t.design&&entryOf(t.design); b.append(chipEl(t.sides,designChipJ(t.design),{flat:true}),`${t.neg?'−':''}${t.count}${dieName(t.sides)}${t.variant?'~'+t.variant:''}${e?' · '+e.name:''}`,el('span','x',' ×')); b.onclick=()=>draftApply(E.terms.filter((_,k)=>k!==i),E.mod); tch.append(b); });
   const c=(()=>{ const o={}; STEP_TYPES.forEach(t=>o[t]=0); E.terms.filter(t=>isStdTerm(t,E.use)).forEach(t=>o[t.sides]+=t.count); return o; })();
   const steps=el('div','steps'); for(const t of STEP_TYPES){ const d=el('div','step'), sl=el('span','sl'), sc=el('span','sc'); sl.append(chipEl(t,useJ(),{flat:true}),el('small','',dieName(t)));
     const mk=(txt,dl)=>{ const b=el('button','',txt); b.type='button'; b.setAttribute('aria-label',`${dl>0?'Add':'Remove'} a ${dieName(t)}`); b.onclick=()=>{ const n={...c,[t]:Math.max(0,c[t]+dl)}, others=E.terms.filter(x=>!isStdTerm(x,E.use)), mine=STEP_TYPES.filter(k=>n[k]>0).map(k=>E.use?{count:n[k],sides:k,design:E.use}:{count:n[k],sides:k}), terms=E.use?[...others,...mine]:[...mine,...others]; if(terms.length) draftApply(terms,E.mod); }; return b; };
     sc.append(mk('−',-1),el('b','',String(c[t])),mk('+',1)); d.append(sl,sc); steps.append(d); }
   const mod=el('div','row2'); { const m=(txt,dl)=>{ const b=el('button','',txt); b.type='button'; b.setAttribute('aria-label',dl>0?'Modifier up':'Modifier down'); b.onclick=()=>draftApply(E.terms,E.mod+dl); return b; }; mod.append(el('label','','Modifier'),m('−',-1),el('b','mv',String(E.mod)),m('+',1)); }
-  const save=el('button','primary sesave','Save'); save.type='button'; save.onclick=()=>{ if(E.draft){ if(!E.terms.length){ E.err='Add at least one die first'; renderSheet(); return; } const id=setOps.create({name:E.name,terms:E.terms,mod:E.mod,table:E.table,group:E.group}); if(id){ toast(`Saved "${setOps.find(id).name}" to the bag`); editSet=null; renderSheet(); } return; } if(setOps.edit(E.id,{name:E.name,terms:E.terms,mod:E.mod,table:E.table})){ toast(`Saved "${E.name}"`); editSet=null; renderSheet(); } };
+  const save=el('button','primary sesave','Save'); save.type='button'; save.onmousedown=e=>e.preventDefault();   /* PD-482: a press must not blur the formula box; its change handler draws the editor again and the tap was lost */ save.onclick=()=>{ if(nt.isConnected&&nt.value!==noteAt0){ applyNote(); if(E.err) return; } if(E.draft){ if(!E.terms.length){ E.err='Add at least one die first'; renderSheet(); return; } const id=setOps.create({name:E.name,terms:E.terms,mod:E.mod,table:E.table,group:E.group}); if(id){ toast(`Saved "${setOps.find(id).name}" to the bag`); editSet=null; renderSheet(); } return; } if(setOps.edit(E.id,{name:E.name,terms:E.terms,mod:E.mod,table:E.table})){ toast(`Saved "${E.name}"`); editSet=null; renderSheet(); } };
   const save2=el('button','primary sesave2','Save this set'); save2.type='button'; save2.onclick=save.onclick; save2.setAttribute('aria-label','Save this set');   /* PD-142.14.2.1.7: a Save next to the table box, where the editing ends */
   const head=el('div','sehead'), close=el('button','seclose','✕'); close.type='button'; close.title='Close without saving'; close.setAttribute('aria-label','Close the editor without saving'); close.onclick=()=>{ const shut=()=>{ editSet=null; renderSheet(); }; if(!setDirty(E)) shut(); else openMenu(close,[{head:'Discard your changes?'},{label:'Discard',danger:true,run:shut},{label:'Keep editing',run:()=>{}}]); }; head.append(nm,save,close);
   const tb=el('textarea','setable'); tb.rows=4; tb.spellcheck=false; tb.value=E.table||''; tb.placeholder='Table (optional), one line per result:\n1-2 Locked door\n3 Empty room\n4-8 Goblins'; tb.setAttribute('aria-label','Result table'); tb.onkeydown=ev=>ev.stopPropagation(); tb.oninput=()=>{ E.table=tb.value; };
@@ -1534,7 +1550,7 @@ function renderSets(){ const box=$('setlist'); setSheetTitle(`${bag.sets.length}
   save1.onclick=()=>openDraft(false); const new1=el('button','','New set'); new1.id='setnew'; new1.type='button'; new1.title='A blank set: pick the dice, then Save'; new1.onclick=()=>openDraft(true);
   const top=el('div','setact'); top.append(save1,new1);
   box.replaceChildren(top,...(editSet&&editSet.draft?[setEditor()]:[]),...(bag.sets.length?bag.sets.map(st=>{ if(editSet&&editSet.id===st.id) return setEditor(); const row=el('div','setrow'); row.dataset.id=st.id;
-      const main=el('button','main'); main.type='button'; const chips=el('span','chips'); for(const t of st.terms.slice(0,40)){ const e=t.design&&entryOf(t.design), j=e?(bag.pending[e.id]||e.design):liveJSON(), tm=el('span','term'), c=chipEl(t.sides,j,{label:null}); tm.title=`${t.count}${dieName(t.sides)}${e?' ('+e.name+')':''}`; tm.append(c,el('small','',`${t.count}${dieName(t.sides)}`)); chips.append(tm); }
+      const main=el('button','main'); main.type='button'; const chips=el('span','chips'); for(const t of st.terms.slice(0,40)){ const e=t.design&&entryOf(t.design), j=e?(bag.pending[e.id]||e.design):liveJSON(), tm=el('span','term'), c=chipEl(t.sides,j,{label:null}); tm.title=`${t.neg?'−':''}${t.count}${dieName(t.sides)}${e?' ('+e.name+')':''}`; tm.append(c,el('small','',`${t.neg?'−':''}${t.count}${dieName(t.sides)}`)); chips.append(tm); }
       if(st.mod) chips.append(el('small','mod',(st.mod>0?'+':'')+st.mod));
       const nmEl=el('span','nm',st.name);
       main.append(nmEl,chips,...(st.last?[el('small','',`last: ${st.last.total}`)]:[])); let lt=null,lx=0,ly=0,lf=false; const lc=()=>clearTimeout(lt);   // long press opens the editor
@@ -1578,12 +1594,15 @@ const toggleFull=()=>setFull(!document.body.classList.contains('full'));
 const drawerEl=$('drawer');
 let drawerTapCancel=null;   // PD-203: closing the menu (an item pick, Escape) also cancels a menu-button tap still waiting for a possible double, so it cannot open the menu afterwards
 function closeDrawer(){ if(drawerTapCancel) drawerTapCancel(); drawerEl.classList.remove('open'); $('drawerbtn').setAttribute('aria-expanded','false'); }
-function openDrawer(){ drawerEl.classList.add('open'); $('drawerbtn').setAttribute('aria-expanded','true'); }
+/* the list opens upward from its button: two columns when one would run off the top of the screen, and a scroll when even that does not fit */
+function fitDrawer(){ const m=$('dmenu'), room=Math.max(120,$('drawerbtn').getBoundingClientRect().top-14); m.classList.remove('two'); m.style.maxHeight=''; if(m.offsetHeight>room) m.classList.add('two'); m.style.maxHeight=room+'px'; }
+function openDrawer(){ fitDrawer(); drawerEl.classList.add('open'); $('drawerbtn').setAttribute('aria-expanded','true'); }
 const roomSwitch=()=>{ closeDrawer(); $(document.body.classList.contains('design')?'roll':'back').click(); };
 /* PD-203: a double-click / double-tap / long-press on the menu button is the Design | Play switch; a single tap waits for a possible double (tapOrAdd, PD-142.38.40) */
 drawerTapCancel=tapOrAdd($('drawerbtn'),{single:()=>{ if(drawerEl.classList.contains('open')) closeDrawer(); else openDrawer(); },add:roomSwitch,slow:false});
 dset($('resetview'),'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>','Reset view'); $('resetview').onclick=()=>{ resetView(); closeDrawer(); };
 for(const id of ['snd','spinbtn']) $(id).addEventListener('click',closeDrawer);
+addEventListener('resize',()=>{ if(drawerEl.classList.contains('open')) fitDrawer(); });
 document.addEventListener('pointerdown',e=>{ if(drawerEl.classList.contains('open')&&!drawerEl.contains(e.target)) closeDrawer(); },true);
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&drawerEl.classList.contains('open')) closeDrawer(); });
 { const q=new URLSearchParams(location.search), want=q.get('pill'); const show=want==='1'||(want!=='0'&&!q.has('seed')&&FIRST_RUN);   /* the menu opens by itself once, on a first visit (no stored memory); never on later loads. ?pill=1 forces it, ?pill=0 or ?seed suppresses it */
@@ -1617,7 +1636,23 @@ async function helpGo(g){
   const href=()=>{ const room=document.body.classList.contains('design')?'Design':'Play', ua=(navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/)||['unknown'])[0], touch=matchMedia('(pointer:coarse)').matches?'touch':'mouse', dev=touch==='touch'?'mobile':'desktop';
     const ctx=`Version: ${APP_VERSION} (engine ${ENGINE_VERSION})\nDevice: ${dev}\nRoom: ${room}\nScreen: ${innerWidth}x${innerHeight}, ${touch}\nBrowser: ${ua}`;
     return BUG_URL+'?'+new URLSearchParams({template:'bug.yml',context:ctx}).toString(); };
-  const upd=()=>{ a.href=href(); }; upd(); for(const ev of ['pointerenter','pointerdown','focus','touchstart']) a.addEventListener(ev,upd,{passive:true}); a.addEventListener('click',()=>{ upd(); setTimeout(closeDrawer,0); }); }
+  a.href=href();
+  /* PD-480: the menu item opens a small sheet. Debug info is optional; Open GitHub stays a plain new-tab link (the only way out of the artifact viewer). */
+  let sheet=null, copied=false; const kb=s=>Math.max(1,Math.round(s.length/1024))+' KB';
+  const build=()=>{ sheet=el('div'); sheet.id='bugsheet'; sheet.hidden=true; sheet.setAttribute('role','dialog'); sheet.setAttribute('aria-modal','true'); sheet.setAttribute('aria-label','Report a bug');
+    const box=el('div','bugbox'), st=el('p','hint'), anon=el('input'), lab=el('label','bugrow'), row=el('div','bugrow'), copy=el('button','btn','Copy debug info'), dl=el('button','btn','Save as a file'), go=el('a','btn pri','Open GitHub'), x=el('button','btn','Close');
+    st.id='bugstat'; st.setAttribute('role','status'); anon.type='checkbox'; anon.id='buganon'; anon.checked=true; lab.append(anon,' Replace names'); copy.type=dl.type=x.type='button'; copy.id='bugcopy'; dl.id='bugsave'; go.id='bugopen'; x.id='bugclose'; go.target='_blank'; go.rel='noopener';
+    const upd=()=>{ const u=new URL(href()); u.searchParams.set('context',u.searchParams.get('context')+'\nDebug info: '+(copied?'copied, paste it below':'not included')); go.href=u.toString(); }, shut=()=>{ sheet.hidden=true; $('drawerbtn').focus(); };
+    copy.onclick=async()=>{ try{ const {text}=await debugInfo({anon:anon.checked}); await navigator.clipboard.writeText(text); copied=true; upd(); st.textContent=`Copied (${kb(text)}). Paste it into the form under Debug info.`+(text.length>60000?' It is too long for the form: use Save as a file and attach that.':''); }catch{ st.textContent='Copy is blocked here: use Save as a file and attach that.'; } };
+    dl.onclick=async()=>{ const {text}=await debugInfo({anon:anon.checked}), f=el('a'); f.href=URL.createObjectURL(new Blob([text],{type:'text/plain'})); f.download='pretty-dice-debug.txt'; document.body.append(f); f.click(); f.remove(); setTimeout(()=>URL.revokeObjectURL(f.href),5000); st.textContent=`Saved (${kb(text)}). Attach it to the form.`; };
+    go.onclick=()=>{ setTimeout(shut,0); }; x.onclick=shut; sheet.onpointerdown=e=>{ if(e.target===sheet) shut(); }; sheet.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Escape') shut(); };
+    row.append(go,copy,dl,x); box.append(el('b','','Report a bug'),el('p','hint','Open GitHub shows a short form in a new tab. Nothing is sent from here.'),el('p','hint','Debug info is optional: a copy of your whole bag (designs, sets, roll log, initiative), so the problem can be seen again. GitHub reports are public. Replace names swaps the names you typed for Set 1, Design 2 and so on; other text stays.'),lab,row,st); sheet.append(box); document.body.append(sheet); sheet.upd=upd; };
+  a.addEventListener('click',e=>{ if(e.ctrlKey||e.metaKey||e.shiftKey||e.button) return; e.preventDefault(); closeDrawer(); if(!sheet) build(); copied=false; $('bugstat').textContent=''; sheet.upd(); sheet.hidden=false; $('bugopen').focus(); }); }
+async function debugInfo({anon=true}={}){ const pane=document.querySelector('#paneltabs [data-pane][aria-selected="true"]');
+  return encodeBlob(buildBlob({bag:bagToJSON(),anon,ui:{room:roomNow(),pane:pane?pane.dataset.pane:null,bagOpen:!$('bagsheet').hidden,shape:state.shape},viewport:{w:innerWidth,h:innerHeight,dpr:devicePixelRatio||1},build:{app:RELEASES[0].ver,engine:ENGINE_VERSION}})); }
+/* PD-483: characters, maps and a table are another game. The name is a working title: it is only here. */
+{ const TABLE_GAME={name:'Mostly Doomed',url:'https://ryanlavering.github.io/mostly_doomed/',tip:'Mostly Doomed: characters, maps and a table to play at (opens in a new tab)'}, a=$('tablegame');
+  dset(a,'<svg viewBox="0 0 24 24"><path d="M5 11a7 7 0 1 1 14 0c0 2.6-1.3 4-3 5v3H8v-3c-1.7-1-3-2.4-3-5zM9.5 11.5v.01M14.5 11.5v.01M11 19v-2M13 19v-2"/></svg>',TABLE_GAME.name); a.href=TABLE_GAME.url; a.title=TABLE_GAME.tip; a.addEventListener('click',()=>setTimeout(closeDrawer,0)); }
 $('loadjson').onclick=()=>$('jsonfile').click();
 const readText=f=>f.text?f.text():new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(new Error('Could not read file')); fr.readAsText(f); });
 $('jsonfile').onchange=async e=>{ const inp=e.target, f=inp.files[0]; if(!f) return;
@@ -1799,6 +1834,7 @@ let world=null, bodies=[], rolling=false, rollT=0, restT=0, settled=false, retri
 let fitArmed=false, fitTarget=null, camManual=false;   // roll camera: one fit per throw, taken when every die has stopped moving (owner: no slow creep while the dice roll; no auto zoom after a manual camera move, the next roll sorts it out)
 let rerollPhase=false;   // a reroll (lean or r modifier) is in flight: the camera keeps its pull-back instead of zooming in while the rerolled dice fly (owner), and re-fits once they settle
 let rollFit=1;   // temporary camera pull-back (1 = the default roll view): dice that settle wide of the view ease it out until they are all in, and it eases back at the next throw
+const TALL_STAGE=.8;   // width / height of the stage below which the tray is taller than wide (PD-243)
 const ROLL_DIR={y:.788,z:.615}, ROLL_AZ=-Math.PI/2;   // roll view: camera 90° to the left, higher up (the tray is wide along z, which is screen-horizontal from there)
 let diceMat,matMat,ccDD,ccDM;
 const throwK=()=>Math.max(.5,Math.min(8,Math.sqrt(-gravityY()/GRAV_OLD)));   // PD-169: velocities and spins scale with sqrt(g) so a throw flies the same arc (same apex, same reach, same turns) at any gravity; exactly 1 at the default
@@ -1900,11 +1936,11 @@ function startRoll(launch=false,place=false,vel=null){        // launch: re-roll
   if(!dice.length) return; if(game&&!place&&!gameBeforeRoll()) return; if(state.sound&&!(THROW&&place)) audioInit();
   if(rrPend&&rrPend.manual&&settled&&rolling){ rrAccept=true; rrQuiet=true; try{ finishRoll(); }finally{ rrAccept=false; rrQuiet=false; } }   /* PD-212: a new roll while a manual reroll is waiting: the first values stand and are logged (quietly), the reroll is dropped */
   const prev=launch&&rolling&&bodies.length===dice.length?bodies.map(b=>({p:b.position.clone(),q:b.quaternion.clone()})):null;
-  gameCallout=null; placed=false; rollKey=state.shape+'|'+state.notation; clearFx(); clearLeans(); const wasRolling=rolling; rolling=true; settled=false; rerollPhase=false; fitArmed=true; fitTarget=null; camManual=false; document.body.classList.add('throwing'); rollT=0; restT=0; retries=0; freeTries=0; clearReroll(); $('result').classList.remove('on'); designRoom=false; syncMode(); syncDock();
+  throwNo++; gameCallout=null; placed=false; rollKey=state.shape+'|'+state.notation; clearFx(); clearLeans(); const wasRolling=rolling; rolling=true; settled=false; rerollPhase=false; fitArmed=true; fitTarget=null; camManual=false; document.body.classList.add('throwing'); rollT=0; restT=0; retries=0; freeTries=0; clearReroll(); $('result').classList.remove('on'); designRoom=false; syncMode(); syncDock();
   const poses=dice.map(d=>{const p=new THREE.Vector3(),q=new THREE.Quaternion(); d.mesh.getWorldPosition(p); d.mesh.getWorldQuaternion(q); return {p,q};});
   rig.position.set(0,0,0); rig.quaternion.identity();
   const dieR=d=>d.r||(d.r=Math.max(...d.verts.map(v=>Math.hypot(v.x,v.y,v.z)))), foot=dice.reduce((a,d)=>a+(2*dieR(d))**2,0);
-  const halfX=Math.max(2.4,.92*Math.sqrt((foot+4)/1.5)), halfZ=Math.max(3.6,1.5*halfX);   // the tray is sized by how many (and how big) the dice are, not by the screen
+  const short=.92*Math.sqrt((foot+4)/1.5), tall=camera.aspect<TALL_STAGE, halfX=tall?Math.max(5.4,1.5*short):Math.max(2.4,short), halfZ=tall?Math.max(3.6,short):Math.max(3.6,1.5*halfX);   /* PD-243: on a tall stage (a phone held upright, full view) the tray stands upright too: the same area for many dice, and more than twice the room for a few */   // the tray is sized by how many (and how big) the dice are, not by the screen
   const sc=Math.max(1,halfZ/3.6); table.scale.setScalar(sc);
   Object.assign(key.shadow.camera,{left:-7.3*sc,right:7.3*sc,top:7.3*sc,bottom:-7.3*sc,far:20+10*sc}); key.shadow.camera.updateProjectionMatrix();
   for(const i of [...held]) if(i>=dice.length) held.delete(i); dropHoldRings(); restoring=null; restoreTries=0;
@@ -2093,20 +2129,20 @@ function finishRoll(){ restT=0; if(placing){ settled=true; return; }
     const P=parseNotation(state.notation), G=P.group||1;
     if(G>1){ const per=Array.from({length:G},()=>P.terms.map(()=>[])), perI=Array.from({length:G},()=>P.terms.map(()=>[]));
       dice.forEach((d,i)=>{ if(d.part==='tens'){ const t=parts[i].label+parts[i+1].label; per[d.copy][d.term].push(t===0?100:t); perI[d.copy][d.term].push(i); } else if(d.part!=='ones'){ per[d.copy][d.term].push(fmt(d,parts[i])); perI[d.copy][d.term].push(i); } });
-      const rr=per.map((v,c)=>v.map((vals,ti)=>rrInfo(vals,perI[c][ti])));
+      const rr=per.map((v,c)=>v.map((vals,ti)=>{ const r=rrInfo(vals,perI[c][ti]); return minDie(r.vals,r.orig,P.terms[ti]); }));
       per.forEach((v,c)=>v.forEach((vals,ti)=>{ const k=keepSum(rr[c][ti].vals,P.terms[ti].keep).kept; perI[c][ti].forEach((di,j)=>{ if(!k.has(j)) droppedDice.add(di); }); }));
       const ls=per.map((v,c)=>groupLine(P.terms,P.mod,rr[c].map(r=>r.vals),c+1,rr[c].map(r=>r.orig))); main=ls.map(l=>l.total).join(' · '); subItems=ls.map(l=>l.item); sub=subItems.map(i=>i.text).join('  ·  '); }
     else {
     const groups=P.terms.map(()=>[]);
     const gI=P.terms.map(()=>[]), gN=P.terms.map(()=>[]);
     dice.forEach((d,i)=>{ if(d.part==='tens'){ const t=parts[i].label+parts[i+1].label; groups[d.term].push(t===0?100:t); gI[d.term].push(i); gN[d.term].push(null); } else if(d.part!=='ones'){ groups[d.term].push(fmt(d,parts[i])); gI[d.term].push(i); gN[d.term].push(d.glyphs?faceName(d.glyphs[parts[i].label-1]):null); } });
-    const rr=groups.map((g,i)=>rrInfo(g,gI[i])), origs=rr.map(r=>r.orig);
+    const rr=groups.map((g,i)=>{ const r=rrInfo(g,gI[i]); return minDie(r.vals,r.orig,P.terms[i]); }), origs=rr.map(r=>r.orig);
     groups.forEach((g,i)=>{ groups[i]=rr[i].vals; });
-    const ks=groups.map((g,i)=>keepSum(g,P.terms[i].keep)), sums=ks.map(k=>k.sum), total=sums.reduce((a,b)=>a+b,0)+P.mod;
+    const ks=groups.map((g,i)=>keepSum(g,P.terms[i].keep)), sums=ks.map((k,i)=>sgn(P.terms[i])*k.sum), total=sums.reduce((a,b)=>a+b,0)+P.mod;
     ks.forEach((k,ti)=>gI[ti].forEach((di,j)=>{ if(!k.kept.has(j)) droppedDice.add(di); }));   // dice dropped by keep/drop/adv/dis: they do not count, so no nat 20 / nat 1 effect for them
     main=String(total); const hasVal=dice.some(d=>d.glyphs&&d.glyphs.some(g=>g&&g.value!==undefined)), glyphOnly=G===1&&!P.mod&&!hasVal&&gN.every(a=>a.length&&a.every(Boolean));   /* face values given in the list make the total real again */ glyphLog=glyphOnly;
     if(P.terms.some(t=>t.faces)){ const ids=[]; dice.forEach((d,i)=>{ if(d.glyphs&&P.terms[d.term].faces&&!droppedDice.has(i)) ids.push(d.glyphs[parts[i].label-1].id); }); if(ids.length&&(state.storyLine||game)) storyText=sentenceFor(ids,0).text; }   // owner 2026-12-07: no story sentence in a regular roll unless the Play option is on (a game keeps it)   // PD-167: a set with glyph faces reads as a sentence
-    if(P.terms.length>1||P.terms[0].count>1||P.mod||P.terms[0].keep||P.terms[0].reroll||P.terms.some(t=>t.faces||(t.variant&&mappedTag(SHAPES,'d'+t.sides+'~'+t.variant)))){ subItems=P.terms.map((t,i)=>({sides:t.sides,design:t.design,text:keepLine(t,groups[i],ks[i],gN[i].some(Boolean)?gN[i]:null,glyphOnly,origs[i])})); subMod=(P.mod?`${P.mod>0?'+':''}${P.mod}`:'')+(P.mod||(P.terms.length>1&&!glyphOnly)?` = ${total}`:'');   /* PD-142.14.2.1.4: a modifier or a second term ends in '= total', like 3d6 does */
+    if(P.terms.length>1||P.terms[0].count>1||P.mod||P.terms[0].keep||P.terms[0].reroll||P.terms[0].min||P.terms[0].neg||P.terms.some(t=>t.faces||(t.variant&&mappedTag(SHAPES,'d'+t.sides+'~'+t.variant)))){ subItems=P.terms.map((t,i)=>({sides:t.sides,design:t.design,text:keepLine(t,groups[i],ks[i],gN[i].some(Boolean)?gN[i]:null,glyphOnly,origs[i])})); subMod=(P.mod?`${P.mod>0?'+':''}${P.mod}`:'')+(P.mod||(P.terms.length>1&&!glyphOnly)?` = ${total}`:'');   /* PD-142.14.2.1.4: a modifier or a second term ends in '= total', like 3d6 does */
       sub=subItems.map(i=>i.text).join('  ·  ')+(subMod?'  ·  '+subMod:''); }
     }
   }
@@ -2136,7 +2172,7 @@ const normF=v=>{ const p=parseNotation(v,true); return p.error?null:fmtNotation(
 let lastDes=null, dockSeen=null, boxSeen=null;   // boxSeen: the dock box as of the last hop; only a box edited since then wins over the design (PD-142.38.53: code that sets state.notation itself, then rebuilds, must not be overwritten by stale box text)
    // dockSeen: the design formula as of the last Play <-> Design hop
 function roomFormulaSync(des){ if(lastDes===des) return; const was=lastDes; lastDes=des; const box=$('rollbox'); if(!box||was===null) { dockSeen=stateFormula(); boxSeen=normF(box?box.value.trim():''); return; }
-  if(des){ const f=normF(box.value.trim()); if(f&&f!==boxSeen&&f!==normF(stateFormula()||'')){ const p=parseNotation(f,true), one=p.terms.length===1&&!p.mod&&!(p.group>1)&&p.terms[0].count===1&&!p.terms[0].keep&&!p.terms[0].design&&!p.terms[0].variant&&SHAPES['d'+p.terms[0].sides]?'d'+p.terms[0].sides:null; checkpoint(); if(one) state.shape=one; else { state.notation=f; state.shape='custom'; } rebuildKeepMode(); } }
+  if(des){ const f=normF(box.value.trim()); if(f&&f!==boxSeen&&f!==normF(stateFormula()||'')){ const p=parseNotation(f,true), one=p.terms.length===1&&!p.mod&&!(p.group>1)&&p.terms[0].count===1&&!p.terms[0].neg&&!p.terms[0].min&&!p.terms[0].keep&&!p.terms[0].design&&!p.terms[0].variant&&SHAPES['d'+p.terms[0].sides]?'d'+p.terms[0].sides:null; checkpoint(); if(one) state.shape=one; else { state.notation=f; state.shape='custom'; } rebuildKeepMode(); } }
   else { const f=stateFormula(); if(f!==null&&f!==dockSeen){ box.value=normF(f); box.classList.remove('bad'); forceCustom=null; if(typeof formulaSync==='function') formulaSync(); } }
   dockSeen=stateFormula(); boxSeen=normF(box.value.trim()); }
 function syncMode(){ placeSwitch();  const des=designRoom&&!rolling; try{ roomFormulaSync(des); }catch(e){ console.warn(e); } document.body.classList.toggle('inroll',rolling); document.body.classList.toggle('design',des); if(!rolling) document.body.classList.remove('throwing'); resize(); $('back').classList.toggle('on',des); $('roll').classList.toggle('on',!des); $('back').setAttribute('aria-pressed',des); $('roll').setAttribute('aria-pressed',!des); $('roll').classList.toggle('gamelive',!!game&&!game.setup&&des); if(typeof applyRoomPane==='function') try{ applyRoomPane(); }catch{} try{ const rs=$('roomsw'); if(rs) dset(rs,'<svg viewBox="0 0 24 24"><path d="M7 8h12M15 4l4 4-4 4M17 16H5M9 12l-4 4 4 4"/></svg>',des?'Switch to Play':'Switch to Design'); }catch{} }   // Play carries a dot while a game runs and you are in Design
@@ -2262,7 +2298,7 @@ function rerollLeans(){                       // the leaning dice vanish from th
   if(!rolling||!world||!settled||!leanDice.some(Boolean)) return;
   const idx=leanDice.map((l,i)=>l?i:-1).filter(i=>i>=0); clearFx(); clearLeans(); $('result').classList.remove('on'); settled=false; rerollPhase=true; fitArmed=true; fitTarget=null; rollT=0; restT=0; freeTries=0; for(const i of idx) delete rrKeep[i]; dropIn(idx);
 }
-function dropIn(idx){
+function dropIn(idx){ throwNo++;
   const dropH=3.5+5*state.rollZoom, R=()=>rng()-.5;
   idx.forEach((i,k)=>{ const b=bodies[i]; let px=0,pz=0;
     for(let t=0;t<60;t++){ px=(rng()*2-1)*(rollHalf.x-1.1); pz=(rng()*2-1)*(rollHalf.z-1.1); if(bodies.every((o,j)=>j===i||Math.hypot(o.position.x-px,o.position.z-pz)>2.3)) break; }
@@ -2988,7 +3024,7 @@ function renderTurn(S,st,over){
   tb.append(body); GP.append(tb); }
 document.addEventListener('pd-open-games',()=>{ if(game){ game.setup=true; } if(roomNow()==='design') goPlay(); paneAuto=true; renderGame(); });   // the Games tab belongs to the Play room
 { const want=new URLSearchParams(location.search).get('game')||window.__PD_AUTOGAME; if(want&&keptGames().some(g=>g.id===want)){ gprefs.gameId=want; document.dispatchEvent(new CustomEvent('pd-open-games')); } }   // ?game=story opens the Games setup on that game (the shared artifact sets __PD_AUTOGAME)
-window.__pd={export3mf:async(o={})=>{ const r=await run3mf({index:0,...o},exportCtx); return {b64:stlBase64(r.bytes),filename:r.filename,count:r.count,objects:r.objects,warnings:r.warnings,items:r.items}; }, exportSolid:async(o={})=>{ const r=await runExport({index:0,...o},exportCtx); return {stats:r.stats,warnings:r.warnings,filename:r.filename,note:r.note,stl:o.stl?stlBase64(r.stl):undefined}; },
+window.__pd={debugInfo,decodeDebugInfo:decodeBlob,export3mf:async(o={})=>{ const r=await run3mf({index:0,...o},exportCtx); return {b64:stlBase64(r.bytes),filename:r.filename,count:r.count,objects:r.objects,warnings:r.warnings,items:r.items}; }, exportSolid:async(o={})=>{ const r=await runExport({index:0,...o},exportCtx); return {stats:r.stats,warnings:r.warnings,filename:r.filename,note:r.note,stl:o.stl?stlBase64(r.stl):undefined}; },
   poseDown(i,fi){ const d=dice[i], b=bodies[i], q=new THREE.Quaternion().setFromUnitVectors(d.faces[fi].n.clone().normalize(),new THREE.Vector3(0,-1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); b.position.x=0; b.position.z=0; },   // test/screenshot hook: rest die i on face fi (outward normal down)
   resetUiState, setGravity, gravityY, get worldGravityY(){ return world?world.gravity.y:null; }, gravFromPos, gravToPos, GRAV:{LO:GRAV_LO,HI:GRAV_HI,DEF:GRAV_DEF,REAL:GRAV_REAL,OLD:GRAV_OLD,U_PER_M:GRAV_U_PER_M},get faceFixes(){return faceFixes;}, faceCheck, nudgeDie(i){ const d=dice[i], b=bodies[i], cur=readResult()[i].label; const f=d.faces.find((f,k)=>d.labs[k]!==cur); const q=new THREE.Quaternion().setFromUnitVectors(f.n.clone().normalize(),new THREE.Vector3(0,d.faces.length===4?-1:1,0)); b.quaternion.set(q.x,q.y,q.z,q.w); b.velocity.set(0,0,0); b.angularVelocity.set(0,0,0); },   // test hook: turn a settled die onto another face
   engineVersion:ENGINE_VERSION, rerollLeans, debugCtl:dbgApi, SHAPES, variantList, canonShape, registerRound, corruptFace(i,v){ recFaces[i]=v; }, get recFaces(){return recFaces;},get gprefs(){return gprefs;},renderGame,ROLL_DROP,flickVel,startRoll,COIN_FLIP,coinFlipSpin,isCoin,flickLiftK,flickDepthFrac,flickLaunchVy,flickSpinScale,get rollHalf(){return rollHalf;},get rollWall(){return rollWall;},RING_COLORS,state,dockRoll,uScale:U.uScale,holdTop,get topBlend(){return topBlend;},get camera(){return camera;},key,BASE_KEY,SHAPES,SUBSTRATES,STONES,FONTS,views,orbit,canvas:cv,rig,fx,triggerFx,updateFx,rerollLeans,TABLE_Y,

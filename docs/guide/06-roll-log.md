@@ -25,7 +25,7 @@ Tap **+ init** on any roll with a number total to add it to the **initiative lis
 - **+ Add by hand** adds a name and a score yourself.
 - The list is sorted high to low. Rows get default names ("Roll 1", "Roll 2"…); click a name to rename it ("Goblin 1").
 - **Next** moves the highlight to the next row. When it wraps past the last row the **round** counter goes up.
-- ✕ removes a row; **Clear** (in the initiative box) empties the list.
+- ✕ removes a row; **Clear** (in the initiative box) empties the list. Both show **Undo** for 12 seconds.
 - The list is saved with the bag and exported with it.
 
 ## Result tables
@@ -36,4 +36,4 @@ If the set you rolled has a result table ([Sets and the editor](04-sets-and-edit
 
 **Copy** puts the whole log on the clipboard as plain text and **Save** downloads it as a `.txt`. One line per roll, oldest first, with date and time, roller, label, total and the dice, plus any result-table line. Paste it into your session notes.
 
-**Clear** (at the top of the log) empties the list.
+**Clear** (at the top of the log) empties the list and shows **Undo** for 12 seconds. Rolls you made in the meantime stay.
