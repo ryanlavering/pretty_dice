@@ -1595,7 +1595,7 @@ const drawerEl=$('drawer');
 let drawerTapCancel=null;   // PD-203: closing the menu (an item pick, Escape) also cancels a menu-button tap still waiting for a possible double, so it cannot open the menu afterwards
 function closeDrawer(){ if(drawerTapCancel) drawerTapCancel(); drawerEl.classList.remove('open'); $('drawerbtn').setAttribute('aria-expanded','false'); }
 /* the list opens upward from its button: two columns when one would run off the top of the screen, and a scroll when even that does not fit */
-function fitDrawer(){ const m=$('dmenu'), room=Math.max(120,$('drawerbtn').getBoundingClientRect().top-14); m.classList.remove('two'); m.style.maxHeight=''; if(m.offsetHeight>room) m.classList.add('two'); m.style.maxHeight=room+'px'; }
+function fitDrawer(){ const m=$('dmenu'), room=Math.max(120,$('drawerbtn').getBoundingClientRect().top-14); delete m.dataset.cols; m.style.maxHeight=''; if(m.offsetHeight>room) m.dataset.cols='2'; m.style.maxHeight=room+'px'; }
 function openDrawer(){ fitDrawer(); drawerEl.classList.add('open'); $('drawerbtn').setAttribute('aria-expanded','true'); }
 const roomSwitch=()=>{ closeDrawer(); $(document.body.classList.contains('design')?'roll':'back').click(); };
 /* PD-203: a double-click / double-tap / long-press on the menu button is the Design | Play switch; a single tap waits for a possible double (tapOrAdd, PD-142.38.40) */
@@ -1827,6 +1827,7 @@ addEventListener('resize',()=>{ resize(); }); addEventListener('orientationchang
 
 /* ---------- physics roll (cannon-es) ---------- */
 const ROLL_DROP=.105;   // PD-142.38.61/.65: fraction of the view height the roll view's dice are moved down (.15 put them a little too far down; .65 backed it off by 30%)
+const ROLL_DROP_TALL=.015;   // PD-243: the same for the upright tray, whose near end already brings the dice low (with .105 they rested at 36% on average, now about 45%)
 let topHold=false, topBlend=0;     // hold the total (or the t key) in the roll view: the camera swings straight overhead to check the dice, and returns on release
 function holdTop(on){ topHold=!!on&&rolling; $('result').classList.toggle('peek',topHold); document.body.classList.toggle('peek',topHold); }
 let placed=false, placing=false;   // placed: the dice are set out on the mat at rest, no roll yet (the next roll throws them from where they lie)
@@ -2389,7 +2390,7 @@ const loop=(t,dtOver)=>{          // dtOver: fixed step from the test API (__pd.
       for(const d of dice){ const p=d.mesh.position, rad=(d.r||1)*1.15; wx=Math.max(wx,Math.abs((p.x-tgt.x)*sx+(p.z-tgt.z)*sz)+rad); wu=Math.max(wu,Math.abs((p.x-tgt.x)*ux+(p.z-tgt.z)*uz)+rad); }
       rr=L(r,Math.max(r,1.08*Math.max(wx/(tv*camera.aspect),wu/tv)/Math.sin(ph)),topBlend); }
     camera.position.set(tgt.x+rr*Math.cos(ph)*Math.sin(th),tgt.y+rr*Math.sin(ph),tgt.z+rr*Math.cos(ph)*Math.cos(th)); camera.lookAt(tgt);
-    { const drop=(THROW?0:ROLL_DROP)*camBlend*(1-topBlend); if(drop>.0005){ const up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion); camera.lookAt(tgt.clone().addScaledVector(up,drop*2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*rr)); } } }   /* PD-142.38.61: aim the camera a little above the mat centre so the dice sit lower in the frame (resting dice ~40% up from the bottom instead of ~55%); the Design showcase and the top-down check are untouched */
+    { const drop=(THROW?0:camera.aspect<TALL_STAGE?ROLL_DROP_TALL:ROLL_DROP)*camBlend*(1-topBlend); if(drop>.0005){ const up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion); camera.lookAt(tgt.clone().addScaledVector(up,drop*2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*rr)); } } }   /* PD-142.38.61: aim the camera a little above the mat centre so the dice sit lower in the frame (resting dice ~40% up from the bottom instead of ~55%); the Design showcase and the top-down check are untouched */
   tickStoryFly(dt);
   table.visible=camBlend>.01; table.material.opacity=camBlend;
   if(!(LITE&&dtOver===undefined&&window.__ready)) renderer.render(scene,camera);   // ?lite: only renderOnce (and the boot frames) draw

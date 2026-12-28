@@ -1263,6 +1263,11 @@
     "cls": "di",
     "shown": false
    },
+   "tablegame": {
+    "tag": "a",
+    "cls": "di",
+    "shown": false
+   },
    "snd": {
     "tag": "button",
     "cls": "di off",
@@ -2974,6 +2979,11 @@
     "shown": false
    },
    "bugbtn": {
+    "tag": "a",
+    "cls": "di",
+    "shown": false
+   },
+   "tablegame": {
     "tag": "a",
     "cls": "di",
     "shown": false
@@ -4694,6 +4704,11 @@
     "cls": "di",
     "shown": false
    },
+   "tablegame": {
+    "tag": "a",
+    "cls": "di",
+    "shown": false
+   },
    "snd": {
     "tag": "button",
     "cls": "di off",
@@ -6147,6 +6162,11 @@
     "shown": false
    },
    "bugbtn": {
+    "tag": "a",
+    "cls": "di",
+    "shown": false
+   },
+   "tablegame": {
     "tag": "a",
     "cls": "di",
     "shown": false
