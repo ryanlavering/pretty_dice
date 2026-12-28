@@ -1,7 +1,7 @@
 ---
 id: PD-483
 title: 'Link to Mostly Doomed from the menu'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-27T22:30:00Z'
 labels:

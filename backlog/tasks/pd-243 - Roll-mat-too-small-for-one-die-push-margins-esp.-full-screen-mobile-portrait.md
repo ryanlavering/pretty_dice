@@ -1,7 +1,7 @@
 ---
 id: PD-243
 title: Roll mat too small for one die; push margins, esp. full-screen mobile portrait
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-07T03:59:00Z'
 labels:

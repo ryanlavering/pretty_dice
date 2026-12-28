@@ -1,7 +1,7 @@
 ---
 id: PD-482
 title: 'Check: set editor loses the first Save tap after typing the formula'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-27T22:30:00Z'
 labels:

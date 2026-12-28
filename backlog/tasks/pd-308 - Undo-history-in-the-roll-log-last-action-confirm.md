@@ -1,7 +1,7 @@
 ---
 id: PD-308
 title: Undo history in the roll log (last action, confirm)
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-16T19:32:00Z'
 updated_date: '2026-12-16T22:25:00Z'

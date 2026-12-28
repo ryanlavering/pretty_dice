@@ -1,7 +1,7 @@
 ---
 id: PD-481
 title: 'Check: can one throw be logged twice when a leaning die settles?'
-status: Needs Review
+status: Done
 assignee: []
 created_date: '2026-12-27T22:30:00Z'
 labels:
