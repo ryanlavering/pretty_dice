@@ -10,6 +10,7 @@ labels:
   - v5.0
   - game-table
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies: []
 ordinal: 466000
@@ -20,3 +21,5 @@ ordinal: 466000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Copy src/ (table.js, reducer.js, net.js, qr.js, ui.js) and vendor/table-vendor.js from ryanlavering/game_table into pretty_dice as a module group; decide copy vs submodule vs package. Pretty Dice has no build step, so keep the committed vendor bundle (npm run vendor in game_table rebuilds it). scripts/build-static.py inlines modules for the single-file offline/artifact builds: the artifact sandbox blocks WebRTC, WebSocket and camera, so hide the table UI there (feature-detect) and in the offline file say it needs the hosted site. Pages build must serve vendor/ . Check CSP and the import map. Rename storage keys and appId to pretty_dice-specific values.
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

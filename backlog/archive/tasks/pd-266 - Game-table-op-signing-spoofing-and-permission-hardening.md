@@ -8,6 +8,7 @@ labels:
   - v5.0
   - game-table
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies: []
 ordinal: 471000
@@ -18,3 +19,5 @@ ordinal: 471000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Ops forwarded by other peers are trusted once inside the table; only the transport authenticates the direct sender. Trystero identities (verified userId) could sign ops so a peer cannot forge another author's ops. Also: admit-message source check (currently only the inviter peer id named in the QR), invite expiry/one-time use, Decline handling, rate limits. Spike limitation noted in game_table README.
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

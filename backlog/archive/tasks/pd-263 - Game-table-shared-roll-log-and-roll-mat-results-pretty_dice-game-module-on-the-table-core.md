@@ -10,6 +10,7 @@ labels:
   - v5.0
   - game-table
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies:
   - PD-261
@@ -22,3 +23,5 @@ ordinal: 468000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Write the pretty_dice game module (init/reduce/onLeave, ops g/*): a player's roll becomes an op with set/design reference, tags, settled face values and totals; every device shows who rolled what in the roll log and mat. Share outcomes, not physics frames (dice physics is local and non-deterministic across devices). Honor-system result produced on the roller's device; commit-reveal is a later option. Respect roll tags and the chained-roll/trait pipeline (a trait like Halfling Lucky stays local to the roller; its result is what is shared). Reducer validates ranges.
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

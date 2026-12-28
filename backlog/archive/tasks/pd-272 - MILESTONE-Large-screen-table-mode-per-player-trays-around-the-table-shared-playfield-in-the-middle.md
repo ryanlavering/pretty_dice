@@ -13,6 +13,7 @@ labels:
   - game-table
   - large-screen
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies:
   - PD-263
@@ -31,3 +32,5 @@ Owner 2026-12-12. A large-screen view of the game table: the mat shows a rolling
 - [ ] #2 A roll made on any device is shown on the large screen and matches the recorded result
 - [ ] #3 In Dense mode knocked-over objects return upright to their places after the roll
 <!-- AC:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

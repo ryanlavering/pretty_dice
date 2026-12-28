@@ -9,6 +9,7 @@ labels:
   - game-table
   - large-screen
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies:
   - PD-274
@@ -21,3 +22,5 @@ ordinal: 480000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Owner 2026-12-12. Tapping anything on the table (dice, trays, player and enemy models, terrain, grid cells) brings up info and/or a link to the relevant stats page in a sidebar (character sheet, enemy stat block, die design, set/bag entry). Needs: ray picking on touch and mouse, and a cursor or controller-phone pick on a TV; a kind + id on every placed object mapped to its info page (PD-274 data model); sidebar as a bottom sheet on phones; visibility follows permissions and hidden info (PD-264, PD-265), e.g. enemy stats DM-only; selection is local, optional shared ping/highlight later. See docs/design/game-table-integration.md, Tap for info.
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

@@ -8,6 +8,7 @@ labels:
   - v5.0
   - game-table
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies:
   - PD-263
@@ -19,3 +20,5 @@ ordinal: 469000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Character sheets (spike/characters work) as shared objects: each sheet has an owner; owner and DM can edit, others read. HP, conditions, resources, notes as ops with last-writer-wins per field (lamport order) unless a field needs a counter/merge rule. Permissions live in the reducer so a modified client cannot cheat (it can still read everything). DM = the host role; handoff moves edit rights. Decide what a late joiner receives (whole log vs snapshot).
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

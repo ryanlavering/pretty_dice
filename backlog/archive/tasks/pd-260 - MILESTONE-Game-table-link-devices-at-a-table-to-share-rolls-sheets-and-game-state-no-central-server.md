@@ -12,6 +12,7 @@ labels:
   - v5.0
   - game-table
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies: []
 ordinal: 465000
@@ -32,3 +33,5 @@ Cards: PD-261 core into pretty_dice, PD-262 table shell UI, PD-263 shared roll l
 - [ ] #3 DM role can be handed over; permissions enforced
 - [ ] #4 Table is hidden in artifact/offline builds that cannot do WebRTC
 <!-- AC:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

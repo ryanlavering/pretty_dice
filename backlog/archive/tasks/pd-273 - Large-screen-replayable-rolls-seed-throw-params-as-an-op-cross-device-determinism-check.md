@@ -11,6 +11,7 @@ labels:
   - game-table
   - large-screen
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies:
   - PD-263
@@ -22,3 +23,5 @@ ordinal: 476000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Enabler for both layouts. A roll becomes an op carrying seed, throw parameters, start side and tray, so every device and the large screen replay the same physics instead of streaming frames. Spike first: is the engine bit-identical across Chrome/Safari/Firefox, desktop/phone (Math.* differences, float ordering, fixed 1/60 s stepping with mulberry32 RNG)? Rule: the roller writes the result into the op (honor system) and replay is display only, so a mismatch cannot corrupt state; log or show a small notice if replay disagrees. Define ordering for overlapping rolls (op-log order at fixed ticks, or one roll at a time).
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

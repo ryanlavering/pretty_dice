@@ -11,6 +11,7 @@ labels:
   - game-table
   - large-screen
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies:
   - PD-273
@@ -23,3 +24,5 @@ ordinal: 479000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 One common area. Each player's roll starts from their portion of the table edge and may travel and spill over the shared middle under normal physics. Anything a roll knocks over (models, terrain, other dice) is picked up, righted and set back down after the roll settles, the same as bumped dice on a reroll today. Needs: shared physics ordering for overlapping rolls (see replayable rolls PD-273), a home position and facing for every placed object in shared state (PD-274), dice from different players not stacking into one result, and a clear rule for dice that finish in the common area (which player they belong to). Reuse the existing bumped-dice reroll handling.
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

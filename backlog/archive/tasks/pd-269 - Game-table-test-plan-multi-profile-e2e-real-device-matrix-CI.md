@@ -8,6 +8,7 @@ labels:
   - v5.0
   - game-table
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies: []
 ordinal: 474000
@@ -18,3 +19,5 @@ ordinal: 474000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Port the game_table Playwright e2e (3 isolated browser profiles: start, join with Confirm, add players via another member, shared round, reload resume, leave, host handoff, close) into the pretty_dice suite. It uses public relays today: in CI use a local test relay or tag it optional/@slow. Tests need separate browser contexts (two tabs in one profile are the same player). Manual real-device matrix before release: iPhone, iPad, Android phone, desktop without camera (paste path), Wi-Fi vs cellular. Reducer tests stay pure and @quick.
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

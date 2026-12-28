@@ -7,6 +7,7 @@ created_date: '2026-11-10T18:14:00Z'
 updated_date: '2026-11-10T19:23:00Z'
 labels:
   - v5.x
+  - implemented-elsewhere
 dependencies: []
 priority: low
 ordinal: 90000
@@ -20,3 +21,5 @@ Add Halfling reroll on first critical miss option. (Later integrate with "charac
 
 I don't know if there's a standard way to write that notation; if so, honor it in custom dice sets. (Maybe, "d20+3(15?4d4)" for "roll d20, add +3 mod; if it beats 15, roll 4d4 for damage.)
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

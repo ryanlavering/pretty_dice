@@ -11,6 +11,7 @@ labels:
   - game-table
   - large-screen
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies:
   - PD-264
@@ -22,3 +23,5 @@ ordinal: 477000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Placeholder for the common middle area content, to be added incrementally: model objects (player, enemy) with owner and permissions (DM moves enemies and terrain, players move their own), a movement grid with snap and distance, terrain pieces, and their ops in the shared log with the character sheet links (PD-264). First step is only the data model for placed objects (id, kind, owner, position, facing, home) so Dense mode can reset them; visuals and tools come later.
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.

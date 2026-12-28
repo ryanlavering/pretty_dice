@@ -9,6 +9,7 @@ labels:
   - game-table
   - large-screen
   - v5.x
+  - implemented-elsewhere
 milestone: m-3
 dependencies:
   - PD-273
@@ -20,3 +21,5 @@ ordinal: 478000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Large-screen scene with one tray per player placed around the table (2-8 players, positions assigned from the member list, stable when someone joins or leaves) and a separate common area in the middle. Rolls stay inside their own tray, so each tray is an independent physics world fed by replayable rolls. Camera/framing for a TV, per-tray labels and the roller highlighted, scaling for many players, and a toggle between this and Dense. Phones remain personal rollers/controllers and need no large-screen rendering.
 <!-- SECTION:DESCRIPTION:END -->
+
+2026-12-27, archived: the table and characters live in Mostly Doomed (github.com/ryanlavering/mostly_doomed), which carries on this work. See docs/archive-5x.md.
