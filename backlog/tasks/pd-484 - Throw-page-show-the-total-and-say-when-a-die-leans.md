@@ -1,7 +1,7 @@
 ---
 id: PD-484
 title: 'Throw page: show the total, and say when a die leans or is thrown again'
-status: In Progress
+status: Needs Review
 assignee: []
 created_date: '2026-12-28T23:00:00Z'
 labels:
