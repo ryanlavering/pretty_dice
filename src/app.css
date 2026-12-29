@@ -347,9 +347,14 @@ body #qbar.storyq .dact button.rbtn{flex:1 1 44px;max-width:72px;min-width:44px;
 @keyframes hlppulse{50%{outline-color:rgba(255,207,90,.2)}}
 /* ?throw=1 (src/throwpage.js): only the mat and the dice */
 html.throwpage,html.throwpage body{background:#0e1015;overflow:hidden}
-body.throwpage>:not(#stage):not(#boot):not(#throwsay),body.throwpage #stage>:not(canvas){display:none!important}
+body.throwpage>:not(#stage):not(#boot):not(#throwsay):not(#throwtell),body.throwpage #stage>:not(canvas){display:none!important}
 body.throwpage #stage{position:fixed;inset:0}
 body.throwpage #stage canvas{cursor:grab}
+#throwtell{position:fixed;top:6px;left:8px;right:8px;z-index:5;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
+#throwtell.on{opacity:1}
+#throwtell .tot{font:800 48px/1.1 Cinzel,serif;color:var(--accent);text-shadow:0 2px 18px #000,0 0 4px #000} #throwtell .tot.long{font-size:30px}
+#throwtell .say{font:600 15px/1.35 Inter,sans-serif;color:#e8ecf4;text-shadow:0 1px 6px #000,0 0 3px #000}
+#throwtell .tot:empty,#throwtell .say:empty{display:none}
 html.throwpage #bootbox>:not(#bootmsg){display:none}
 #throwsay{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 16px;background:#0e1015e6;text-align:center;font-size:15px}
 #throwsay a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent)}

@@ -2,6 +2,11 @@
 
 User-facing changes. Versions are git tags.
 
+## 4.6.1
+
+### Changed
+- **Throw page**: the result shows large on the mat when the dice land (the game around it can send its own total), and a leaning die says that it is given a moment, or thrown again.
+
 ## 4.6
 
 ### Added

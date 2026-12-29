@@ -3052,5 +3052,6 @@ if(THROW){
     lay(notation){ state.shape='custom'; state.notation=notation; buildDice(); designRoom=false; startRoll(false,true); camBlend=1; },
     toss(vel){ startRoll(true,false,vel); },
     dice:()=>dice, read:readResult, atRest:()=>rolling&&settled&&!placed&&!leanDice.some(Boolean),
+    leaning:()=>rolling&&settled&&!placed?leanDice.filter(Boolean).length:0, waiting:()=>rolling&&!settled&&(freeTries>0||bodies.some(b=>b.unst&&b.unstT>.5)),
     flickVel, flickMin:type=>type==='mouse'?FLICK_MIN_PX_MOUSE:FLICK_MIN_PX, flickMs:FLICK_MAX_MS});
 }

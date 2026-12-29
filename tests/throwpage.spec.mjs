@@ -1,5 +1,6 @@
 // PD-479: the throw page (index.html?throw=1) in a frame of another page of the same address: the postMessage protocol, true faces, and nothing saved.
 import { test, expect } from './helpers/app.mjs';
+import { throwSummary } from '../src/throwpage.js';
 
 const HOST = '/tests/helpers/throw-host.html';
 const msgs = page => page.evaluate(() => window.msgs);
@@ -81,11 +82,14 @@ test('a leaning die is thrown again by the page before anything is reported', as
     b.position.set(0, -.6, 0); b.quaternion.setFromEuler(.5, 0, .35);
   });
   await frame.waitForSelector('#result .relean', { state: 'attached', timeout: 30_000 });
+  await expect(frame.locator('#throwtell .say')).toHaveText('A die is leaning: throwing it again');   // PD-484
+  expect(await got(page, 'again', 1)).toMatchObject({ n: 1 });
   expect((await msgs(page)).filter(m => m.pd === 'landed')).toEqual([]);
   await frame.evaluate(() => { const b = window.__pd.bodies[0]; b.type = 1; b.updateMassProperties(); });
   const { values } = await got(page, 'landed', 1);
   inRange(values, [6]);
   expect(values).toEqual(await shown(frame));
+  await expect(frame.locator('#throwtell .tot')).toHaveText(String(values[0])); await expect(frame.locator('#throwtell .say')).toHaveText('');
 });
 
 test('saves nothing, and leaves an open Pretty Dice alone', async ({ app, context }) => {
@@ -150,4 +154,26 @@ test('the whole of every die is on the mat in a small frame, laid out and landed
       await expect.poll(view, { timeout: 15_000, message: `${dice} landed in ${w}x${h}` }).toBeLessThanOrEqual(1);
     }
   }
+});
+
+test('@quick PD-484: what the mat shows by itself: d20s are never added up, other dice are', () => {
+  expect(throwSummary([20], [14])).toEqual({ total: '14', sub: '' });
+  expect(throwSummary([20, 20], [14, 5])).toEqual({ total: '14 \u00B7 5', sub: '' });
+  expect(throwSummary([8, 6], [5, 4])).toEqual({ total: '9', sub: '5 + 4' });
+});
+
+test('@quick PD-484: the result stands on the mat, the game can send its own total, and the next dice clear it', async ({ app }) => {
+  const page = app.page, frame = await openHost(page), tot = frame.locator('#throwtell .tot'), say = frame.locator('#throwtell .say');
+  await send(page, { pd: 'dice', id: 1, dice: [8, 6] });
+  await send(page, { pd: 'total', id: 1, total: '99' });   // before the dice have landed it says nothing
+  await send(page, { pd: 'throw', id: 1 });
+  const { values } = await got(page, 'landed', 1);
+  await expect(tot).toHaveText(String(values[0] + values[1])); await expect(say).toHaveText(values.join(' + ')); await expect(frame.locator('#throwtell')).toHaveCSS('opacity', '1');
+  await send(page, { pd: 'total', id: 'other', total: '50' });
+  await send(page, { pd: 'total', id: 1, total: '<b>17</b>', sub: 'with +3' });
+  await expect(tot).toHaveText('<b>17</b>'); await expect(say).toHaveText('with +3');   // text, never markup
+  await expect(frame.locator('#throwtell b')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/throw-total.png' });
+  await send(page, { pd: 'dice', id: 2, dice: [20] });
+  await expect(tot).toHaveText(''); await expect(frame.locator('#throwtell')).toHaveCSS('opacity', '0');
 });
